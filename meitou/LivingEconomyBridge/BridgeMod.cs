@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using Meitou.Modding;
+using Meitou.Simulation;
 
 namespace LivingEconomyBridge.Meitou;
 
@@ -19,7 +20,10 @@ public sealed class BridgeMod : IMod
             "leb-preview <initial stock> [item name or record ID]",
             "Preview the Bridge stock adjustment without changing the quote.",
             command => WriteQuote(context, command, true));
-        context.Log("READY 0.1.0-alpha.3; stock price preview available; economy changes disabled");
+        var rule = ShopPriceRule.Read(context);
+        if (rule is not null)
+            context.AddSystem("shop-price", _ => new ShopPriceFilter(rule), SystemAnchor.End);
+        context.Log($"READY 0.1.0-alpha.4; scoped shop price rule {(rule is null ? "off" : "on")}");
     }
 
     private static string WriteQuote(ModContext context, ConsoleCommandContext command, bool preview)
@@ -55,6 +59,8 @@ public sealed class BridgeMod : IMod
             quote += $"; initial stock {initial}; factor {factor.ToString("0.####", CultureInfo.InvariantCulture)}; preview {PriceRange(projectedLow, projectedHigh)} cats/unit";
         }
 
+        int squad = command.Snapshot.Characters.FirstOrDefault(character => character.Id == trade.Trader)?.SquadId ?? -1;
+        quote += $"; shop squad {squad}; customer {trade.Customer}";
         context.Log(quote);
         return quote;
     }
