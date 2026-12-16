@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using Meitou.Modding;
 
@@ -12,22 +13,27 @@ public sealed class BridgeMod : IMod
             "leb-quote",
             "leb-quote [item name or record ID]",
             "Read the price and quantity of one item in the open shop.",
-            command =>
-            {
-                string quote = ReadQuote(command);
-                context.Log(quote);
-                return quote;
-            });
-        context.Log("READY 0.1.0-alpha.2; shop quote available; economy changes disabled");
+            command => WriteQuote(context, command, false));
+        context.AddConsoleCommand(
+            "leb-preview",
+            "leb-preview <initial stock> [item name or record ID]",
+            "Preview the Bridge stock adjustment without changing the quote.",
+            command => WriteQuote(context, command, true));
+        context.Log("READY 0.1.0-alpha.3; stock price preview available; economy changes disabled");
     }
 
-    private static string ReadQuote(ConsoleCommandContext command)
+    private static string WriteQuote(ModContext context, ConsoleCommandContext command, bool preview)
     {
+        long initial = 0;
+        if (preview && (command.Arguments.Count == 0 ||
+            !long.TryParse(command.Arguments[0], NumberStyles.None, CultureInfo.InvariantCulture, out initial)))
+            return "Usage: leb-preview <nonnegative initial stock> [item name or record ID]";
+
         var trade = command.Snapshot.Trade;
         if (trade is null)
             return "Open a trader's shop first.";
 
-        string query = string.Join(" ", command.Arguments);
+        string query = string.Join(" ", command.Arguments.Skip(preview ? 1 : 0));
         var stock = trade.Stock;
         var item = query.Length == 0
             ? stock.FirstOrDefault()
@@ -40,8 +46,19 @@ public sealed class BridgeMod : IMod
         long units = sameItem.Sum(row => (long)row.Quantity);
         long lowest = sameItem.Min(row => row.UnitPrice);
         long highest = sameItem.Max(row => row.UnitPrice);
-        string price = lowest == highest ? $"{lowest}" : $"{lowest}-{highest}";
+        string quote = $"{trade.TraderName}: {item.Name} [{item.Record}]; stock {units}; buy {PriceRange(lowest, highest)} cats/unit";
+        if (preview)
+        {
+            decimal factor = StockPricing.Factor(initial, units);
+            long projectedLow = StockPricing.Apply(lowest, factor);
+            long projectedHigh = StockPricing.Apply(highest, factor);
+            quote += $"; initial stock {initial}; factor {factor.ToString("0.####", CultureInfo.InvariantCulture)}; preview {PriceRange(projectedLow, projectedHigh)} cats/unit";
+        }
 
-        return $"{trade.TraderName}: {item.Name} [{item.Record}]; stock {units}; buy {price} cats/unit";
+        context.Log(quote);
+        return quote;
     }
+
+    private static string PriceRange(long lowest, long highest) =>
+        lowest == highest ? $"{lowest}" : $"{lowest}-{highest}";
 }
