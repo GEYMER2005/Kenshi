@@ -1,0 +1,74 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Meitou.Modding;
+
+namespace LivingEconomyBridge.Meitou;
+
+internal sealed record ShopPriceRule(int ShopSquad, string Customer, string Record, long? InitialStock = null)
+{
+    private const int MaxRules = 16;
+    private static readonly JsonSerializerOptions Options = new() { RespectRequiredConstructorParameters = true };
+
+    internal static IReadOnlyList<(string Name, ShopPriceRule Rule)> Read(ModContext context)
+    {
+        string single = Path.Combine(context.Folder, "shop-price-rule.json");
+        string multiple = Path.Combine(context.Folder, "shop-price-rules.json");
+        bool hasSingle = File.Exists(single);
+        bool hasMultiple = File.Exists(multiple);
+        if (!hasSingle && !hasMultiple)
+            return [];
+        if (hasSingle && hasMultiple)
+        {
+            context.Log("Shop price rules ignored: keep only one rule file.");
+            return [];
+        }
+
+        try
+        {
+            string path = hasSingle ? single : multiple;
+            if (new FileInfo(path).Length > 65536)
+                throw new InvalidDataException("Rule file exceeds 64 KiB.");
+
+            string json = File.ReadAllText(path);
+            ShopPriceRule?[] rules = hasSingle
+                ? [JsonSerializer.Deserialize<ShopPriceRule>(json, Options)]
+                : JsonSerializer.Deserialize<ShopPriceRule?[]>(json, Options)
+                    ?? throw new InvalidDataException("Expected an array of rules.");
+            if (rules.Length > MaxRules)
+                throw new InvalidDataException($"At most {MaxRules} rules are allowed.");
+
+            var registrations = new List<(string Name, ShopPriceRule Rule)>(rules.Length);
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var rule in rules)
+            {
+                if (rule is null || rule.ShopSquad < 0 || !ValidKey(rule.Customer) || !ValidKey(rule.Record) || rule.InitialStock < 0)
+                    throw new InvalidDataException("Invalid shop squad, customer, item or initial stock.");
+
+                // A stable save slot per scope, independent of rule order or the configured initial stock.
+                string name = hasSingle ? "shop-price" : rule.SaveName();
+                if (!names.Add(name))
+                    throw new InvalidDataException("A shop, customer and item may appear only once.");
+                registrations.Add((name, rule));
+            }
+            return registrations.OrderBy(registration => registration.Name, StringComparer.Ordinal).ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        {
+            context.Log($"Shop price rules ignored: {ex.Message}");
+            return [];
+        }
+    }
+
+    private static bool ValidKey(string key) => !string.IsNullOrWhiteSpace(key) && key.Length <= 256;
+
+    private string SaveName()
+    {
+        var scope = new { ShopSquad, Customer, Record };
+        byte[] hash = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(scope));
+        return "shop-" + Convert.ToHexString(hash.AsSpan(0, 16)).ToLowerInvariant();
+    }
+}

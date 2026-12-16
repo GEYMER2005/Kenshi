@@ -9,32 +9,6 @@ using Meitou.Simulation.Trading;
 
 namespace LivingEconomyBridge.Meitou;
 
-internal sealed record ShopPriceRule(int ShopSquad, string Customer, string Record, long? InitialStock = null)
-{
-    internal static ShopPriceRule? Read(ModContext context)
-    {
-        string path = Path.Combine(context.Folder, "shop-price-rule.json");
-        if (!File.Exists(path))
-            return null;
-
-        try
-        {
-            var rule = JsonSerializer.Deserialize<ShopPriceRule>(File.ReadAllText(path), new JsonSerializerOptions { RespectRequiredConstructorParameters = true });
-            if (rule is not null && rule.ShopSquad >= 0 && !string.IsNullOrWhiteSpace(rule.Customer) &&
-                !string.IsNullOrWhiteSpace(rule.Record) && rule.InitialStock is null or >= 0)
-                return rule;
-
-            context.Log("Shop price rule ignored: invalid scope or stock.");
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            context.Log($"Shop price rule ignored: {ex.Message}");
-        }
-
-        return null;
-    }
-}
-
 internal sealed class ShopPriceFilter(ShopPriceRule rule, Action<string> log)
     : ITradePriceFilter, ITradeObserver, IModSaveData, IStateHashed
 {
@@ -48,7 +22,7 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, Action<string> log)
     {
         long initial = rule.InitialStock ?? learned;
         if (initial < 0 || deal.Sell || price <= 0 ||
-            !Matches(deal.ShopSquad, deal.Record, deal.Customer.ToString()) ||
+            !Matches(deal.ShopSquad, deal.Record, deal.Customer) ||
             world.Squads.Find(deal.ShopSquad)?.Shop is not { Building: not null } shop)
             return price;
 
@@ -59,7 +33,7 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, Action<string> log)
     {
         if (rule.InitialStock.HasValue || learned != Unlearned || sale.Kind != TradeSaleKind.WindowBuy ||
             !sale.Delivered || sale.Buyback ||
-            !Matches(sale.Seller.Squad, sale.Record, sale.Buyer.Character.ToString()) ||
+            !Matches(sale.Seller.Squad, sale.Record, sale.Buyer.Character) ||
             world.Squads.Find(sale.Seller.Squad)?.Shop is not { Building: not null } shop)
             return;
 
@@ -117,8 +91,8 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, Action<string> log)
         hasher.Add(learned);
     }
 
-    private bool Matches(int squad, string record, string customer) =>
-        squad == rule.ShopSquad && record == rule.Record && customer == rule.Customer;
+    private bool Matches(int squad, string record, CharacterId customer) =>
+        squad == rule.ShopSquad && record == rule.Record && customer.ToString() == rule.Customer;
 
     private long CountStock(Shop shop)
     {
