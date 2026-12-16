@@ -55,6 +55,7 @@ internal sealed class ScopedAutoHaul(AutoHaulRule[] rules, Action<string> log) :
 {
     private const int Interval = 300;
     private bool enabled;
+    private readonly (string? Site, string? Fetch)[] observed = new (string?, string?)[rules.Length];
 
     public void Ready(World world, bool fromSave)
     {
@@ -65,7 +66,11 @@ internal sealed class ScopedAutoHaul(AutoHaulRule[] rules, Action<string> log) :
 
     public void SlowWorld(World world)
     {
-        if (!enabled || world.Tick % Interval != 0)
+        if (!enabled)
+            return;
+
+        Observe(world);
+        if (world.Tick % Interval != 0)
             return;
 
         int start = (int)(world.Tick / Interval % rules.Length);
@@ -74,6 +79,36 @@ internal sealed class ScopedAutoHaul(AutoHaulRule[] rules, Action<string> log) :
             var rule = rules[(start + offset) % rules.Length];
             if (TryQueue(world, rule))
                 break;
+        }
+    }
+
+    private void Observe(World world)
+    {
+        for (int i = 0; i < rules.Length; i++)
+        {
+            var rule = rules[i];
+            if (!world.Characters.TryResolveNext(rule.Worker, out int slot) ||
+                world.Characters.Cold(slot) is not { IsPlayer: true } character)
+            {
+                observed[i] = default;
+                continue;
+            }
+
+            var previous = observed[i];
+            var current = (Site: character.HaulSite, Fetch: character.HaulFetch);
+            if (previous == current)
+                continue;
+
+            observed[i] = current;
+            if (current.Site is { } site)
+            {
+                string kind = current.Fetch is { } item ? $"fetch {item}" : "unload";
+                log($"Native haul leg: worker {rule.Worker}; target {site}; {kind}; tick {world.Tick}.");
+            }
+            else if (previous.Site is { } ended)
+            {
+                log($"Native haul leg cleared: worker {rule.Worker}; last target {ended}; tick {world.Tick}.");
+            }
         }
     }
 
