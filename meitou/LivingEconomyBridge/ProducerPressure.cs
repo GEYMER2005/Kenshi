@@ -1,14 +1,17 @@
 using System;
 using System.Linq;
+using Meitou.Data;
+using Meitou.Data.Fcs;
+using Meitou.Data.Gameplay.Economy;
 using System.Text.Json.Serialization;
 using Meitou.Simulation;
 using Meitou.Simulation.Production;
 
 namespace LivingEconomyBridge.Meitou;
 
-internal sealed record InputCost(string Item, int Target, long NominalPrice)
+internal sealed record InputCost(string Item, int Target, long? NominalPrice = null)
 {
-    internal bool IsValid => !string.IsNullOrWhiteSpace(Item) && Item.Length <= 256 && Target > 0 && NominalPrice > 0;
+    internal bool IsValid => !string.IsNullOrWhiteSpace(Item) && Item.Length <= 256 && Target > 0 && (NominalPrice is null or > 0);
 }
 
 internal sealed record ProducerPressure(string Site, string? Input = null, int Target = 0,
@@ -20,6 +23,32 @@ internal sealed record ProducerPressure(string Site, string? Input = null, int T
             : Input is null && Target == 0 && Inputs.Length is >= 1 and <= 16 &&
                 Inputs.All(cost => cost is { IsValid: true }) &&
                 Inputs.Select(cost => cost.Item).Distinct(StringComparer.Ordinal).Count() == Inputs.Length);
+
+    internal ProducerPressure? ResolveNominalPrices(GameDatabase database)
+    {
+        if (Inputs is null || Inputs.All(cost => cost.NominalPrice.HasValue))
+            return this;
+
+        var constants = PriceConstants.FromDatabase(database);
+        var resolved = new InputCost[Inputs.Length];
+        for (int i = 0; i < Inputs.Length; i++)
+        {
+            var cost = Inputs[i];
+            if (cost.NominalPrice is null)
+            {
+                if (database.Find(cost.Item) is not { Type: FcsRecordType.Item } record)
+                    return null;
+
+                int nominal = ItemValue.Of(database, record, 0, true, constants);
+                if (nominal <= 0)
+                    return null;
+                cost = cost with { NominalPrice = nominal };
+            }
+            resolved[i] = cost;
+        }
+
+        return this with { Inputs = resolved };
+    }
 
     internal decimal Factor(World world, int faction, string product)
     {
@@ -69,7 +98,7 @@ internal sealed record ProducerPressure(string Site, string? Input = null, int T
             if (rate == 0)
                 return 1m;
 
-            decimal weight = rate * cost.NominalPrice;
+            decimal weight = rate * cost.NominalPrice.GetValueOrDefault();
             nominal += weight;
             current += weight * StockPricing.Factor(cost.Target, stock);
         }

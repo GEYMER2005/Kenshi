@@ -27,10 +27,16 @@ public sealed class BridgeMod : IMod
         CargoSnapshot.Register(context);
         var rules = ShopPriceRule.Read(context);
         foreach (var (name, rule) in rules)
-            context.AddSystem(name, _ => new ShopPriceFilter(rule, context.Log), SystemAnchor.End);
+            context.AddSystem(name, build =>
+            {
+                var producer = rule.Producer?.ResolveNominalPrices(build.Data.Db);
+                if (rule.Producer is not null && producer is null)
+                    context.Log("Producer pressure ignored: a configured input has no positive base value.");
+                return new ShopPriceFilter(rule, producer, context.Log);
+            }, SystemAnchor.End);
         foreach (int squad in rules.Select(entry => entry.Rule.ShopSquad).Distinct().Order())
             context.AddSystem($"restock-audit-{squad}", _ => new ShopRestockAudit(squad, context.Log), SystemAnchor.End);
-        context.Log($"READY 0.1.0-alpha.20; scoped shop price rules: {rules.Count}; native restock audit available");
+        context.Log($"READY 0.1.0-alpha.21; scoped shop price rules: {rules.Count}; native restock audit available");
     }
 
     private static string WriteQuote(ModContext context, ConsoleCommandContext command, bool preview)

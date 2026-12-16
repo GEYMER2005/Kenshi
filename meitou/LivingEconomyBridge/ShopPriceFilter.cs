@@ -9,7 +9,7 @@ using Meitou.Simulation.Trading;
 
 namespace LivingEconomyBridge.Meitou;
 
-internal sealed class ShopPriceFilter(ShopPriceRule rule, Action<string> log)
+internal sealed class ShopPriceFilter(ShopPriceRule rule, ProducerPressure? producer, Action<string> log)
     : ITradePriceFilter, ITradeObserver, IModSaveData, IStateHashed
 {
     private const int SaveVersion = 1;
@@ -30,7 +30,7 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, Action<string> log)
             return price;
 
         decimal stockFactor = StockPricing.Factor(initial, CountStock(shop));
-        decimal productionFactor = rule.Producer?.Factor(world, squad.Faction, deal.Record) ?? 1m;
+        decimal productionFactor = producer?.Factor(world, squad.Faction, deal.Record) ?? 1m;
         return StockPricing.Apply(price, Math.Min(5m, stockFactor * productionFactor));
     }
 
@@ -94,6 +94,9 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, Action<string> log)
         foreach (byte value in scope)
             hasher.Add((int)value);
         hasher.Add(learned);
+        if (producer?.Inputs is { } inputs)
+            foreach (var input in inputs)
+                hasher.Add(input.NominalPrice.GetValueOrDefault());
     }
 
     private bool Matches(int squad, string record, CharacterId customer) =>
