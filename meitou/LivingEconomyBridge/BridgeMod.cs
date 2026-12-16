@@ -30,7 +30,7 @@ public sealed class BridgeMod : IMod
             context.AddSystem(name, _ => new ShopPriceFilter(rule, context.Log), SystemAnchor.End);
         foreach (int squad in rules.Select(entry => entry.Rule.ShopSquad).Distinct().Order())
             context.AddSystem($"restock-audit-{squad}", _ => new ShopRestockAudit(squad, context.Log), SystemAnchor.End);
-        context.Log($"READY 0.1.0-alpha.14; scoped shop price rules: {rules.Count}; native restock audit available");
+        context.Log($"READY 0.1.0-alpha.15; scoped shop price rules: {rules.Count}; native restock audit available");
     }
 
     private static string WriteQuote(ModContext context, ConsoleCommandContext command, bool preview)

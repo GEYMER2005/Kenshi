@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Modding;
@@ -9,6 +10,8 @@ namespace LivingEconomyBridge.Meitou;
 
 internal sealed record AutoHaulRule(string SaveFolder, int WorkerSlot, int WorkerGeneration, string Site)
 {
+    internal CharacterId Worker => new(WorkerSlot, WorkerGeneration);
+
     internal static void Register(ModContext context)
     {
         string path = Path.Combine(context.Folder, "auto-haul.json");
@@ -17,51 +20,78 @@ internal sealed record AutoHaulRule(string SaveFolder, int WorkerSlot, int Worke
 
         try
         {
-            var rule = JsonSerializer.Deserialize<AutoHaulRule>(File.ReadAllText(path),
-                new JsonSerializerOptions { RespectRequiredConstructorParameters = true });
-            if (rule is null || string.IsNullOrWhiteSpace(rule.SaveFolder) ||
-                !Path.IsPathFullyQualified(rule.SaveFolder) || rule.WorkerSlot < 0 ||
-                rule.WorkerGeneration < 0 || string.IsNullOrWhiteSpace(rule.Site))
-            {
-                context.Log("Automatic haul ignored: expected a full save path, worker and machine.");
-                return;
-            }
+            if (new FileInfo(path).Length > 16384)
+                throw new InvalidDataException("Rule file exceeds 16 KiB.");
 
-            context.AddSystem("one-worker-auto-haul", _ => new ScopedAutoHaul(rule, context.Log), SystemAnchor.End);
+            using var json = JsonDocument.Parse(File.ReadAllText(path));
+            var options = new JsonSerializerOptions { RespectRequiredConstructorParameters = true };
+            AutoHaulRule[]? rules = json.RootElement.ValueKind == JsonValueKind.Array
+                ? json.RootElement.Deserialize<AutoHaulRule[]>(options)
+                : [json.RootElement.Deserialize<AutoHaulRule>(options)
+                    ?? throw new InvalidDataException("Expected a rule.")];
+
+            if (rules is null || rules.Length is < 1 or > 8 || rules.Any(rule =>
+                rule is null || string.IsNullOrWhiteSpace(rule.SaveFolder) ||
+                !Path.IsPathFullyQualified(rule.SaveFolder) || rule.WorkerSlot < 0 ||
+                rule.WorkerGeneration < 0 || string.IsNullOrWhiteSpace(rule.Site)))
+                throw new InvalidDataException("Expected up to eight rules with full save paths, workers and machines.");
+
+            if (rules.Any(rule => !string.Equals(rule.SaveFolder, rules[0].SaveFolder, StringComparison.OrdinalIgnoreCase)) ||
+                rules.Select(rule => rule.Worker).Distinct().Count() != rules.Length ||
+                rules.Select(rule => rule.Site).Distinct(StringComparer.Ordinal).Count() != rules.Length)
+                throw new InvalidDataException("Rules must use one save and distinct workers and machines.");
+
+            var ordered = rules.OrderBy(rule => rule.WorkerSlot).ThenBy(rule => rule.WorkerGeneration).ToArray();
+            context.AddSystem("scoped-auto-haul", _ => new ScopedAutoHaul(ordered, context.Log), SystemAnchor.End);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
             context.Log($"Automatic haul ignored: {ex.Message}");
         }
     }
 }
 
-internal sealed class ScopedAutoHaul(AutoHaulRule rule, Action<string> log) : ITickSystem, IWorldReady
+internal sealed class ScopedAutoHaul(AutoHaulRule[] rules, Action<string> log) : ITickSystem, IWorldReady
 {
-    private readonly CharacterId worker = new(rule.WorkerSlot, rule.WorkerGeneration);
+    private const int Interval = 300;
     private bool enabled;
 
     public void Ready(World world, bool fromSave)
     {
-        enabled = fromSave && string.Equals(world.Start.SaveFolder, rule.SaveFolder, StringComparison.OrdinalIgnoreCase);
+        enabled = fromSave && string.Equals(world.Start.SaveFolder, rules[0].SaveFolder, StringComparison.OrdinalIgnoreCase);
         if (enabled)
-            log($"Automatic haul armed: worker {worker}; machine {rule.Site}.");
+            log($"Automatic haul armed: {rules.Length} workers.");
     }
 
     public void SlowWorld(World world)
     {
-        if (!enabled || world.Tick % 300 != 0 ||
-            !world.Characters.TryResolveNext(worker, out int slot) ||
+        if (!enabled || world.Tick % Interval != 0)
+            return;
+
+        int start = (int)(world.Tick / Interval % rules.Length);
+        for (int offset = 0; offset < rules.Length; offset++)
+        {
+            var rule = rules[(start + offset) % rules.Length];
+            if (TryQueue(world, rule))
+                break;
+        }
+    }
+
+    private bool TryQueue(World world, AutoHaulRule rule)
+    {
+        var worker = rule.Worker;
+        if (!world.Characters.TryResolveNext(worker, out int slot) ||
             world.Characters.Cold(slot) is not { IsPlayer: true, CombatRunning: false, Running: null } character ||
             character.Jobs.Count != 0 || character.OrderQueue.Count != 0 ||
             world.Machines.Find(rule.Site) is not { Data.IsAutomatic: true, HasEmptyInputs: true })
-            return;
+            return false;
 
         const TaskType row = TaskType.OperateAutomaticMachinery;
         if (!world.CanOrder(row, worker, site: rule.Site).Can)
-            return;
+            return false;
 
         var result = world.GiveOrder(worker, row, site: rule.Site, queued: true);
         log($"Automatic haul order: worker {worker}; machine {rule.Site}; result {result}; tick {world.Tick}.");
+        return true;
     }
 }
