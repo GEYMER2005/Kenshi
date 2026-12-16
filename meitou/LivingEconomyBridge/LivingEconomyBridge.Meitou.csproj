@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <AssemblyName>LivingEconomyBridge.Meitou</AssemblyName>
-    <Version>0.1.0-alpha.16</Version>
+    <Version>0.1.0-alpha.17</Version>
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
