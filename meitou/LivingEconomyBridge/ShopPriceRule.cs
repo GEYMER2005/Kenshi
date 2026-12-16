@@ -10,7 +10,8 @@ using Meitou.Modding;
 namespace LivingEconomyBridge.Meitou;
 
 internal sealed record ShopPriceRule(int ShopSquad, string Customer, string Record, long? InitialStock = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProducerPressure? Producer = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProducerPressure? Producer = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProducerPressure[]? Producers = null)
 {
     private const int MaxRules = 16;
     private static readonly JsonSerializerOptions Options = new() { RespectRequiredConstructorParameters = true };
@@ -47,14 +48,17 @@ internal sealed record ShopPriceRule(int ShopSquad, string Customer, string Reco
             var names = new HashSet<string>(StringComparer.Ordinal);
             foreach (var rule in rules)
             {
-                if (rule is null || rule.ShopSquad < 0 || !ValidKey(rule.Customer) || !ValidKey(rule.Record) || rule.InitialStock < 0 || rule.Producer is { IsValid: false })
+                if (rule is null || rule.ShopSquad < 0 || !ValidKey(rule.Customer) || !ValidKey(rule.Record) || rule.InitialStock < 0 || !rule.ValidProducers())
                     throw new InvalidDataException("Invalid shop squad, customer, item or initial stock.");
 
                 // A stable save slot per scope, independent of rule order or the configured initial stock.
                 string name = hasSingle ? "shop-price" : rule.SaveName();
                 if (!names.Add(name))
                     throw new InvalidDataException("A shop, customer and item may appear only once.");
-                registrations.Add((name, rule));
+                var normalized = rule.Producers is null
+                    ? rule
+                    : rule with { Producers = rule.Producers.OrderBy(producer => producer.Site, StringComparer.Ordinal).ToArray() };
+                registrations.Add((name, normalized));
             }
             return registrations.OrderBy(registration => registration.Name, StringComparer.Ordinal).ToArray();
         }
@@ -64,6 +68,15 @@ internal sealed record ShopPriceRule(int ShopSquad, string Customer, string Reco
             return [];
         }
     }
+
+    internal ProducerPressure[] ConfiguredProducers() =>
+        Producers ?? (Producer is null ? [] : [Producer]);
+
+    private bool ValidProducers() => Producers is null
+        ? Producer is null or { IsValid: true }
+        : Producer is null && Producers.Length is >= 1 and <= 8 &&
+          Producers.All(producer => producer is { IsValid: true }) &&
+          Producers.Select(producer => producer.Site).Distinct(StringComparer.Ordinal).Count() == Producers.Length;
 
     private static bool ValidKey(string key) => !string.IsNullOrWhiteSpace(key) && key.Length <= 256;
 

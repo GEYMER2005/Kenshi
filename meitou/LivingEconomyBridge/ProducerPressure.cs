@@ -52,12 +52,12 @@ internal sealed record ProducerPressure(string Site, string? Input = null, int T
         return this with { Inputs = resolved };
     }
 
-    internal decimal Factor(World world, int faction, int town, string product)
+    internal decimal? Factor(World world, int faction, int town, string product)
     {
         if (faction < 0 || world.Buildings.Find(Site) is not { Complete: true } building ||
             building.Owner != faction || world.Machines.Find(Site) is not { Output: { } output } machine ||
             output.Recipe.Item != product)
-            return 1m;
+            return null;
 
         if (Inputs is null)
             return SingleInput(machine);
@@ -66,7 +66,7 @@ internal sealed record ProducerPressure(string Site, string? Input = null, int T
         return RecipeCost(machine, Inputs, market, town);
     }
 
-    private decimal SingleInput(Machine machine)
+    private decimal? SingleInput(Machine machine)
     {
         long stock = 0;
         bool found = false;
@@ -77,14 +77,14 @@ internal sealed record ProducerPressure(string Site, string? Input = null, int T
             found = true;
             stock += slot.Count;
         }
-        return found ? Math.Max(1m, StockPricing.Factor(Target, stock)) : 1m;
+        return found ? Math.Max(1m, StockPricing.Factor(Target, stock)) : null;
     }
 
-    private static decimal RecipeCost(Machine machine, InputCost[] inputs, Market? market, int town)
+    private static decimal? RecipeCost(Machine machine, InputCost[] inputs, Market? market, int town)
     {
         foreach (var slot in machine.Inputs)
             if (!slot.Idle && slot.Rate > 0 && !inputs.Any(cost => slot.Takes(cost.Item)))
-                return 1m;
+                return null;
 
         decimal nominal = 0;
         decimal current = 0;
@@ -97,12 +97,12 @@ internal sealed record ProducerPressure(string Site, string? Input = null, int T
                 if (!slot.Takes(cost.Item) || slot.Rate <= 0)
                     continue;
                 if (!float.IsFinite(slot.Rate) || slot.Rate > 1000000f)
-                    return 1m;
+                    return null;
                 rate += (decimal)slot.Rate;
                 stock += slot.Count;
             }
             if (rate == 0)
-                return 1m;
+                return null;
 
             decimal weight = rate * cost.NominalPrice.GetValueOrDefault();
             nominal += weight;
@@ -111,12 +111,12 @@ internal sealed record ProducerPressure(string Site, string? Input = null, int T
             {
                 float local = market.MarketFactor(town, cost.Item);
                 if (!float.IsFinite(local) || local <= 0)
-                    return 1m;
+                    return null;
                 townFactor = (decimal)Math.Min(local, 5f);
             }
 
             current += weight * townFactor * StockPricing.Factor(cost.Target, stock);
         }
-        return nominal > 0 ? Math.Clamp(current / nominal, 1m, 5m) : 1m;
+        return nominal > 0 ? Math.Clamp(current / nominal, 1m, 5m) : null;
     }
 }
