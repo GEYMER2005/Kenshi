@@ -22,11 +22,16 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, Action<string> log)
     {
         long initial = rule.InitialStock ?? learned;
         if (initial < 0 || deal.Sell || price <= 0 ||
-            !Matches(deal.ShopSquad, deal.Record, deal.Customer) ||
-            world.Squads.Find(deal.ShopSquad)?.Shop is not { Building: not null } shop)
+            !Matches(deal.ShopSquad, deal.Record, deal.Customer))
             return price;
 
-        return StockPricing.Apply(price, StockPricing.Factor(initial, CountStock(shop)));
+        var squad = world.Squads.Find(deal.ShopSquad);
+        if (squad?.Shop is not { Building: not null } shop)
+            return price;
+
+        decimal stockFactor = StockPricing.Factor(initial, CountStock(shop));
+        decimal productionFactor = rule.Producer?.Factor(world, squad.Faction, deal.Record) ?? 1m;
+        return StockPricing.Apply(price, Math.Min(5m, stockFactor * productionFactor));
     }
 
     public void Traded(World world, in TradeSale sale)

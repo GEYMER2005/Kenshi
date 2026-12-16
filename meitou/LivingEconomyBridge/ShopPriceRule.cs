@@ -4,11 +4,13 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Meitou.Modding;
 
 namespace LivingEconomyBridge.Meitou;
 
-internal sealed record ShopPriceRule(int ShopSquad, string Customer, string Record, long? InitialStock = null)
+internal sealed record ShopPriceRule(int ShopSquad, string Customer, string Record, long? InitialStock = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProducerPressure? Producer = null)
 {
     private const int MaxRules = 16;
     private static readonly JsonSerializerOptions Options = new() { RespectRequiredConstructorParameters = true };
@@ -45,7 +47,7 @@ internal sealed record ShopPriceRule(int ShopSquad, string Customer, string Reco
             var names = new HashSet<string>(StringComparer.Ordinal);
             foreach (var rule in rules)
             {
-                if (rule is null || rule.ShopSquad < 0 || !ValidKey(rule.Customer) || !ValidKey(rule.Record) || rule.InitialStock < 0)
+                if (rule is null || rule.ShopSquad < 0 || !ValidKey(rule.Customer) || !ValidKey(rule.Record) || rule.InitialStock < 0 || rule.Producer is { IsValid: false })
                     throw new InvalidDataException("Invalid shop squad, customer, item or initial stock.");
 
                 // A stable save slot per scope, independent of rule order or the configured initial stock.
