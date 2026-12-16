@@ -1,0 +1,58 @@
+-- Local validation only. NEVER distribute as an init script.
+-- Loads a disposable copied save and logs native objects, without saving.
+local ticks,reported=0,false
+local function log(s)print('[LEBConsoleProbe] '..s)end
+Events.on('GameWorld::charsUpdate',function()
+ ticks=ticks+1
+ if reported or ticks%120~=0 then return end
+ local ok,err=pcall(function()
+  local player=getPlayerInterface();local pc=player and player:getAnyPlayerCharacter();if not pc then return end
+  local world=getGameWorld();local towns={};local count=0
+  for character in pairs(world.charUpdateListMain)do
+   count=count+1;local town=character:isResident()or character:getCurrentTownLocation()
+   if town then towns[town:getHandle():toString()]=town end
+  end
+  log('WORLD_LOADED characters='..count..' player='..pc:getName())
+  local Native=require('native_industry');local shown=0
+  for id,town in pairs(towns)do
+   log('TOWN '..id..' '..town:getKnownName())
+   local manager=town:getBuildingsManager();local buildings=0;local inventories=0
+   for building in pairs(manager.buildingEntities)do
+    buildings=buildings+1
+    local usable=building:getUseableStuff()
+    if usable and usable:getInventory()then inventories=inventories+1 end
+    local good,info=pcall(Native.describe,building)
+    if not good then log('STATION_ERROR '..tostring(info))
+    elseif info and shown<30 then
+     shown=shown+1
+     log('STATION '..info.handle..' status='..info.status..' allowed='..tostring(info.allowed)..' slots='..info.freeOperators..' queue_missing='..tostring(info.needsQueue))
+     for _,output in ipairs(info.outputs)do log('OUTPUT '..output.sid..' '..output.name)end
+    end
+   end
+   log('TOWN_OBJECTS buildings='..buildings..' inventories='..inventories)
+  end
+  log('INDUSTRY errors='..LEBNativeIndustry.errors..' cycles='..LEBNativeIndustry.cycles..' orders='..LEBNativeIndustry.orders)
+  reported=true
+ end)
+ if not ok then log('ERROR '..tostring(err));reported=true end
+end)
+local requested=false
+Events.on('InputHandler::keyDownEvent',function(_,key)
+ if key~=0x57 then return end -- disposable test harness only: F11
+ local ok,err=pcall(function()
+ if requested then
+  local file='C:/Users/User10/Documents/Codex/2026-10-22/referenced-chatgpt-conversation-this-is-an/outputs/living-economy-next/tests/native_console_commands.lua'
+  log('RUN_PROJECT_COMMANDS '..file);dofile(file);return
+ end
+ local saves=SaveManager.getSingleton();assert(saves,'SaveManager unavailable')
+ saves.pauseAutoSaveTimer=true
+ saves.localSavePath='E:/для ЧПТ/Kenshi/test-game/save/'
+ local name='LEB-AutoIndustry-20261024'
+ assert(saves:saveExists(saves.localSavePath,name),'disposable copied save missing')
+ log('LOAD_REQUEST '..name)
+ requested=true
+ saves:load(name)
+ end)
+ if not ok then log('COMMAND_ERROR '..tostring(err))end
+end)
+log('READY F11 loads disposable save after title screen; no startup load')

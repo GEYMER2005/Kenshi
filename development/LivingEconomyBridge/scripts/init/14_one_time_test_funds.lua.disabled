@@ -1,0 +1,30 @@
+-- Local test-copy helper, deliberately excluded from the distributable mod.
+-- One requested top-up per process, and a saved receipt for this test grant.
+local key='LEBTestFunds.20261025.100000';local target=100000
+local spent,granted,armed,frames=false,false,false,0
+Events.on('PlayerInterface::_CONSTRUCTOR',function()granted=false;armed=false;frames=0 end)
+Events.on('PlayerInterface::loadFromSerialise',function(_,data)
+ granted=data.sdata[key]=='100000';armed=not granted and not spent;frames=0
+end)
+Events.on('GameWorld::charsUpdate',function()
+ if not armed then return end
+ frames=frames+1;if frames%120~=0 then return end
+ local player=getPlayerInterface();local pc=player and player:getAnyPlayerCharacter()
+ if not pc or pc:isPlayerCharacter()~=true then return end
+ local ok,err=pcall(function()
+  local account=pc:getOwnerships();if not account then return end
+  local before=account:getMoney()
+  assert(type(before)=='number'and before>=0 and before<=2147483647 and before==math.floor(before),'invalid player balance')
+  assert(pc:getMoney()==before,'player account mismatch')
+  -- Disarm before the native mutation: even an exception cannot repeat credit.
+  spent=true;armed=false
+  if before<target then account:addMoney(target-before)end
+  local after=account:getMoney();assert(after==math.max(before,target)and pc:getMoney()==after,'money receipt mismatch')
+  granted=true;print('[LEBTestFunds] COMPLETE before='..before..' after='..after..' save in a separate test slot')
+ end)
+ if not ok then spent=true;armed=false;print('[LEBTestFunds] ERROR no retry: '..tostring(err))end
+end)
+Events.on('PlayerInterface::serialise',function(_,data)
+ if granted then data:addString(key,'100000','LivingEconomyBridge',false)end
+end)
+print('[LEBTestFunds] READY local test-copy only; next loaded save gets a one-time top-up to 100000')
