@@ -30,7 +30,7 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, ProducerPressure? prod
             return price;
 
         decimal stockFactor = StockPricing.Factor(initial, CountStock(shop));
-        decimal productionFactor = producer?.Factor(world, squad.Faction, deal.Record) ?? 1m;
+        decimal productionFactor = producer?.Factor(world, squad.Faction, shop.Terms.Site, deal.Record) ?? 1m;
         return StockPricing.Apply(price, Math.Min(5m, stockFactor * productionFactor));
     }
 
