@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>LivingEconomyBridge.Meitou</AssemblyName>
+    <Version>0.1.0-alpha.1</Version>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="MeitouClient">
+      <HintPath>$(MeitouClientDirectory)/MeitouClient.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <Target Name="CheckMeitouReference" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(MeitouClientDirectory)/MeitouClient.dll')"
+           Text="Set MeitouClientDirectory to the installed Meitou 0.33.0 client directory." />
+  </Target>
+</Project>

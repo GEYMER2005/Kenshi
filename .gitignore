@@ -27,3 +27,6 @@
 **/.idea/
 **/__pycache__/
 Thumbs.db
+
+/meitou/LivingEconomyBridge/bin/
+/meitou/LivingEconomyBridge/obj/
