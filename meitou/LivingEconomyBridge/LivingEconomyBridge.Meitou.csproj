@@ -2,12 +2,16 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <AssemblyName>LivingEconomyBridge.Meitou</AssemblyName>
-    <Version>0.1.0-alpha.1</Version>
+    <Version>0.1.0-alpha.2</Version>
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="MeitouClient">
       <HintPath>$(MeitouClientDirectory)/MeitouClient.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Meitou.Simulation">
+      <HintPath>$(MeitouClientDirectory)/Meitou.Simulation.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
