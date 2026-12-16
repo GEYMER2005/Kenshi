@@ -23,7 +23,9 @@ public sealed class BridgeMod : IMod
         var rules = ShopPriceRule.Read(context);
         foreach (var (name, rule) in rules)
             context.AddSystem(name, _ => new ShopPriceFilter(rule, context.Log), SystemAnchor.End);
-        context.Log($"READY 0.1.0-alpha.6; scoped shop price rules: {rules.Count}");
+        foreach (int squad in rules.Select(entry => entry.Rule.ShopSquad).Distinct().Order())
+            context.AddSystem($"restock-audit-{squad}", _ => new ShopRestockAudit(squad, context.Log), SystemAnchor.End);
+        context.Log($"READY 0.1.0-alpha.7; scoped shop price rules: {rules.Count}; native restock audit available");
     }
 
     private static string WriteQuote(ModContext context, ConsoleCommandContext command, bool preview)
@@ -61,6 +63,8 @@ public sealed class BridgeMod : IMod
 
         int squad = command.Snapshot.Characters.FirstOrDefault(character => character.Id == trade.Trader)?.SquadId ?? -1;
         quote += $"; shop squad {squad}; customer {trade.Customer}";
+        if (trade.RestockHours is float hours)
+            quote += $"; native restock ETA {hours.ToString("0.#", CultureInfo.InvariantCulture)} game hours";
         context.Log(quote);
         return quote;
     }
