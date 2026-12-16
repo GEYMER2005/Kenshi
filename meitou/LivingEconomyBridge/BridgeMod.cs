@@ -22,8 +22,8 @@ public sealed class BridgeMod : IMod
             command => WriteQuote(context, command, true));
         var rule = ShopPriceRule.Read(context);
         if (rule is not null)
-            context.AddSystem("shop-price", _ => new ShopPriceFilter(rule), SystemAnchor.End);
-        context.Log($"READY 0.1.0-alpha.4; scoped shop price rule {(rule is null ? "off" : "on")}");
+            context.AddSystem("shop-price", _ => new ShopPriceFilter(rule, context.Log), SystemAnchor.End);
+        context.Log($"READY 0.1.0-alpha.5; scoped shop price rule {(rule is null ? "off" : "on")}");
     }
 
     private static string WriteQuote(ModContext context, ConsoleCommandContext command, bool preview)
