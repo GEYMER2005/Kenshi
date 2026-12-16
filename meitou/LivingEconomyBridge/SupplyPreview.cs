@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.Numerics;
+using Meitou.Simulation.Production;
 using Meitou.Modding;
 
 namespace LivingEconomyBridge.Meitou;
@@ -10,6 +12,8 @@ internal static class SupplyPreview
     {
         context.AddConsoleCommand("leb-supply", "leb-supply <source site ID> <destination site ID>",
             "Preview a small transfer between two loaded production machines.", Preview);
+        context.AddConsoleCommand("leb-source", "leb-source <destination site ID>",
+            "Find the closest compatible loaded source with the same building owner.", FindSource);
     }
 
     private static string Preview(ConsoleCommandContext command)
@@ -32,4 +36,43 @@ internal static class SupplyPreview
         long amount = Math.Min(4L, Math.Min(available, demand));
         return $"Preview {source.Site} -> {destination.Site}: {output.Name} [{output.Item}]; source {output.Count}; destination demand {demand}; suggested units {amount}";
     }
+
+    private static string FindSource(ConsoleCommandContext command)
+    {
+        if (command.Arguments.Count != 1)
+            return "Usage: leb-source <destination site ID>";
+
+        string id = command.Arguments[0];
+        var snapshot = command.Snapshot;
+        var destination = snapshot.Machines.FirstOrDefault(machine => machine.Site == id);
+        var target = snapshot.Buildings.FirstOrDefault(building => building.Id == id && building.Complete && building.Owner >= 0);
+        if (destination is null || target is null)
+            return "The destination needs a loaded machine and a completed building with a known owner.";
+
+        var candidates =
+            from machine in snapshot.Machines
+            where machine.Site != id && machine.Output.HasValue
+            let output = machine.Output.GetValueOrDefault()
+            where output.Count > 1 && !string.IsNullOrEmpty(output.Item)
+            join building in snapshot.Buildings on machine.Site equals building.Id
+            where building.Complete && building.Owner == target.Owner
+            let amount = TransferAmount(output.Count, Demand(destination, output.Item))
+            where amount > 0
+            let offset = building.Position - target.Position
+            let distance = new Vector2(offset.X, offset.Z).LengthSquared()
+            where float.IsFinite(distance)
+            orderby distance, machine.Site
+            select new { machine.Site, output.Name, output.Item, amount };
+        var source = candidates.FirstOrDefault();
+        return source is null
+            ? "No loaded source has compatible surplus and the same known owner."
+            : $"Suggested source {source.Site} -> {id}: {source.Name} [{source.Item}]; suggested units {source.amount}";
+    }
+
+    private static long Demand(MachineSnapshot destination, string item) =>
+        destination.Inputs.Where(slot => slot.Item == item && !slot.Idle)
+            .Sum(slot => Math.Max(0L, (long)slot.Capacity - slot.Count));
+
+    private static long TransferAmount(int stock, long demand) =>
+        Math.Min(4L, Math.Min(Math.Max(0L, (long)stock - 1), demand));
 }
