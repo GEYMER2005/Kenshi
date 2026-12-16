@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using Meitou.Simulation.Production;
 using Meitou.Modding;
+using Meitou.Simulation.Construction;
 
 namespace LivingEconomyBridge.Meitou;
 
@@ -51,27 +52,30 @@ internal static class SupplyPreview
 
         var candidates =
             from machine in snapshot.Machines
-            where machine.Site != id && machine.Output.HasValue
+            where machine.Site != id && machine.Record != destination.Record && machine.Output.HasValue
             let output = machine.Output.GetValueOrDefault()
             where output.Count > 1 && !string.IsNullOrEmpty(output.Item)
             join building in snapshot.Buildings on machine.Site equals building.Id
             where building.Complete && building.Owner == target.Owner
-            let amount = TransferAmount(output.Count, Demand(destination, output.Item))
+            let amount = TransferAmount(output.Count, EmptyInputDemand(destination, output.Item))
             where amount > 0
-            let offset = building.Position - target.Position
-            let distance = new Vector2(offset.X, offset.Z).LengthSquared()
-            where float.IsFinite(distance)
-            orderby distance, machine.Site
-            select new { machine.Site, output.Name, output.Item, amount };
-        var source = candidates.FirstOrDefault();
+            let distance = Vector3.DistanceSquared(building.Position, target.Position)
+            where distance <= ConstructionSystem.SourceRangeSquared
+            select new { machine.Site, output.Name, output.Item, amount, distance };
+        var source = candidates.OrderBy(candidate => candidate.distance)
+            .ThenBy(candidate => candidate.Site, StringComparer.Ordinal).FirstOrDefault();
         return source is null
-            ? "No loaded source has compatible surplus and the same known owner."
+            ? "No nearby same-owner source has surplus for an empty compatible input."
             : $"Suggested source {source.Site} -> {id}: {source.Name} [{source.Item}]; suggested units {source.amount}";
     }
 
     private static long Demand(MachineSnapshot destination, string item) =>
         destination.Inputs.Where(slot => slot.Item == item && !slot.Idle)
             .Sum(slot => Math.Max(0L, (long)slot.Capacity - slot.Count));
+
+    private static long EmptyInputDemand(MachineSnapshot destination, string item) =>
+        destination.Inputs.Where(slot => slot.Item == item && !slot.Idle && slot.Count == 0)
+            .Sum(slot => Math.Max(0L, slot.Capacity));
 
     private static long TransferAmount(int stock, long demand) =>
         Math.Min(4L, Math.Min(Math.Max(0L, (long)stock - 1), demand));
