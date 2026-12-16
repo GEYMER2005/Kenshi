@@ -21,12 +21,13 @@ public sealed class BridgeMod : IMod
             "Preview the Bridge stock adjustment without changing the quote.",
             command => WriteQuote(context, command, true));
         ProductionAudit.Register(context);
+        SupplyPreview.Register(context);
         var rules = ShopPriceRule.Read(context);
         foreach (var (name, rule) in rules)
             context.AddSystem(name, _ => new ShopPriceFilter(rule, context.Log), SystemAnchor.End);
         foreach (int squad in rules.Select(entry => entry.Rule.ShopSquad).Distinct().Order())
             context.AddSystem($"restock-audit-{squad}", _ => new ShopRestockAudit(squad, context.Log), SystemAnchor.End);
-        context.Log($"READY 0.1.0-alpha.8; scoped shop price rules: {rules.Count}; native restock audit available");
+        context.Log($"READY 0.1.0-alpha.9; scoped shop price rules: {rules.Count}; native restock audit available");
     }
 
     private static string WriteQuote(ModContext context, ConsoleCommandContext command, bool preview)
