@@ -1,6 +1,9 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Numerics;
+using Meitou.Simulation.Construction;
+using Meitou.Simulation.Production;
 using System.Text.Json;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Modding;
@@ -8,7 +11,7 @@ using Meitou.Simulation;
 
 namespace LivingEconomyBridge.Meitou;
 
-internal sealed record AutoHaulRule(string SaveFolder, int WorkerSlot, int WorkerGeneration, string Site)
+internal sealed record AutoHaulRule(string SaveFolder, int WorkerSlot, int WorkerGeneration, string Site, string? SupplyItem = null)
 {
     internal CharacterId Worker => new(WorkerSlot, WorkerGeneration);
 
@@ -33,7 +36,7 @@ internal sealed record AutoHaulRule(string SaveFolder, int WorkerSlot, int Worke
             if (rules is null || rules.Length is < 1 or > 8 || rules.Any(rule =>
                 rule is null || string.IsNullOrWhiteSpace(rule.SaveFolder) ||
                 !Path.IsPathFullyQualified(rule.SaveFolder) || rule.WorkerSlot < 0 ||
-                rule.WorkerGeneration < 0 || string.IsNullOrWhiteSpace(rule.Site)))
+                rule.WorkerGeneration < 0 || string.IsNullOrWhiteSpace(rule.Site) || (rule.SupplyItem is not null && string.IsNullOrWhiteSpace(rule.SupplyItem))))
                 throw new InvalidDataException("Expected up to eight rules with full save paths, workers and machines.");
 
             if (rules.Any(rule => !string.Equals(rule.SaveFolder, rules[0].SaveFolder, StringComparison.OrdinalIgnoreCase)) ||
@@ -118,15 +121,49 @@ internal sealed class ScopedAutoHaul(AutoHaulRule[] rules, Action<string> log) :
         if (!world.Characters.TryResolveNext(worker, out int slot) ||
             world.Characters.Cold(slot) is not { IsPlayer: true, CombatRunning: false, Running: null } character ||
             character.Jobs.Count != 0 || character.OrderQueue.Count != 0 ||
-            world.Machines.Find(rule.Site) is not { Data.IsAutomatic: true, HasEmptyInputs: true })
+            world.Machines.Find(rule.Site) is not { Data.IsAutomatic: true, HasEmptyInputs: true } machine)
             return false;
+
+        string? source = null;
+        if (rule.SupplyItem is { } item)
+        {
+            source = FindSupply(world, machine, character.Faction, item);
+            if (source is null)
+                return false;
+        }
 
         const TaskType row = TaskType.OperateAutomaticMachinery;
         if (!world.CanOrder(row, worker, site: rule.Site).Can)
             return false;
 
         var result = world.GiveOrder(worker, row, site: rule.Site, queued: true);
-        log($"Automatic haul order: worker {worker}; machine {rule.Site}; result {result}; tick {world.Tick}.");
+        log($"Automatic haul order: worker {worker}; machine {rule.Site}; result {result}; eligible source {source ?? "not checked"}; tick {world.Tick}.");
         return true;
+    }
+
+    private static string? FindSupply(World world, Machine destination, int owner, string item)
+    {
+        if (world.Buildings.Find(destination.Site) is not { Complete: true } target || target.Owner != owner ||
+            !destination.Inputs.Any(input => input.Takes(item) && input.Count == 0 && input.FillRoom > 0))
+            return null;
+
+        string? best = null;
+        float bestDistance = ConstructionSystem.SourceRangeSquared;
+        foreach (var source in world.Machines.All)
+        {
+            if (source.Site == destination.Site || source.Data.Id == destination.Data.Id ||
+                source.Output is not { Count: > 1 } output || output.Recipe.Item != item ||
+                world.Buildings.Find(source.Site) is not { Complete: true } building || building.Owner != owner)
+                continue;
+
+            float distance = Vector3.DistanceSquared(building.Position, target.Position);
+            if (!float.IsFinite(distance) || distance > bestDistance ||
+                (distance == bestDistance && best is not null && string.CompareOrdinal(source.Site, best) >= 0))
+                continue;
+
+            best = source.Site;
+            bestDistance = distance;
+        }
+        return best;
     }
 }
