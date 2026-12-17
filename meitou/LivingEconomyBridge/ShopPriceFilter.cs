@@ -53,7 +53,7 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, ProducerPressure[] pro
             return;
 
         long stock = CountStock(shop);
-        log($"Trade delivered: site {sale.Site}; item {sale.Record}; units {sale.Units}; reported price {sale.Price}; stock {stock}; tick {sale.Tick}.");
+        log($"Trade delivered: shop {shop.Building}; item {sale.Record}; units {sale.Units}; reported price {sale.Price}; stock {stock}; tick {sale.Tick}.");
         if (rule.InitialStock.HasValue || learned != Unlearned)
             return;
 
