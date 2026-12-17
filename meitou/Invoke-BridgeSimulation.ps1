@@ -43,6 +43,16 @@ foreach ($entry in $ExpectedErrors.GetEnumerator()) {
         throw 'Expected errors require a request ID and a nonempty error message fragment.'
     }
 }
+$pendingSaves = foreach ($request in $requests) {
+    if ($request -notmatch '^\S+ quicksave(?: |$)') { continue }
+    if ($request -notmatch '^\S+ quicksave (Bridge-QA-[a-zA-Z0-9._-]+)$') {
+        throw 'Give quicksave a new Bridge-QA name.'
+    }
+    Join-Path $profile "save/$($Matches[1])"
+}
+foreach ($directory in $pendingSaves) {
+    if (Test-Path -LiteralPath $directory) { throw "QA save already exists: $directory" }
+}
 
 $mutex = [Threading.Mutex]::new($false, 'Local\KenshiLivingEconomyBridgeCheck')
 $locked = $false
@@ -56,7 +66,9 @@ try {
     $run = (New-Item -ItemType Directory -Path $RunDirectory).FullName
     $stdout = Join-Path $run 'client.log'
     $stderr = Join-Path $run 'errors.log'
-    [IO.File]::WriteAllLines((Join-Path $run 'cmd'), $requests)
+    $queue = Join-Path $run 'cmd'
+    $initialRequests = if ($pendingSaves) { $requests[0..($requests.Count - 2)] } else { $requests }
+    [IO.File]::WriteAllLines($queue, $initialRequests)
     [IO.File]::WriteAllLines((Join-Path $run 'requests.txt'), $requests)
     $start = @{
         FilePath = $client
@@ -71,8 +83,23 @@ try {
     $process = Start-Process @start
     try {
         Write-Host "Meitou PID $($process.Id). Evidence: $run"
+        $missingSaves = @()
+        if ($pendingSaves) {
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            do {
+                $missingSaves = @($pendingSaves | Where-Object {
+                    !(Test-Path -LiteralPath (Join-Path $_ 'quick.save') -PathType Leaf)
+                })
+                if (!$missingSaves.Count -or $process.HasExited) { break }
+                Start-Sleep -Milliseconds 250
+            } while ($clock.Elapsed.TotalSeconds -lt 180)
+            if (!$process.HasExited) {
+                [IO.File]::AppendAllText($queue, $requests[-1] + [Environment]::NewLine)
+            }
+        }
         $process.WaitForExit()
         if ($process.ExitCode -ne 0) { throw "Meitou exit code $($process.ExitCode): $stderr" }
+        if ($missingSaves.Count) { throw "Meitou did not write the requested QA save: $($missingSaves -join ', ')" }
     } finally { $process.Dispose() }
 
     $marker = "living-economy-bridge: READY $($manifest.version);"
