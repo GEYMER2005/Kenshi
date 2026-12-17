@@ -27,39 +27,58 @@ $manifest = Get-Content -LiteralPath (Join-Path $mod 'meitou.json') -Raw | Conve
 if ($manifest.id -ne 'living-economy-bridge' -or !$manifest.version) {
     throw 'Installed Bridge manifest has an unexpected id or version.'
 }
-if (Get-Process MeitouClient, kenshi_x64 -ErrorAction SilentlyContinue) {
-    throw 'Close MeitouClient and Kenshi before starting this check.'
-}
-
-$runs = Join-Path $root 'local-backups\meitou-bridge-checks'
-$run = Join-Path $runs ([DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fffffff'))
-$profile = Join-Path $runs 'profile'
-New-Item -ItemType Directory -Path $run, $profile -Force | Out-Null
-$out = Join-Path $run 'client.log'
-$err = Join-Path $run 'client-errors.log'
-$env:KENSHI_PATH = $game
-$env:MEITOU_DATA_DIR = $profile
-$start = @{
-    FilePath = $client
-    WorkingDirectory = Split-Path -Parent $client
-    ArgumentList = '--low-end --ui meitou --windowed --size 1600x900 --no-audio --no-steam-online --action-log off --mods-cfg "{0}"' -f $list
-    WindowStyle = 'Normal'
-    RedirectStandardOutput = $out
-    RedirectStandardError = $err
-    PassThru = $true
-}
-Write-Host "Bridge $($manifest.version). Current run log: $out"
-$process = Start-Process @start
+$launchMutex = [Threading.Mutex]::new($false, 'Local\KenshiLivingEconomyBridgeCheck')
+$ownsLaunch = $false
 try {
-    $process.WaitForExit()
-    $process.Refresh()
-    $exitCode = $process.ExitCode
+    try {
+        $ownsLaunch = $launchMutex.WaitOne(0)
+    } catch [Threading.AbandonedMutexException] {
+        $ownsLaunch = $true
+    }
+    if (!$ownsLaunch) {
+        Write-Host 'A Bridge check is already starting or running.'
+        return
+    }
+
+    if (Get-Process MeitouClient, kenshi_x64 -ErrorAction SilentlyContinue) {
+        throw 'Close MeitouClient and Kenshi before starting this check.'
+    }
+
+    $runs = Join-Path $root 'local-backups\meitou-bridge-checks'
+    $run = Join-Path $runs ([DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fffffff'))
+    $profile = Join-Path $runs 'profile'
+    New-Item -ItemType Directory -Path $run, $profile -Force | Out-Null
+    $out = Join-Path $run 'client.log'
+    $err = Join-Path $run 'client-errors.log'
+    $env:KENSHI_PATH = $game
+    $env:MEITOU_DATA_DIR = $profile
+    $start = @{
+        FilePath = $client
+        WorkingDirectory = Split-Path -Parent $client
+        ArgumentList = '--low-end --ui meitou --windowed --size 1600x900 --no-audio --no-steam-online --action-log off --mods-cfg "{0}"' -f $list
+        WindowStyle = 'Normal'
+        RedirectStandardOutput = $out
+        RedirectStandardError = $err
+        PassThru = $true
+    }
+    Write-Host "Bridge $($manifest.version). Current run log: $out"
+    $process = Start-Process @start
+    try {
+        $process.WaitForExit()
+        $process.Refresh()
+        $exitCode = $process.ExitCode
+    } finally {
+        $process.Dispose()
+    }
+    $marker = "living-economy-bridge: READY $($manifest.version);"
+    $ready = @(Select-String -LiteralPath $out -Pattern $marker -SimpleMatch)
+    if ($ready.Count -ne 1 -or $exitCode -ne 0) {
+        throw "Bridge verification incomplete: READY lines = $($ready.Count), client exit = $exitCode. Logs: $run"
+    }
+    Write-Host "Bridge logged READY exactly once. Logs: $run"
 } finally {
-    $process.Dispose()
+    if ($ownsLaunch) {
+        $launchMutex.ReleaseMutex()
+    }
+    $launchMutex.Dispose()
 }
-$marker = "living-economy-bridge: READY $($manifest.version);"
-$ready = @(Select-String -LiteralPath $out -Pattern $marker -SimpleMatch)
-if ($ready.Count -ne 1 -or $exitCode -ne 0) {
-    throw "Bridge verification incomplete: READY lines = $($ready.Count), client exit = $exitCode. Logs: $run"
-}
-Write-Host "Bridge logged READY exactly once. Logs: $run"
