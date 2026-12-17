@@ -22,8 +22,8 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, Action<string> log)
     {
         long initial = rule.InitialStock ?? learned;
         if (initial < 0 || deal.Sell || price <= 0 ||
-            !Matches(deal.ShopSquad, deal.Record, deal.Customer) ||
-            world.Squads.Find(deal.ShopSquad)?.Shop is not { Building: not null } shop)
+            !MatchesItem(deal.Record, deal.Customer) ||
+            world.Squads.Find(deal.ShopSquad)?.Shop is not { Building: not null } shop || !MatchesShop(deal.ShopSquad, shop))
             return price;
 
         return StockPricing.Apply(price, StockPricing.Factor(initial, CountStock(shop)));
@@ -33,8 +33,8 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, Action<string> log)
     {
         if (rule.InitialStock.HasValue || learned != Unlearned || sale.Kind != TradeSaleKind.WindowBuy ||
             !sale.Delivered || sale.Buyback ||
-            !Matches(sale.Seller.Squad, sale.Record, sale.Buyer.Character) ||
-            world.Squads.Find(sale.Seller.Squad)?.Shop is not { Building: not null } shop)
+            !MatchesItem(sale.Record, sale.Buyer.Character) ||
+            world.Squads.Find(sale.Seller.Squad)?.Shop is not { Building: not null } shop || !MatchesShop(sale.Seller.Squad, shop))
             return;
 
         learned = CountStock(shop);
@@ -91,8 +91,11 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, Action<string> log)
         hasher.Add(learned);
     }
 
-    private bool Matches(int squad, string record, CharacterId customer) =>
-        squad == rule.ShopSquad && record == rule.Record && customer.ToString() == rule.Customer;
+    private bool MatchesItem(string record, CharacterId customer) =>
+        record == rule.Record && customer.ToString() == rule.Customer;
+
+    private bool MatchesShop(int squad, Shop shop) =>
+        rule.ShopBuilding is { } building ? shop.Building == building : squad == rule.ShopSquad;
 
     private long CountStock(Shop shop)
     {

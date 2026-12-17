@@ -1,10 +1,11 @@
 using System;
+using System.Linq;
 using Meitou.Simulation;
 using Meitou.Simulation.Trading;
 
 namespace LivingEconomyBridge.Meitou;
 
-internal sealed class ShopRestockAudit(int squad, Action<string> log) : ITickSystem
+internal sealed class ShopRestockAudit(int squad, string? building, Action<string> log) : ITickSystem
 {
     private Shop? previousShop;
     private int previousFills;
@@ -14,7 +15,9 @@ internal sealed class ShopRestockAudit(int squad, Action<string> log) : ITickSys
         if (world.Tick % 30 != 0)
             return;
 
-        var shop = world.Squads.Find(squad)?.Shop;
+        var shop = building is null
+            ? world.Squads.Find(squad)?.Shop
+            : world.Squads.All.Select(entry => entry.Shop).FirstOrDefault(candidate => candidate?.Building == building);
         if (!ReferenceEquals(previousShop, shop))
         {
             previousShop = shop;
@@ -27,7 +30,7 @@ internal sealed class ShopRestockAudit(int squad, Action<string> log) : ITickSys
 
         int fills = shop.Fills;
         if (fills > previousFills)
-            log($"Native stock fill: shop squad {squad}; tick {world.Tick}; fill {previousFills} -> {fills}.");
+            log($"Native stock fill: shop {building ?? squad.ToString()}; tick {world.Tick}; fill {previousFills} -> {fills}.");
         previousFills = fills;
     }
 }
