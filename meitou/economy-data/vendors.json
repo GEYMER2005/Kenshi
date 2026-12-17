@@ -1,0 +1,8656 @@
+{
+  "schema": 1,
+  "source": "generated from your game data by Meitou v0.33.0 (cb266b62f)",
+  "loadOrder": "gamedata.base, Newwworld.mod, Dialogue.mod, rebirth.mod",
+  "entries": [
+    {
+      "id": "crossbows-all",
+      "name": "--crossbows all",
+      "kind": "vendor-list",
+      "aliases": [
+        "95783-rebirth.mod"
+      ],
+      "record": "95783-rebirth.mod",
+      "items": [
+        {
+          "item": "Болты: Тяжелые",
+          "pct": 1.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Болты: Длинные",
+          "pct": 1.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Болты: Стандартные",
+          "pct": 1.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Старый балет MкI",
+          "pct": 15,
+          "type": "crossbow"
+        },
+        {
+          "item": "Диверсант",
+          "pct": 15,
+          "type": "crossbow"
+        },
+        {
+          "item": "Рессоробой",
+          "pct": 15,
+          "type": "crossbow"
+        },
+        {
+          "item": "Зубочистка",
+          "pct": 15,
+          "type": "crossbow"
+        },
+        {
+          "item": "Орлиный крест",
+          "pct": 15,
+          "type": "crossbow"
+        },
+        {
+          "item": "Старый балет MкII",
+          "pct": 15,
+          "type": "crossbow"
+        },
+        {
+          "item": "Орлиный крест",
+          "pct": 0.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Хламбалет",
+          "pct": 0.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Старый балет MкI",
+          "pct": 0.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Старый балет MкII",
+          "pct": 0.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Диверсант",
+          "pct": 1.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Рессоробой",
+          "pct": 1.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Зубочистка",
+          "pct": 1.5,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "crossbows-mid",
+      "name": "--crossbows mid",
+      "kind": "vendor-list",
+      "aliases": [
+        "95775-rebirth.mod"
+      ],
+      "record": "95775-rebirth.mod",
+      "items": [
+        {
+          "item": "Болты: Тяжелые",
+          "pct": 0.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Болты: Длинные",
+          "pct": 0.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Болты: Стандартные",
+          "pct": 2.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Старый балет MкI",
+          "pct": 21.8,
+          "type": "crossbow"
+        },
+        {
+          "item": "Диверсант",
+          "pct": 21.8,
+          "type": "crossbow"
+        },
+        {
+          "item": "Рессоробой",
+          "pct": 21.8,
+          "type": "crossbow"
+        },
+        {
+          "item": "Зубочистка",
+          "pct": 21.8,
+          "type": "crossbow"
+        },
+        {
+          "item": "Орлиный крест",
+          "pct": 1.1,
+          "type": "crossbow"
+        },
+        {
+          "item": "Старый балет MкII",
+          "pct": 2.2,
+          "type": "crossbow"
+        },
+        {
+          "item": "Хламбалет",
+          "pct": 0.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Диверсант",
+          "pct": 2.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Рессоробой",
+          "pct": 2.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Зубочистка",
+          "pct": 2.2,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "animal-stuff",
+      "name": "Animal stuff",
+      "kind": "vendor-list",
+      "aliases": [
+        "63751-rebirth.mod"
+      ],
+      "record": "63751-rebirth.mod",
+      "items": [
+        {
+          "item": "Бычий вьюк",
+          "pct": 50,
+          "type": "container"
+        },
+        {
+          "item": "Вьюк гарру",
+          "pct": 50,
+          "type": "container"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "bar",
+      "name": "Bar",
+      "kind": "vendor-list",
+      "aliases": [
+        "1973-gamedata.base"
+      ],
+      "record": "1973-gamedata.base",
+      "items": [
+        {
+          "item": "Кактусовый ром",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "Миска риса",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "Хлеб",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "Кувшин воды",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "Вода",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "Кровором",
+          "pct": 0.3,
+          "type": "item"
+        },
+        {
+          "item": "Грог",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "Сакэ",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "Гохан",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "Варёные овощи",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "Вяленое мясо",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "Съедобный брикет",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "Шаурма",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "Зеленофрукт",
+          "pct": 23.5,
+          "type": "item"
+        },
+        {
+          "item": "Вяленая рыба",
+          "pct": 5.9,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "hi-tech-junk",
+      "name": "Hi tech junk",
+      "kind": "vendor-list",
+      "aliases": [
+        "49375-rebirth.mod"
+      ],
+      "record": "49375-rebirth.mod",
+      "items": [
+        {
+          "item": "Книга",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Пластины медного сплава",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "ЦПУ",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Испорченная книга",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Электродетали",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Топливо",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Шестерни",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Ядро генератора",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Ножовка",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Шарнир",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Железные листы",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Мотор",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Энергоядро",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Пресс",
+          "pct": 2.1,
+          "type": "item"
+        },
+        {
+          "item": "Части роботов",
+          "pct": 8.6,
+          "type": "item"
+        },
+        {
+          "item": "Ремкомплект скелета",
+          "pct": 21.4,
+          "type": "item"
+        },
+        {
+          "item": "Слитки стали",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Инструменты",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Пружинная сталь",
+          "pct": 2.1,
+          "type": "item"
+        },
+        {
+          "item": "Части арбалета",
+          "pct": 1.4,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "lore-empire-official-books",
+      "name": "Lore: Empire Official Books",
+      "kind": "vendor-list",
+      "aliases": [
+        "53662-Dialogue.mod"
+      ],
+      "record": "53662-Dialogue.mod",
+      "items": [
+        {
+          "item": "Прекрасный Тэньгу: Дань уважения",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Деньги это свобода",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Благодать рабства",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Красный мятеж",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Союзные Города, Союзная Сила",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Союзный Еженедельник I",
+          "pct": 13.6,
+          "type": "item"
+        },
+        {
+          "item": "Союзный Еженедельник II",
+          "pct": 13.6,
+          "type": "item"
+        },
+        {
+          "item": "Союзный Еженедельник III",
+          "pct": 13.6,
+          "type": "item"
+        },
+        {
+          "item": "Союзный Еженедельник IV",
+          "pct": 13.6,
+          "type": "item"
+        },
+        {
+          "item": "Союзный Еженедельник V",
+          "pct": 13.6,
+          "type": "item"
+        },
+        {
+          "item": "Союзный Еженедельник VI",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Союзный Еженедельник VII",
+          "pct": 4.5,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "lore-holy-nation-offiical-books-for-shops-homes",
+      "name": "Lore: Holy Nation Offiical Books For Shops & Homes",
+      "kind": "vendor-list",
+      "aliases": [
+        "49489-Dialogue.mod"
+      ],
+      "record": "49489-Dialogue.mod",
+      "items": [
+        {
+          "item": "Святая Цель",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Рождение Феникса",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Сиятельное Писание. Том I",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Сиятельное Писание. Том II",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Сиятельное Писание. Том III",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Сиятельное Писание. Том VI",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Сиятельное Писание. Том V",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Путеводный Свет I",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Путеводный Свет II",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Путеводный Свет III",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Путеводный Свет IV",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Путеводный Свет V",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Святой Крестовый Поход",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Маленький мальчик, которого расчленили скелеты",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Путеводный Свет VI",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Святое Пламя",
+          "pct": 31.8,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "lore-shek-official-books-for-shops-homes",
+      "name": "Lore: Shek Official Books For Shops & Homes",
+      "kind": "vendor-list",
+      "aliases": [
+        "49497-Dialogue.mod"
+      ],
+      "record": "49497-Dialogue.mod",
+      "items": [
+        {
+          "item": "Правление короля Шагера",
+          "pct": 25,
+          "type": "item"
+        },
+        {
+          "item": "Последний бой Крала",
+          "pct": 25,
+          "type": "item"
+        },
+        {
+          "item": "Свержение Шагера",
+          "pct": 25,
+          "type": "item"
+        },
+        {
+          "item": "Путь Воина: Книга Крала",
+          "pct": 25,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "lore-worlds-end-library",
+      "name": "Lore: Worlds End Library",
+      "kind": "vendor-list",
+      "aliases": [
+        "51316-Dialogue.mod"
+      ],
+      "record": "51316-Dialogue.mod",
+      "items": [
+        {
+          "item": "Культурные группы и эволюция I",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Культурные группы и эволюиция II",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Легенда об Отверженном Ревуне",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Легенда о Гнилогончей",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Легенда о Мрачнодухе",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Легенда о Древнем без головы I",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Легенда о Древнем без головы II",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Легенда о мглистом упыре",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Массовое Вымирание I",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Массовое Вымирание II",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Массовое Вымирание III",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Массовое Вымирание IV",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Применение окранитских теорий в изысканиях I",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Применение окранитских теорий в изысканиях II",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Равнины Людоедов: де-эволюция человека?",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Потерянные древние I",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Потерянные древние II",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Загадка скелетехнологии I",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Загадка скелетехнологии II",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Непонятная старая книга",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Легенда о Лукине I",
+          "pct": 4.5,
+          "type": "item"
+        },
+        {
+          "item": "Легенда о Лукине II",
+          "pct": 4.5,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "narcotics",
+      "name": "Narcotics",
+      "kind": "vendor-list",
+      "aliases": [
+        "51763-rebirth.mod"
+      ],
+      "record": "51763-rebirth.mod",
+      "items": [
+        {
+          "item": "Гашиш",
+          "pct": 100,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "robotics-limb-vendor-best",
+      "name": "Robotics limb vendor (best)",
+      "kind": "vendor-list",
+      "aliases": [
+        "95829-__december17.mod"
+      ],
+      "record": "95829-__december17.mod",
+      "items": [
+        {
+          "item": "Рука скелета (левая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Рука скелета (правая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Нога скелета (левая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Твёрдая рука (левая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Тихая нога (левая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Тихая нога (правая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Рука вора (правая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Нога разведчика (левая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Нога разведчика (правая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Рука промгрузчика (левая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Рука промгрузчика (правая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Рука серии КЛР (левая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Рука серии КЛР (правая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Нога серии КЛР (левая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Нога серии КЛР (правая)",
+          "pct": 6.7,
+          "type": "limbreplacement"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "swamp-clothing",
+      "name": "Swamp clothing",
+      "kind": "vendor-list",
+      "aliases": [
+        "50977-rebirth.mod"
+      ],
+      "record": "50977-rebirth.mod",
+      "items": [
+        {
+          "item": "Бандана",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Шляпа-корзина",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Кепка",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Рубаха",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Капри [стёганые]",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Капри [прочные]",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная рубашка",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная водолазка",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная майка",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Пальто",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Пальто безрукавка",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Квадратные очки",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Треуголка",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Шерстяная шапка",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Поношенные шорты",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Чёрная бандана",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Красная бандана",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Ги ниндзя",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Маска ниндзя",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Штаны ниндзя",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Обноски ниндзя",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Маска Болотного Ниндзя",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Обноски Болотного Ниндзя",
+          "pct": 3.6,
+          "type": "armour"
+        },
+        {
+          "item": "Треуголка",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Квадратные очки",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Пальто",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Пальто безрукавка",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожанка торговца",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шляпа-корзина",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Плетёная шляпа",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаная рубашка",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаная водолазка",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаная майка",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Бандана",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Чёрная бандана",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Красная бандана",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Маска Болотного Ниндзя",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Обноски Болотного Ниндзя",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Маска ниндзя",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Штаны ниндзя",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Обноски ниндзя",
+          "pct": 1.2,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "wanted-posters-holy-nation",
+      "name": "Wanted posters: Holy Nation",
+      "kind": "vendor-list",
+      "aliases": [
+        "58058-Dialogue.mod"
+      ],
+      "record": "58058-Dialogue.mod",
+      "items": [
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Мясник Чёрной Ссадины",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Эллс",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Молл",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Пара Чёрного Дракона",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Каньонный Убийца",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Проповедник",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Красный Бандит",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЮТСЯ: Братья Вуду",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Песчаная Ниндзя Они",
+          "pct": 11.1,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "wanted-posters-misc",
+      "name": "Wanted posters: Misc",
+      "kind": "vendor-list",
+      "aliases": [
+        "58059-Dialogue.mod"
+      ],
+      "record": "58059-Dialogue.mod",
+      "items": [
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Хозяин Жуков",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Пыльный Король",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Эллс",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Каньонный Убийца",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Проповедник",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Красный Бандит",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: ЖестьКулак",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Гигантский Король Гурчащих",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЮТСЯ: Братья Вуду",
+          "pct": 11.1,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "wanted-posters-uc-traders-guild",
+      "name": "Wanted posters: UC Traders Guild",
+      "kind": "vendor-list",
+      "aliases": [
+        "58057-Dialogue.mod"
+      ],
+      "record": "58057-Dialogue.mod",
+      "items": [
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Большая Бо",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Синеглазка",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Егарь Безумный",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Старик Серый",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Бритва",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Каньонный Убийца",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: ЖестьКулак",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "Разыскивается: Белая Бровь",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Симион",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Савант Поедатель Кожи",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Валамон",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Живоглотья Башка",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Гигантский Король Гурчащих",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Горрилло",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЮТСЯ: Братья Вуду",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЮТСЯ: Предводители Людоедов",
+          "pct": 5.9,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Песчаная Ниндзя Они",
+          "pct": 5.9,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "adventure-shop",
+      "name": "adventure shop",
+      "kind": "vendor-list",
+      "aliases": [
+        "50386-rebirth.mod"
+      ],
+      "record": "50386-rebirth.mod",
+      "items": [
+        {
+          "item": "Книга",
+          "pct": 28.4,
+          "type": "item"
+        },
+        {
+          "item": "Хорошая аптечка",
+          "pct": 7.1,
+          "type": "item"
+        },
+        {
+          "item": "Простая аптечка",
+          "pct": 3.6,
+          "type": "item"
+        },
+        {
+          "item": "Стандартная аптечка",
+          "pct": 14.2,
+          "type": "item"
+        },
+        {
+          "item": "Сухой паёк",
+          "pct": 3.6,
+          "type": "item"
+        },
+        {
+          "item": "Хороший набор шин",
+          "pct": 3.6,
+          "type": "item"
+        },
+        {
+          "item": "Набор шин",
+          "pct": 3.6,
+          "type": "item"
+        },
+        {
+          "item": "Ремкомплект скелета",
+          "pct": 10.7,
+          "type": "item"
+        },
+        {
+          "item": "Спальный мешок",
+          "pct": 3.6,
+          "type": "item"
+        },
+        {
+          "item": "Настоящий ремкомплект",
+          "pct": 3.6,
+          "type": "item"
+        },
+        {
+          "item": "Бычий вьюк",
+          "pct": 0.7,
+          "type": "container"
+        },
+        {
+          "item": "Вьюк гарру",
+          "pct": 0.7,
+          "type": "container"
+        },
+        {
+          "item": "Вьюк",
+          "pct": 1.8,
+          "type": "container"
+        },
+        {
+          "item": "Рюкзак",
+          "pct": 1.8,
+          "type": "container"
+        },
+        {
+          "item": "Ранец",
+          "pct": 1.8,
+          "type": "container"
+        },
+        {
+          "item": "Воровской ранец",
+          "pct": 0.3,
+          "type": "container"
+        },
+        {
+          "item": "Воровской рюкзак",
+          "pct": 0.3,
+          "type": "container"
+        },
+        {
+          "item": "Деревянный рюкзак",
+          "pct": 1.2,
+          "type": "container"
+        },
+        {
+          "item": "Походное жильё",
+          "pct": 0.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Тент наёмников",
+          "pct": 0.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кустарный тент",
+          "pct": 0.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Древние военные документы",
+          "pct": 0,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта к Безродному",
+          "pct": 0.4,
+          "type": "mapitem"
+        },
+        {
+          "item": "Славная Святая Карта",
+          "pct": 0.4,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Пограничной зоны",
+          "pct": 0.4,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Королевства Шеков",
+          "pct": 0.8,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Болот",
+          "pct": 0.8,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Тщеты",
+          "pct": 0.4,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта к Краю Мира",
+          "pct": 0.4,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Союзных Городов (Центр)",
+          "pct": 0.8,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Союзных Городов (Расширенная)",
+          "pct": 0.8,
+          "type": "mapitem"
+        },
+        {
+          "item": "Инженерная карта",
+          "pct": 1.2,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта к библиотеке",
+          "pct": 1.6,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Техохотников",
+          "pct": 1.2,
+          "type": "mapitem"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 40,
+      "moneyMax": 700,
+      "moneyMin": 0
+    },
+    {
+      "id": "armor-vendor-uc",
+      "name": "armor vendor UC",
+      "kind": "vendor-list",
+      "aliases": [
+        "vendArmor"
+      ],
+      "record": "vendArmor",
+      "items": [
+        {
+          "item": "Латные сапоги",
+          "pct": 1.2,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех наёмника",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Защита сердца",
+          "pct": 0.7,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех самурая",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Ножные латы самурая",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Латный капюшон",
+          "pct": 0.6,
+          "type": "armour"
+        },
+        {
+          "item": "Развальцованый шлем",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем с маской",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Полицейский шлем",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем самурая",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем с забралом",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Латная маска",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Куртка с латами",
+          "pct": 4.9,
+          "type": "armour"
+        },
+        {
+          "item": "Хачигане",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Боковая хачигане",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Железная шляпа",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Боты самурая",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех наёмника",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латные сапоги",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Штаны самурая",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Боты самурая",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Доспех самурая",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шлем самурая",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ножные латы самурая",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латная маска",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Куртка с латами",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Развальцованый шлем",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шлем с маской",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Полицейский шлем",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шипастый шлем",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шлем с забралом",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Хачигане",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Боковая хачигане",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Железная шляпа",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Чёрная куртка с латами",
+          "pct": 2.5,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "armor-vendor-holy",
+      "name": "armor vendor holy",
+      "kind": "vendor-list",
+      "aliases": [
+        "2248-gamedata.base"
+      ],
+      "record": "2248-gamedata.base",
+      "items": [
+        {
+          "item": "Защита сердца",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Святой нагрудник",
+          "pct": 12.5,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная майка",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кольчуга",
+          "pct": 3.1,
+          "type": "armour"
+        },
+        {
+          "item": "Кольчужная рубаха",
+          "pct": 3.1,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная рубашка",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная водолазка",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожанка торговца",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавая кольчужная рубаха",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавая кольчуга",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Ботинки скитальца",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Латные сапоги",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Жестянка",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем с маской",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем с забралом",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Защита сердца",
+          "pct": 6.2,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "armor-vendor-mongrel",
+      "name": "armor vendor mongrel",
+      "kind": "vendor-list",
+      "aliases": [
+        "57328-rebirth.mod"
+      ],
+      "record": "57328-rebirth.mod",
+      "items": [
+        {
+          "item": "Ремкомплект скелета",
+          "pct": 1.3,
+          "type": "item"
+        },
+        {
+          "item": "Настоящий ремкомплект",
+          "pct": 1.3,
+          "type": "item"
+        },
+        {
+          "item": "Латные сапоги",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Защита сердца",
+          "pct": 0.5,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех самурая",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная рубашка",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная майка",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Косуха скитальца",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаные штаны скитальца",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Штаны самурая",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Ножные латы самурая",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Латная маска",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех наёмника",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Куртка с латами",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Латный капюшон",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Латная рваная юбка",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Латные обноски",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Белая куртка с латами",
+          "pct": 0.7,
+          "type": "armour"
+        },
+        {
+          "item": "Чёрная куртка с латами",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Рубаха тёмной кожи",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная водолазка",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавый тагельмуст",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёный тагельмуст",
+          "pct": 2.7,
+          "type": "armour"
+        },
+        {
+          "item": "Пальто безрукавка",
+          "pct": 2.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Штаны самурая",
+          "pct": 2.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Доспех наёмника",
+          "pct": 2.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 2.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Косуха скитальца",
+          "pct": 2.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаные штаны скитальца",
+          "pct": 2.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ботинки скитальца",
+          "pct": 2.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латные обноски",
+          "pct": 2.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Чёрная куртка с латами",
+          "pct": 2.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Куртка с латами",
+          "pct": 2.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Белая куртка с латами",
+          "pct": 2.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латная маска",
+          "pct": 2.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ржавый тагельмуст",
+          "pct": 5.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Тагельмуст",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Несвятой нагрудник",
+          "pct": 2.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Воронёный тагельмуст",
+          "pct": 2.7,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "armor-vendor-ronin-shek",
+      "name": "armor vendor ronin/shek",
+      "kind": "vendor-list",
+      "aliases": [
+        "2247-gamedata.base"
+      ],
+      "record": "2247-gamedata.base",
+      "items": [
+        {
+          "item": "Ремкомплект скелета",
+          "pct": 2.1,
+          "type": "item"
+        },
+        {
+          "item": "Настоящий ремкомплект",
+          "pct": 4.2,
+          "type": "item"
+        },
+        {
+          "item": "Латные сапоги",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Защита сердца",
+          "pct": 0.8,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех самурая",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная рубашка",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная майка",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Косуха скитальца",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаные штаны скитальца",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Боты самурая",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Штаны самурая",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Ножные латы самурая",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Латная маска",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех наёмника",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Куртка с латами",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Латный капюшон",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Латная рваная юбка",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Латные обноски",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 4.2,
+          "type": "armour"
+        },
+        {
+          "item": "Белая куртка с латами",
+          "pct": 1,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавый тагельмуст",
+          "pct": 1,
+          "type": "armour"
+        },
+        {
+          "item": "Латные штаны скитальца",
+          "pct": 2.9,
+          "type": "armour"
+        },
+        {
+          "item": "Пальто безрукавка",
+          "pct": 1.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Штаны самурая",
+          "pct": 2.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Доспех наёмника",
+          "pct": 2.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 2.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Косуха скитальца",
+          "pct": 2.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаные штаны скитальца",
+          "pct": 2.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ботинки скитальца",
+          "pct": 1.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латные обноски",
+          "pct": 2.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Несвятой нагрудник",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латные обноски (цветные)",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латная рваная юбка",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латная рваная юбка (цветная)",
+          "pct": 0.4,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "armor-vendor-ronin-tech-hunter",
+      "name": "armor vendor ronin/tech hunter",
+      "kind": "vendor-list",
+      "aliases": [
+        "1533851-rebirth.mod"
+      ],
+      "record": "1533851-rebirth.mod",
+      "items": [
+        {
+          "item": "Ремкомплект скелета",
+          "pct": 1.7,
+          "type": "item"
+        },
+        {
+          "item": "Настоящий ремкомплект",
+          "pct": 3.4,
+          "type": "item"
+        },
+        {
+          "item": "Латные сапоги",
+          "pct": 3.4,
+          "type": "armour"
+        },
+        {
+          "item": "Защита сердца",
+          "pct": 0.7,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех самурая",
+          "pct": 3.4,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная рубашка",
+          "pct": 3.4,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная майка",
+          "pct": 0.9,
+          "type": "armour"
+        },
+        {
+          "item": "Косуха скитальца",
+          "pct": 3.4,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаные штаны скитальца",
+          "pct": 3.4,
+          "type": "armour"
+        },
+        {
+          "item": "Боты самурая",
+          "pct": 1.1,
+          "type": "armour"
+        },
+        {
+          "item": "Штаны самурая",
+          "pct": 3.4,
+          "type": "armour"
+        },
+        {
+          "item": "Ножные латы самурая",
+          "pct": 0.8,
+          "type": "armour"
+        },
+        {
+          "item": "Латная маска",
+          "pct": 3.4,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех наёмника",
+          "pct": 3.4,
+          "type": "armour"
+        },
+        {
+          "item": "Куртка с латами",
+          "pct": 6.2,
+          "type": "armour"
+        },
+        {
+          "item": "Латный капюшон",
+          "pct": 3.4,
+          "type": "armour"
+        },
+        {
+          "item": "Латная рваная юбка",
+          "pct": 3.4,
+          "type": "armour"
+        },
+        {
+          "item": "Латные обноски",
+          "pct": 3.4,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 3.4,
+          "type": "armour"
+        },
+        {
+          "item": "Белая куртка с латами",
+          "pct": 0.9,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавый тагельмуст",
+          "pct": 0.9,
+          "type": "armour"
+        },
+        {
+          "item": "Латные штаны скитальца",
+          "pct": 2.4,
+          "type": "armour"
+        },
+        {
+          "item": "Чёрная куртка с латами",
+          "pct": 1.1,
+          "type": "armour"
+        },
+        {
+          "item": "Несвятой нагрудник",
+          "pct": 3.4,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёный тагельмуст",
+          "pct": 1.7,
+          "type": "armour"
+        },
+        {
+          "item": "Пальто безрукавка",
+          "pct": 1.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Штаны самурая",
+          "pct": 2.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Доспех наёмника",
+          "pct": 2.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 2.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Косуха скитальца",
+          "pct": 2.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаные штаны скитальца",
+          "pct": 2.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ботинки скитальца",
+          "pct": 1.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латные обноски",
+          "pct": 1.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Несвятой нагрудник",
+          "pct": 1.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латные обноски (цветные)",
+          "pct": 1.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латная рваная юбка",
+          "pct": 1.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латная рваная юбка (цветная)",
+          "pct": 1.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латные штаны скитальца",
+          "pct": 2.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латный капюшон",
+          "pct": 2.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латная маска",
+          "pct": 2.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Чёрная куртка с латами",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Куртка с латами",
+          "pct": 2.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Белая куртка с латами",
+          "pct": 2.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ржавый тагельмуст",
+          "pct": 1.9,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "armour-king",
+      "name": "armour king",
+      "kind": "vendor-list",
+      "aliases": [
+        "50319-rebirth.mod"
+      ],
+      "record": "50319-rebirth.mod",
+      "items": [
+        {
+          "item": "Латный капюшон",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Обноски убийцы",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёная кольчужная рубаха",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Кольчужная рубаха",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Рубаха тёмной кожи",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Пыльник",
+          "pct": 2.8,
+          "type": "armour"
+        },
+        {
+          "item": "Железная шляпа",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Карута зукин",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кусари зукин",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная рубашка",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная водолазка",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Пальто",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех наёмника",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Латные сапоги",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Куртка с латами",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Полицейский шлем",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавая кольчужная рубаха",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех самурая",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Боты самурая",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Штаны самурая",
+          "pct": 1,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем самурая",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Ножные латы самурая",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Боковая хачигане",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Пальто безрукавка",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Жестянка",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем с забралом",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Чёрная куртка с латами",
+          "pct": 1,
+          "type": "armour"
+        },
+        {
+          "item": "Белая куртка с латами",
+          "pct": 1,
+          "type": "armour"
+        },
+        {
+          "item": "Пыльник безрукавка",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёный тагельмуст",
+          "pct": 4,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёная кольчуга улья",
+          "pct": 0.9,
+          "type": "armour"
+        },
+        {
+          "item": "Кольчуга Роев",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная майка улья",
+          "pct": 2.2,
+          "type": "armour"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "armour-swamp",
+      "name": "armour swamp",
+      "kind": "vendor-list",
+      "aliases": [
+        "50975-rebirth.mod"
+      ],
+      "record": "50975-rebirth.mod",
+      "items": [
+        {
+          "item": "Латы",
+          "pct": 5.2,
+          "type": "item"
+        },
+        {
+          "item": "Латная маска",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Латный капюшон",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Брюки карго [хитрая кольчуга]",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Железная шляпа",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем с маской",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех наёмника",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Латные сапоги",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Куртка с латами",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Полицейский шлем",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавая кольчужная рубаха",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавая кольчуга",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Жестянка",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавый тагельмуст",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Латные штаны скитальца",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Маска ниндзя",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 5.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная майка улья",
+          "pct": 1.7,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавая кольчуга улья",
+          "pct": 1.7,
+          "type": "armour"
+        },
+        {
+          "item": "Латная маска",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латный капюшон",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латная рваная юбка",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латные обноски",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Железная шляпа",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шлем с маской",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Куртка с латами",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Несвятой нагрудник",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ги ниндзя",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Маска ниндзя",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Штаны ниндзя",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Обноски ниндзя",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Маска Болотного Ниндзя",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Обноски Болотного Ниндзя",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Доспех наёмника",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Обноски убийцы",
+          "pct": 0.3,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "armour-vendor-ninja",
+      "name": "armour vendor ninja",
+      "kind": "vendor-list",
+      "aliases": [
+        "42078-rebirth.mod"
+      ],
+      "record": "42078-rebirth.mod",
+      "items": [
+        {
+          "item": "Латная маска",
+          "pct": 8.9,
+          "type": "armour"
+        },
+        {
+          "item": "Латный капюшон",
+          "pct": 8.9,
+          "type": "armour"
+        },
+        {
+          "item": "Латная рваная юбка",
+          "pct": 8.9,
+          "type": "armour"
+        },
+        {
+          "item": "Латные обноски",
+          "pct": 8.9,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёная кольчужная рубаха",
+          "pct": 8.9,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёная кольчуга",
+          "pct": 8.9,
+          "type": "armour"
+        },
+        {
+          "item": "Брюки карго [стёганые]",
+          "pct": 4.5,
+          "type": "armour"
+        },
+        {
+          "item": "Брюки карго [прочные]",
+          "pct": 4.5,
+          "type": "armour"
+        },
+        {
+          "item": "Брюки карго [хитрая кольчуга]",
+          "pct": 8.9,
+          "type": "armour"
+        },
+        {
+          "item": "Рубаха тёмной кожи",
+          "pct": 8.9,
+          "type": "armour"
+        },
+        {
+          "item": "Ботинки скитальца",
+          "pct": 8.9,
+          "type": "armour"
+        },
+        {
+          "item": "Ги",
+          "pct": 0.9,
+          "type": "armour"
+        },
+        {
+          "item": "Штаны Ги",
+          "pct": 0.9,
+          "type": "armour"
+        },
+        {
+          "item": "Чёрная куртка с латами",
+          "pct": 8.9,
+          "type": "armour"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "ashlander-stuff",
+      "name": "ashlander stuff",
+      "kind": "vendor-list",
+      "aliases": [
+        "56185-rebirth.mod"
+      ],
+      "record": "56185-rebirth.mod",
+      "items": [
+        {
+          "item": "Пепельная шляпа",
+          "pct": 25.6,
+          "type": "armour"
+        },
+        {
+          "item": "Очки Пепельника",
+          "pct": 25.6,
+          "type": "armour"
+        },
+        {
+          "item": "Пыльник",
+          "pct": 25.6,
+          "type": "armour"
+        },
+        {
+          "item": "Пыльник",
+          "pct": 12.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Пепельная шляпа",
+          "pct": 5.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Очки Пепельника",
+          "pct": 5.1,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "bakery-shop",
+      "name": "bakery shop",
+      "kind": "vendor-list",
+      "aliases": [
+        "56139-rebirth.mod"
+      ],
+      "record": "56139-rebirth.mod",
+      "items": [
+        {
+          "item": "Хлеб",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Кактус",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Жевательные палочки",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Бутергроб",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Пшеница",
+          "pct": 20,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 60,
+      "moneyMax": 200,
+      "moneyMin": 0
+    },
+    {
+      "id": "bank",
+      "name": "bank",
+      "kind": "vendor-list",
+      "aliases": [
+        "56133-rebirth.mod"
+      ],
+      "record": "56133-rebirth.mod",
+      "items": [
+        {
+          "item": "Пластины медного сплава",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "ЦПУ",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Жемчужина левиафана",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Энергоядро",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Нитка с катами",
+          "pct": 20,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 1,
+      "moneyMax": 30000,
+      "moneyMin": 15000
+    },
+    {
+      "id": "basic-first-aid",
+      "name": "basic first aid",
+      "kind": "vendor-list",
+      "aliases": [
+        "1533848-rebirth.mod"
+      ],
+      "record": "1533848-rebirth.mod",
+      "items": [
+        {
+          "item": "Простая аптечка",
+          "pct": 100,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "best-armour-vendor-uc",
+      "name": "best armour vendor UC",
+      "kind": "vendor-list",
+      "aliases": [
+        "56183-rebirth.mod"
+      ],
+      "record": "56183-rebirth.mod",
+      "items": [
+        {
+          "item": "Латные сапоги",
+          "pct": 1.3,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех наёмника",
+          "pct": 6.4,
+          "type": "armour"
+        },
+        {
+          "item": "Защита сердца",
+          "pct": 0.8,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех самурая",
+          "pct": 6.4,
+          "type": "armour"
+        },
+        {
+          "item": "Ножные латы самурая",
+          "pct": 6.4,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Латный капюшон",
+          "pct": 0.6,
+          "type": "armour"
+        },
+        {
+          "item": "Развальцованый шлем",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем с маской",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Полицейский шлем",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем самурая",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем с забралом",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Латная маска",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Куртка с латами",
+          "pct": 5.1,
+          "type": "armour"
+        },
+        {
+          "item": "Хачигане",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Боковая хачигане",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Железная шляпа",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Чёрная куртка с латами",
+          "pct": 5.1,
+          "type": "armour"
+        },
+        {
+          "item": "Ковшовый зукин",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Боты самурая",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Жестянка",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Доспех наёмника",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латные сапоги",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Штаны самурая",
+          "pct": 0.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Боты самурая",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Доспех самурая",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шлем самурая",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ножные латы самурая",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латная маска",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Куртка с латами",
+          "pct": 5.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Развальцованый шлем",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шлем с маской",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Полицейский шлем",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шипастый шлем",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шлем с забралом",
+          "pct": 0.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Хачигане",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Боковая хачигане",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Железная шляпа",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Чёрная куртка с латами",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Жестянка",
+          "pct": 0.5,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 40,
+      "moneyMax": 700,
+      "moneyMin": 0
+    },
+    {
+      "id": "bull-stuff",
+      "name": "bull stuff",
+      "kind": "vendor-list",
+      "aliases": [
+        "64869-rebirth.mod"
+      ],
+      "record": "64869-rebirth.mod",
+      "items": [
+        {
+          "item": "Бычий вьюк",
+          "pct": 100,
+          "type": "container"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "caravan-survival-items",
+      "name": "caravan (survival items)",
+      "kind": "vendor-list",
+      "aliases": [
+        "43971-rebirth.mod"
+      ],
+      "record": "43971-rebirth.mod",
+      "items": [
+        {
+          "item": "Книга",
+          "pct": 1.5,
+          "type": "item"
+        },
+        {
+          "item": "Электродетали",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "Съедобный брикет",
+          "pct": 15.2,
+          "type": "item"
+        },
+        {
+          "item": "Гохан",
+          "pct": 15.2,
+          "type": "item"
+        },
+        {
+          "item": "Стандартная аптечка",
+          "pct": 15.2,
+          "type": "item"
+        },
+        {
+          "item": "Простая аптечка",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "Ткани",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "Сухой паёк",
+          "pct": 15.2,
+          "type": "item"
+        },
+        {
+          "item": "Настоящий ремкомплект",
+          "pct": 15.2,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 50,
+      "moneyMax": 100,
+      "moneyMin": 0
+    },
+    {
+      "id": "clothing-vendor",
+      "name": "clothing vendor",
+      "kind": "vendor-list",
+      "aliases": [
+        "1007-gamedata.base"
+      ],
+      "record": "1007-gamedata.base",
+      "items": [
+        {
+          "item": "Капри (рваные)",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Капри [стёганые]",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Брюки карго",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Капри [прочные]",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Брюки карго [хитрая кольчуга]",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Брюки карго [прочные]",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Брюки карго [стёганые]",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Капри [хитрая кольчуга]",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Обноски ниндзя",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Поношенные шорты",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Ги",
+          "pct": 1.6,
+          "type": "armour"
+        },
+        {
+          "item": "Штаны самурая",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожанка торговца",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Штаны Ги",
+          "pct": 1.6,
+          "type": "armour"
+        },
+        {
+          "item": "Штаны ниндзя",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Ги ниндзя",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная рубашка",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Белая майка",
+          "pct": 0.3,
+          "type": "armour"
+        },
+        {
+          "item": "Рубаха",
+          "pct": 0.3,
+          "type": "armour"
+        },
+        {
+          "item": "Водолазка",
+          "pct": 0.3,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная майка",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная водолазка",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Ботинки скитальца",
+          "pct": 6.3,
+          "type": "armour"
+        },
+        {
+          "item": "Косуха скитальца",
+          "pct": 6.3,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаные штаны скитальца",
+          "pct": 6.3,
+          "type": "armour"
+        },
+        {
+          "item": "Сандогаса",
+          "pct": 0.3,
+          "type": "armour"
+        },
+        {
+          "item": "Водолазка",
+          "pct": 0.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Капри (рваные)",
+          "pct": 0.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Капри [стёганые]",
+          "pct": 0.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Деревянные сандали",
+          "pct": 1.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Плетёная шляпа",
+          "pct": 1.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Капри [прочные]",
+          "pct": 0.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Брюки карго [хитрая кольчуга]",
+          "pct": 0.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Брюки карго [прочные]",
+          "pct": 0.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Брюки карго [стёганые]",
+          "pct": 0.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Капри [хитрая кольчуга]",
+          "pct": 0.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Штаны самурая",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Уставная плотная дерюга",
+          "pct": 0.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Штаны монаха",
+          "pct": 0.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Роба монаха",
+          "pct": 0.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Штаны ниндзя",
+          "pct": 0.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ги ниндзя",
+          "pct": 0.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Рубаха",
+          "pct": 1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Рваная рубаха",
+          "pct": 1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Чёрная рубашка",
+          "pct": 1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ботинки скитальца",
+          "pct": 1.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Косуха скитальца",
+          "pct": 1.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаные штаны скитальца",
+          "pct": 1.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сандогаса",
+          "pct": 0.2,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "comprehensive-common-armour-blueprints",
+      "name": "comprehensive common armour blueprints",
+      "kind": "vendor-list",
+      "aliases": [
+        "56148-rebirth.mod"
+      ],
+      "record": "56148-rebirth.mod",
+      "items": [
+        {
+          "item": "Латная маска",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латный капюшон",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латная рваная юбка",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латная рваная юбка (цветная)",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латные обноски",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латные обноски (цветные)",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Обноски убийцы",
+          "pct": 0.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Бандана",
+          "pct": 0.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шляпа-корзина",
+          "pct": 0.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Чёрная рубашка",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Чёрная куртка с латами",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Чёрная рваная рубаха",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ковшовый зукин",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кепка",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Брюки карго",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Брюки карго (цветные)",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Брюки карго [стёганые]",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Брюки карго [прочные]",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Брюки карго [хитрая кольчуга]",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кольчужная рубаха",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кольчуга",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Рубаха",
+          "pct": 0.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаный доспех призывника",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ботинки скитальца",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Косуха скитальца",
+          "pct": 2.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаные штаны скитальца",
+          "pct": 2.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Крашеная рваная рубаха",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Крашеная роба",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Крашеные брюки",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Крашеный тюрбан",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Крашеная водолазка",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Развальцованый шлем",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ги",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Штаны Ги",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Хачигане",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Капри (цветные)",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Капри (рваные)",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Капри [стёганые]",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Капри [прочные]",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Защита сердца",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Железная шляпа",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Карута зукин",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кусари зукин",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаная рубашка",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаная водолазка",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаная майка",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Пальто",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Повязки каратиста",
+          "pct": 0.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Маска - Тип III",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шлем с маской",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Доспех наёмника",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Штаны монаха",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Роба монаха",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ги ниндзя",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Маска ниндзя",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Штаны ниндзя",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Обноски ниндзя",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Дворянская роба",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Дворянские брюки",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Тяжелый хачигане паладинов",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Куртка с латами",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латные сапоги",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Полицейский шлем",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Рваная повязка",
+          "pct": 0.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Рваная рубаха",
+          "pct": 0.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шляпа из ротанга",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ржавая кольчужная рубаха",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ржавая кольчуга",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Доспех самурая",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Боты самурая",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Штаны самурая",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шлем самурая",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ножные латы самурая",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Боковая хачигане",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Пальто безрукавка",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шипастый шлем",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Квадратные очки",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Плотная дерюга",
+          "pct": 0.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Плетёная шляпа",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Тагельмуст",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Жестянка",
+          "pct": 0.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожанка торговца",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Треуголка",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Тюрбан",
+          "pct": 0.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Водолазка",
+          "pct": 0.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шлем с забралом",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Белая куртка с латами",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Белая майка",
+          "pct": 0.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Деревянные сандали",
+          "pct": 0.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шерстяная шапка",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Поношенные шорты",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Маска Болотного Ниндзя",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ржавый тагельмуст",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латные штаны скитальца",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Несвятой нагрудник",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Воронёный тагельмуст",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Воронёная кольчуга улья",
+          "pct": 0.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кольчуга Роев",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаная майка улья",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ржавая кольчуга улья",
+          "pct": 0.3,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "comprehensive-common-weapon-blueprints",
+      "name": "comprehensive common weapon blueprints",
+      "kind": "vendor-list",
+      "aliases": [
+        "56150-rebirth.mod"
+      ],
+      "record": "56150-rebirth.mod",
+      "items": [
+        {
+          "item": "Тесаки",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Боевой тесак",
+          "pct": 2.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Составной топор",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с отверстиями",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Дзюттэ",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Катаны",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Длинные тесаки",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Мечи",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Нагинаты",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Клинки ниндзя",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Нодати",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Древки",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с кольцами",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Доска",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Вакидзаси",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Короткий тесак",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Топперы",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Орлиный крест",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Старый балет MкI",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Старый балет MкII",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Диверсант",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Рессоробой",
+          "pct": 4.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Зубочистка",
+          "pct": 4.3,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "construction-goods",
+      "name": "construction goods",
+      "kind": "vendor-list",
+      "aliases": [
+        "1502-gamedata.base"
+      ],
+      "record": "1502-gamedata.base",
+      "items": [
+        {
+          "item": "Стройматериалы",
+          "pct": 19.7,
+          "type": "item"
+        },
+        {
+          "item": "Латы",
+          "pct": 1.6,
+          "type": "item"
+        },
+        {
+          "item": "Кольчужное полотно",
+          "pct": 1.6,
+          "type": "item"
+        },
+        {
+          "item": "Кожа",
+          "pct": 1.6,
+          "type": "item"
+        },
+        {
+          "item": "Ножовка",
+          "pct": 0.7,
+          "type": "item"
+        },
+        {
+          "item": "Медь",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Электродетали",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Железные листы",
+          "pct": 19.7,
+          "type": "item"
+        },
+        {
+          "item": "Пластины медного сплава",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Шестерни",
+          "pct": 0.2,
+          "type": "item"
+        },
+        {
+          "item": "Ядро генератора",
+          "pct": 0.2,
+          "type": "item"
+        },
+        {
+          "item": "Слитки стали",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Книга",
+          "pct": 19.7,
+          "type": "item"
+        },
+        {
+          "item": "Ремкомплект скелета",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Топливо",
+          "pct": 13.2,
+          "type": "item"
+        },
+        {
+          "item": "Пружинная сталь",
+          "pct": 0.2,
+          "type": "item"
+        },
+        {
+          "item": "Настоящий ремкомплект",
+          "pct": 0.7,
+          "type": "item"
+        },
+        {
+          "item": "Ткани",
+          "pct": 1.6,
+          "type": "item"
+        },
+        {
+          "item": "Чертежи продвинутого форпоста",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Продвинутое гарпунёрство",
+          "pct": 0.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Простая мебель",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Разная мебель",
+          "pct": 0.8,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 30,
+      "moneyMax": 500,
+      "moneyMin": 0
+    },
+    {
+      "id": "crab-gear",
+      "name": "crab gear",
+      "kind": "vendor-list",
+      "aliases": [
+        "65824-rebirth.mod"
+      ],
+      "record": "65824-rebirth.mod",
+      "items": [
+        {
+          "item": "Простая аптечка",
+          "pct": 7.3,
+          "type": "item"
+        },
+        {
+          "item": "Стандартная аптечка",
+          "pct": 7.3,
+          "type": "item"
+        },
+        {
+          "item": "Набор шин",
+          "pct": 7.3,
+          "type": "item"
+        },
+        {
+          "item": "Крабовый доспех",
+          "pct": 13.2,
+          "type": "armour"
+        },
+        {
+          "item": "Крабовый шлем",
+          "pct": 13.2,
+          "type": "armour"
+        },
+        {
+          "item": "Крабовые боты",
+          "pct": 13.2,
+          "type": "armour"
+        },
+        {
+          "item": "Крабовые штаны",
+          "pct": 13.2,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёная кольчужная рубаха",
+          "pct": 0.7,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёная кольчуга",
+          "pct": 0.7,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавая кольчужная рубаха",
+          "pct": 2.6,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавая кольчуга",
+          "pct": 2.6,
+          "type": "armour"
+        },
+        {
+          "item": "Крабовый доспех",
+          "pct": 4.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Крабовый шлем",
+          "pct": 4.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Крабовые боты",
+          "pct": 4.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Крабовые штаны",
+          "pct": 4.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ржавая кольчужная рубаха",
+          "pct": 0.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ржавая кольчуга",
+          "pct": 0.7,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "crops",
+      "name": "crops",
+      "kind": "vendor-list",
+      "aliases": [
+        "51816-rebirth.mod"
+      ],
+      "record": "51816-rebirth.mod",
+      "items": [
+        {
+          "item": "Зеленофрукт",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Пшеница",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Пенька",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Хлопок",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Рисовая трава",
+          "pct": 20,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "crops-nw",
+      "name": "crops NW",
+      "kind": "vendor-list",
+      "aliases": [
+        "44857-rebirth.mod"
+      ],
+      "record": "44857-rebirth.mod",
+      "items": [
+        {
+          "item": "Пшеница",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Зеленофрукт",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Кактус",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Хлопок",
+          "pct": 20,
+          "type": "item"
+        },
+        {
+          "item": "Пенька",
+          "pct": 20,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "crossbow-ammo-basics",
+      "name": "crossbow ammo - basics",
+      "kind": "vendor-list",
+      "aliases": [
+        "95784-rebirth.mod"
+      ],
+      "record": "95784-rebirth.mod",
+      "items": [
+        {
+          "item": "Болты [Стандартные]",
+          "pct": 47.6,
+          "type": "item"
+        },
+        {
+          "item": "Болты [Тяжёлые]",
+          "pct": 4.8,
+          "type": "item"
+        },
+        {
+          "item": "Болты [Зубочистки]",
+          "pct": 47.6,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "crossbow-ammo-high",
+      "name": "crossbow ammo - high",
+      "kind": "vendor-list",
+      "aliases": [
+        "95785-rebirth.mod"
+      ],
+      "record": "95785-rebirth.mod",
+      "items": [
+        {
+          "item": "Болты [Стандартные]",
+          "pct": 43,
+          "type": "item"
+        },
+        {
+          "item": "Болты [Тяжёлые]",
+          "pct": 21.5,
+          "type": "item"
+        },
+        {
+          "item": "Болты [Длинные]",
+          "pct": 21.5,
+          "type": "item"
+        },
+        {
+          "item": "Болты [Зубочистки]",
+          "pct": 10.8,
+          "type": "item"
+        },
+        {
+          "item": "Болты: Тяжелые",
+          "pct": 1.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Болты: Длинные",
+          "pct": 1.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Болты: Стандартные",
+          "pct": 1.1,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "crossbow-ammo-mid",
+      "name": "crossbow ammo - mid",
+      "kind": "vendor-list",
+      "aliases": [
+        "95786-rebirth.mod"
+      ],
+      "record": "95786-rebirth.mod",
+      "items": [
+        {
+          "item": "Болты [Стандартные]",
+          "pct": 56.9,
+          "type": "item"
+        },
+        {
+          "item": "Болты [Тяжёлые]",
+          "pct": 11.4,
+          "type": "item"
+        },
+        {
+          "item": "Болты [Длинные]",
+          "pct": 2.3,
+          "type": "item"
+        },
+        {
+          "item": "Болты [Зубочистки]",
+          "pct": 28.4,
+          "type": "item"
+        },
+        {
+          "item": "Болты: Тяжелые",
+          "pct": 0.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Болты: Длинные",
+          "pct": 0.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Болты: Стандартные",
+          "pct": 0.6,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "crossbows-swamp",
+      "name": "crossbows swamp",
+      "kind": "vendor-list",
+      "aliases": [
+        "95774-rebirth.mod"
+      ],
+      "record": "95774-rebirth.mod",
+      "items": [
+        {
+          "item": "Болты [Тяжёлые]",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Болты [Стандартные]",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Болты [Зубочистки]",
+          "pct": 43.1,
+          "type": "item"
+        },
+        {
+          "item": "Хламбалет",
+          "pct": 8.6,
+          "type": "crossbow"
+        },
+        {
+          "item": "Диверсант",
+          "pct": 0.9,
+          "type": "crossbow"
+        },
+        {
+          "item": "Рессоробой",
+          "pct": 4.3,
+          "type": "crossbow"
+        },
+        {
+          "item": "Зубочистка",
+          "pct": 34.5,
+          "type": "crossbow"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "economy-repair-kit",
+      "name": "economy repair kit",
+      "kind": "vendor-list",
+      "aliases": [
+        "97904-rebirth.mod"
+      ],
+      "record": "97904-rebirth.mod",
+      "items": [
+        {
+          "item": "Настоящий ремкомплект",
+          "pct": 100,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "farm-vendor",
+      "name": "farm vendor",
+      "kind": "vendor-list",
+      "aliases": [
+        "43937-rebirth.mod"
+      ],
+      "record": "43937-rebirth.mod",
+      "items": [
+        {
+          "item": "Простая аптечка",
+          "pct": 2.6,
+          "type": "item"
+        },
+        {
+          "item": "Хлеб",
+          "pct": 1.3,
+          "type": "item"
+        },
+        {
+          "item": "Вяленое мясо",
+          "pct": 0.5,
+          "type": "item"
+        },
+        {
+          "item": "Хлопок",
+          "pct": 15.3,
+          "type": "item"
+        },
+        {
+          "item": "Миска риса",
+          "pct": 1.3,
+          "type": "item"
+        },
+        {
+          "item": "Зеленофрукт",
+          "pct": 20.4,
+          "type": "item"
+        },
+        {
+          "item": "Сырое мясо",
+          "pct": 1.3,
+          "type": "item"
+        },
+        {
+          "item": "Кувшин воды",
+          "pct": 1.3,
+          "type": "item"
+        },
+        {
+          "item": "Пшеница",
+          "pct": 15.3,
+          "type": "item"
+        },
+        {
+          "item": "Рисовая трава",
+          "pct": 15.3,
+          "type": "item"
+        },
+        {
+          "item": "Кактус",
+          "pct": 15.3,
+          "type": "item"
+        },
+        {
+          "item": "Пенька",
+          "pct": 10.2,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "fish-food",
+      "name": "fish food",
+      "kind": "vendor-list",
+      "aliases": [
+        "50340-rebirth.mod"
+      ],
+      "record": "50340-rebirth.mod",
+      "items": [
+        {
+          "item": "Вяленая рыба",
+          "pct": 50,
+          "type": "item"
+        },
+        {
+          "item": "Рыбища",
+          "pct": 50,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "fish-food-swamp",
+      "name": "fish food swamp",
+      "kind": "vendor-list",
+      "aliases": [
+        "51810-rebirth.mod"
+      ],
+      "record": "51810-rebirth.mod",
+      "items": [
+        {
+          "item": "Вяленая рыба",
+          "pct": 66.7,
+          "type": "item"
+        },
+        {
+          "item": "Рыбёшка",
+          "pct": 33.3,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "fishy-bar",
+      "name": "fishy bar",
+      "kind": "vendor-list",
+      "aliases": [
+        "50575-rebirth.mod"
+      ],
+      "record": "50575-rebirth.mod",
+      "items": [
+        {
+          "item": "Вяленая рыба",
+          "pct": 55.6,
+          "type": "item"
+        },
+        {
+          "item": "Рыбища",
+          "pct": 5.6,
+          "type": "item"
+        },
+        {
+          "item": "Рыбёшка",
+          "pct": 5.6,
+          "type": "item"
+        },
+        {
+          "item": "Грог",
+          "pct": 33.3,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "footwear-vendor",
+      "name": "footwear vendor",
+      "kind": "vendor-list",
+      "aliases": [
+        "1006-gamedata.base"
+      ],
+      "record": "1006-gamedata.base",
+      "items": [
+        {
+          "item": "Латные сапоги",
+          "pct": 20,
+          "type": "armour"
+        },
+        {
+          "item": "Деревянные сандали",
+          "pct": 20,
+          "type": "armour"
+        },
+        {
+          "item": "Боты самурая",
+          "pct": 20,
+          "type": "armour"
+        },
+        {
+          "item": "Ботинки скитальца",
+          "pct": 20,
+          "type": "armour"
+        },
+        {
+          "item": "Ботинки скитальца",
+          "pct": 20,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "greenland-food",
+      "name": "greenland food",
+      "kind": "vendor-list",
+      "aliases": [
+        "49770-rebirth.mod"
+      ],
+      "record": "49770-rebirth.mod",
+      "items": [
+        {
+          "item": "Хлеб",
+          "pct": 25,
+          "type": "item"
+        },
+        {
+          "item": "Съедобный брикет",
+          "pct": 25,
+          "type": "item"
+        },
+        {
+          "item": "Варёные овощи",
+          "pct": 25,
+          "type": "item"
+        },
+        {
+          "item": "Сухой паёк",
+          "pct": 25,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "hats-vendor-uc",
+      "name": "hats vendor UC",
+      "kind": "vendor-list",
+      "aliases": [
+        "2251-gamedata.base"
+      ],
+      "record": "2251-gamedata.base",
+      "items": [
+        {
+          "item": "Плетёная шляпа",
+          "pct": 5.4,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем с маской",
+          "pct": 5.4,
+          "type": "armour"
+        },
+        {
+          "item": "Бандана",
+          "pct": 3,
+          "type": "armour"
+        },
+        {
+          "item": "Хачигане",
+          "pct": 5.4,
+          "type": "armour"
+        },
+        {
+          "item": "Карута зукин",
+          "pct": 5.4,
+          "type": "armour"
+        },
+        {
+          "item": "Кусари зукин",
+          "pct": 5.4,
+          "type": "armour"
+        },
+        {
+          "item": "Шляпа-корзина",
+          "pct": 3,
+          "type": "armour"
+        },
+        {
+          "item": "Кепка",
+          "pct": 1.2,
+          "type": "armour"
+        },
+        {
+          "item": "Крашеный тюрбан",
+          "pct": 5.4,
+          "type": "armour"
+        },
+        {
+          "item": "Шляпа из ротанга",
+          "pct": 5.4,
+          "type": "armour"
+        },
+        {
+          "item": "Боковая хачигане",
+          "pct": 5.4,
+          "type": "armour"
+        },
+        {
+          "item": "Тагельмуст",
+          "pct": 5.4,
+          "type": "armour"
+        },
+        {
+          "item": "Тюрбан",
+          "pct": 5.4,
+          "type": "armour"
+        },
+        {
+          "item": "Чёрная бандана",
+          "pct": 3,
+          "type": "armour"
+        },
+        {
+          "item": "Красная бандана",
+          "pct": 3,
+          "type": "armour"
+        },
+        {
+          "item": "Сандогаса",
+          "pct": 4.7,
+          "type": "armour"
+        },
+        {
+          "item": "Плетёная шляпа",
+          "pct": 5.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Бандана",
+          "pct": 2.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Хачигане",
+          "pct": 5.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Карута зукин",
+          "pct": 5.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кусари зукин",
+          "pct": 5.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Чёрная бандана",
+          "pct": 2.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Красная бандана",
+          "pct": 2.4,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "hats-vendor-holy",
+      "name": "hats vendor holy",
+      "kind": "vendor-list",
+      "aliases": [
+        "2250-gamedata.base"
+      ],
+      "record": "2250-gamedata.base",
+      "items": [
+        {
+          "item": "Жестянка",
+          "pct": 7.1,
+          "type": "armour"
+        },
+        {
+          "item": "Шерстяная шапка",
+          "pct": 7.1,
+          "type": "armour"
+        },
+        {
+          "item": "Кепка",
+          "pct": 7.1,
+          "type": "armour"
+        },
+        {
+          "item": "Развальцованый шлем",
+          "pct": 7.1,
+          "type": "armour"
+        },
+        {
+          "item": "Ковшовый зукин",
+          "pct": 7.1,
+          "type": "armour"
+        },
+        {
+          "item": "Карута зукин",
+          "pct": 7.1,
+          "type": "armour"
+        },
+        {
+          "item": "Кусари зукин",
+          "pct": 7.1,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем с забралом",
+          "pct": 7.1,
+          "type": "armour"
+        },
+        {
+          "item": "Тюрбан",
+          "pct": 7.1,
+          "type": "armour"
+        },
+        {
+          "item": "Жестянка",
+          "pct": 7.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Тюрбан",
+          "pct": 7.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ковшовый зукин",
+          "pct": 7.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Карута зукин",
+          "pct": 7.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кусари зукин",
+          "pct": 7.1,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "hats-vendor-ronin",
+      "name": "hats vendor ronin",
+      "kind": "vendor-list",
+      "aliases": [
+        "1008-gamedata.base"
+      ],
+      "record": "1008-gamedata.base",
+      "items": [
+        {
+          "item": "Плетёная шляпа",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Треуголка",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Жестянка",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Шерстяная шапка",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Кепка",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Квадратные очки",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Шляпа из ротанга",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем с маской",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Шлем с забралом",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Тагельмуст",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Бандана",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Боковая хачигане",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Хачигане",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Железная шляпа",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Чёрная бандана",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Красная бандана",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Латный капюшон",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Сандогаса",
+          "pct": 3.2,
+          "type": "armour"
+        },
+        {
+          "item": "Плетёная шляпа",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шляпа из ротанга",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шлем с маской",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Шлем с забралом",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Тагельмуст",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Бандана",
+          "pct": 1.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Боковая хачигане",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Железная шляпа",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Карута зукин",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кусари зукин",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Чёрная бандана",
+          "pct": 1.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Красная бандана",
+          "pct": 1.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латная маска",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латный капюшон",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сандогаса",
+          "pct": 3.2,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "heavy-weapons",
+      "name": "heavy weapons",
+      "kind": "vendor-list",
+      "aliases": [
+        "51312-rebirth.mod"
+      ],
+      "record": "51312-rebirth.mod",
+      "items": [
+        {
+          "item": "Составной топор",
+          "pct": 29.9,
+          "type": "weapon"
+        },
+        {
+          "item": "Длинный тесак",
+          "pct": 29.9,
+          "type": "weapon"
+        },
+        {
+          "item": "Доска",
+          "pct": 29.9,
+          "type": "weapon"
+        },
+        {
+          "item": "Падающее солнце",
+          "pct": 1.5,
+          "type": "weapon"
+        },
+        {
+          "item": "Доска",
+          "pct": 3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Составной топор",
+          "pct": 3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Длинные тесаки",
+          "pct": 3,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [
+        "Катунский Кулибин",
+        "Древние",
+        "Скелеты-кузнецы",
+        "Неизвестно"
+      ],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "hive",
+      "name": "hive",
+      "kind": "vendor-list",
+      "aliases": [
+        "43323-rebirth.mod"
+      ],
+      "record": "43323-rebirth.mod",
+      "items": [
+        {
+          "item": "Шкура животного",
+          "pct": 1.8,
+          "type": "item"
+        },
+        {
+          "item": "Латы",
+          "pct": 1.8,
+          "type": "item"
+        },
+        {
+          "item": "Керамическая миска",
+          "pct": 0.9,
+          "type": "item"
+        },
+        {
+          "item": "Жемчужная чашка",
+          "pct": 0.4,
+          "type": "item"
+        },
+        {
+          "item": "Жемчужная урна",
+          "pct": 0.4,
+          "type": "item"
+        },
+        {
+          "item": "Жемчужная ваза",
+          "pct": 0.4,
+          "type": "item"
+        },
+        {
+          "item": "Чашка",
+          "pct": 0.2,
+          "type": "item"
+        },
+        {
+          "item": "Электродетали",
+          "pct": 1.8,
+          "type": "item"
+        },
+        {
+          "item": "Ткани",
+          "pct": 3.5,
+          "type": "item"
+        },
+        {
+          "item": "Шестерни",
+          "pct": 1.8,
+          "type": "item"
+        },
+        {
+          "item": "Ядро генератора",
+          "pct": 0.4,
+          "type": "item"
+        },
+        {
+          "item": "Грог",
+          "pct": 0.9,
+          "type": "item"
+        },
+        {
+          "item": "Железные листы",
+          "pct": 8.9,
+          "type": "item"
+        },
+        {
+          "item": "Кожа",
+          "pct": 1.8,
+          "type": "item"
+        },
+        {
+          "item": "Предметы роскоши",
+          "pct": 1.8,
+          "type": "item"
+        },
+        {
+          "item": "Медикаменты",
+          "pct": 1.8,
+          "type": "item"
+        },
+        {
+          "item": "Гашиш",
+          "pct": 1.8,
+          "type": "item"
+        },
+        {
+          "item": "Сырое мясо",
+          "pct": 0.8,
+          "type": "item"
+        },
+        {
+          "item": "Рисовая трава",
+          "pct": 1.8,
+          "type": "item"
+        },
+        {
+          "item": "Части роботов",
+          "pct": 1.8,
+          "type": "item"
+        },
+        {
+          "item": "Стандартная аптечка",
+          "pct": 1.8,
+          "type": "item"
+        },
+        {
+          "item": "Слитки стали",
+          "pct": 3.5,
+          "type": "item"
+        },
+        {
+          "item": "Книга",
+          "pct": 8.9,
+          "type": "item"
+        },
+        {
+          "item": "Стройматериалы",
+          "pct": 3.5,
+          "type": "item"
+        },
+        {
+          "item": "Вяленая рыба",
+          "pct": 17.7,
+          "type": "item"
+        },
+        {
+          "item": "Рыбища",
+          "pct": 3.5,
+          "type": "item"
+        },
+        {
+          "item": "Рыбёшка",
+          "pct": 3.5,
+          "type": "item"
+        },
+        {
+          "item": "Пенька",
+          "pct": 1.8,
+          "type": "item"
+        },
+        {
+          "item": "Пшеница",
+          "pct": 0.9,
+          "type": "item"
+        },
+        {
+          "item": "Пружинная сталь",
+          "pct": 0.4,
+          "type": "item"
+        },
+        {
+          "item": "Настоящий ремкомплект",
+          "pct": 3.5,
+          "type": "item"
+        },
+        {
+          "item": "Латные штаны скитальца",
+          "pct": 1.8,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёная кольчуга улья",
+          "pct": 0.1,
+          "type": "armour"
+        },
+        {
+          "item": "Кольчуга Роев",
+          "pct": 0.4,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная майка улья",
+          "pct": 1.8,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавая кольчуга улья",
+          "pct": 1.8,
+          "type": "armour"
+        },
+        {
+          "item": "Древки",
+          "pct": 1.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Латные штаны скитальца",
+          "pct": 1.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Воронёная кольчуга улья",
+          "pct": 1.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кольчуга Роев",
+          "pct": 1.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаная майка улья",
+          "pct": 1.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ржавая кольчуга улья",
+          "pct": 1.8,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 50,
+      "moneyMax": 400,
+      "moneyMin": 0
+    },
+    {
+      "id": "holy-flame-books",
+      "name": "holy flame books",
+      "kind": "vendor-list",
+      "aliases": [
+        "1534420-rebirth.mod"
+      ],
+      "record": "1534420-rebirth.mod",
+      "items": [
+        {
+          "item": "Святая Цель",
+          "pct": 1.9,
+          "type": "item"
+        },
+        {
+          "item": "Святой Крестовый Поход",
+          "pct": 1.9,
+          "type": "item"
+        },
+        {
+          "item": "Святое Пламя",
+          "pct": 96.2,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "hospital",
+      "name": "hospital",
+      "kind": "vendor-list",
+      "aliases": [
+        "14471-rebirth.mod"
+      ],
+      "record": "14471-rebirth.mod",
+      "items": [
+        {
+          "item": "Хорошая аптечка",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "Хороший набор шин",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "Простая аптечка",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "Стандартная аптечка",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "Набор шин",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "Медикаменты",
+          "pct": 11.1,
+          "type": "item"
+        },
+        {
+          "item": "Простые аптечки",
+          "pct": 11.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Медицина",
+          "pct": 11.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Мед. шины",
+          "pct": 11.1,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "item-vendor-adv",
+      "name": "item vendor adv",
+      "kind": "vendor-list",
+      "aliases": [
+        "1028-gamedata.base"
+      ],
+      "record": "1028-gamedata.base",
+      "items": [
+        {
+          "item": "Стандартная аптечка",
+          "pct": 10.6,
+          "type": "item"
+        },
+        {
+          "item": "Простая аптечка",
+          "pct": 10.6,
+          "type": "item"
+        },
+        {
+          "item": "Набор шин",
+          "pct": 10.6,
+          "type": "item"
+        },
+        {
+          "item": "Хороший набор шин",
+          "pct": 10.6,
+          "type": "item"
+        },
+        {
+          "item": "Ткани",
+          "pct": 5.3,
+          "type": "item"
+        },
+        {
+          "item": "Ремкомплект скелета",
+          "pct": 3.2,
+          "type": "item"
+        },
+        {
+          "item": "Настоящий ремкомплект",
+          "pct": 0.5,
+          "type": "item"
+        },
+        {
+          "item": "Спальный мешок",
+          "pct": 8,
+          "type": "item"
+        },
+        {
+          "item": "Ранец",
+          "pct": 5.3,
+          "type": "container"
+        },
+        {
+          "item": "Рюкзак",
+          "pct": 2.3,
+          "type": "container"
+        },
+        {
+          "item": "Вьюк",
+          "pct": 1.2,
+          "type": "container"
+        },
+        {
+          "item": "Корзина Собирателя",
+          "pct": 21.2,
+          "type": "container"
+        },
+        {
+          "item": "Деревянный рюкзак торговца",
+          "pct": 10.6,
+          "type": "container"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 60,
+      "moneyMax": 600,
+      "moneyMin": 0
+    },
+    {
+      "id": "just-books",
+      "name": "just books",
+      "kind": "vendor-list",
+      "aliases": [
+        "56151-rebirth.mod"
+      ],
+      "record": "56151-rebirth.mod",
+      "items": [
+        {
+          "item": "Книга",
+          "pct": 100,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "map-shop",
+      "name": "map shop",
+      "kind": "vendor-list",
+      "aliases": [
+        "56147-rebirth.mod"
+      ],
+      "record": "56147-rebirth.mod",
+      "items": [
+        {
+          "item": "Древние военные документы",
+          "pct": 4.8,
+          "type": "mapitem"
+        },
+        {
+          "item": "Славная Святая Карта",
+          "pct": 4.8,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Пограничной зоны",
+          "pct": 4.8,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Королевства Шеков",
+          "pct": 4.8,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Болот",
+          "pct": 4.8,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Тщеты",
+          "pct": 4.8,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта к Безродному",
+          "pct": 4.8,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта к Краю Мира",
+          "pct": 4.8,
+          "type": "mapitem"
+        },
+        {
+          "item": "Старая карта сокровищ",
+          "pct": 4.8,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта к библиотеке",
+          "pct": 19,
+          "type": "mapitem"
+        },
+        {
+          "item": "Инженерная карта",
+          "pct": 19,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Техохотников",
+          "pct": 19,
+          "type": "mapitem"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 30,
+      "moneyMax": 400,
+      "moneyMin": 0
+    },
+    {
+      "id": "maps-holy-nation",
+      "name": "maps holy nation",
+      "kind": "vendor-list",
+      "aliases": [
+        "44916-rebirth.mod"
+      ],
+      "record": "44916-rebirth.mod",
+      "items": [
+        {
+          "item": "Славная Святая Карта",
+          "pct": 80,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Пограничной зоны",
+          "pct": 20,
+          "type": "mapitem"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "mats-fuel",
+      "name": "mats +  fuel",
+      "kind": "vendor-list",
+      "aliases": [
+        "52155-rebirth.mod"
+      ],
+      "record": "52155-rebirth.mod",
+      "items": [
+        {
+          "item": "Стройматериалы",
+          "pct": 50,
+          "type": "item"
+        },
+        {
+          "item": "Топливо",
+          "pct": 16.7,
+          "type": "item"
+        },
+        {
+          "item": "Железные листы",
+          "pct": 33.3,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "medical-and-travel-supplies",
+      "name": "medical and travel supplies",
+      "kind": "vendor-list",
+      "aliases": [
+        "44862-rebirth.mod"
+      ],
+      "record": "44862-rebirth.mod",
+      "items": [
+        {
+          "item": "Простая аптечка",
+          "pct": 26,
+          "type": "item"
+        },
+        {
+          "item": "Стандартная аптечка",
+          "pct": 17.3,
+          "type": "item"
+        },
+        {
+          "item": "Хороший набор шин",
+          "pct": 8.7,
+          "type": "item"
+        },
+        {
+          "item": "Набор шин",
+          "pct": 8.7,
+          "type": "item"
+        },
+        {
+          "item": "Ремкомплект скелета",
+          "pct": 4.3,
+          "type": "item"
+        },
+        {
+          "item": "Спальный мешок",
+          "pct": 13,
+          "type": "item"
+        },
+        {
+          "item": "Настоящий ремкомплект",
+          "pct": 1.7,
+          "type": "item"
+        },
+        {
+          "item": "Инструменты",
+          "pct": 6.9,
+          "type": "item"
+        },
+        {
+          "item": "Бычий вьюк",
+          "pct": 0.2,
+          "type": "container"
+        },
+        {
+          "item": "Вьюк гарру",
+          "pct": 0.2,
+          "type": "container"
+        },
+        {
+          "item": "Корзина Собирателя",
+          "pct": 4.3,
+          "type": "container"
+        },
+        {
+          "item": "Деревянный рюкзак торговца",
+          "pct": 2.2,
+          "type": "container"
+        },
+        {
+          "item": "Деревянный рюкзак",
+          "pct": 2.2,
+          "type": "container"
+        },
+        {
+          "item": "Походное жильё",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Тент наёмников",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кустарный тент",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Карта Королевства Шеков",
+          "pct": 0.4,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Болот",
+          "pct": 1,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Союзных Городов (Расширенная)",
+          "pct": 0.4,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта Тщеты",
+          "pct": 0.4,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта к Безродному",
+          "pct": 0.4,
+          "type": "mapitem"
+        },
+        {
+          "item": "Карта к Краю Мира",
+          "pct": 0.4,
+          "type": "mapitem"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "mini-travel",
+      "name": "mini travel",
+      "kind": "vendor-list",
+      "aliases": [
+        "50979-rebirth.mod"
+      ],
+      "record": "50979-rebirth.mod",
+      "items": [
+        {
+          "item": "Простая аптечка",
+          "pct": 12.5,
+          "type": "item"
+        },
+        {
+          "item": "Хлеб",
+          "pct": 12.5,
+          "type": "item"
+        },
+        {
+          "item": "Жевательные палочки",
+          "pct": 12.5,
+          "type": "item"
+        },
+        {
+          "item": "Варёные овощи",
+          "pct": 12.5,
+          "type": "item"
+        },
+        {
+          "item": "Вяленая рыба",
+          "pct": 12.5,
+          "type": "item"
+        },
+        {
+          "item": "Вяленое мясо",
+          "pct": 12.5,
+          "type": "item"
+        },
+        {
+          "item": "Бутергроб",
+          "pct": 12.5,
+          "type": "item"
+        },
+        {
+          "item": "Спальный мешок",
+          "pct": 12.5,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "rare-blueprints",
+      "name": "rare blueprints",
+      "kind": "vendor-list",
+      "aliases": [
+        "56149-rebirth.mod"
+      ],
+      "record": "56149-rebirth.mod",
+      "items": [
+        {
+          "item": "Чертежи продвинутого форпоста",
+          "pct": 7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Пустынные сабли",
+          "pct": 7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Экзотическое оружие",
+          "pct": 7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Иноземные сабли",
+          "pct": 7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Топперы",
+          "pct": 7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Пепельная шляпа",
+          "pct": 7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Очки Пепельника",
+          "pct": 7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Пыльник",
+          "pct": 7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Рубаха тёмной кожи",
+          "pct": 7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Воронёная кольчужная рубаха",
+          "pct": 7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Воронёная кольчуга",
+          "pct": 7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Противомгла",
+          "pct": 1.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Орлиный крест",
+          "pct": 7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Старый балет MкI",
+          "pct": 7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Старый балет MкII",
+          "pct": 7,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "repair-kits",
+      "name": "repair kits",
+      "kind": "vendor-list",
+      "aliases": [
+        "64678-rebirth.mod"
+      ],
+      "record": "64678-rebirth.mod",
+      "items": [
+        {
+          "item": "Ремкомплект скелета",
+          "pct": 83.3,
+          "type": "item"
+        },
+        {
+          "item": "Настоящий ремкомплект",
+          "pct": 16.7,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "robot-limbs-cheapest",
+      "name": "robot limbs cheapest",
+      "kind": "vendor-list",
+      "aliases": [
+        "95773-rebirth.mod"
+      ],
+      "record": "95773-rebirth.mod",
+      "items": [
+        {
+          "item": "Дешёвая рука (левая)",
+          "pct": 25,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Дешёвая рука (правая)",
+          "pct": 25,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Дешёвая нога (левая)",
+          "pct": 25,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Дешёвая нога (правая)",
+          "pct": 25,
+          "type": "limbreplacement"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "robot-limbs-mid",
+      "name": "robot limbs mid",
+      "kind": "vendor-list",
+      "aliases": [
+        "95772-rebirth.mod"
+      ],
+      "record": "95772-rebirth.mod",
+      "items": [
+        {
+          "item": "Нога разведчика (левая)",
+          "pct": 3.3,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Нога разведчика (правая)",
+          "pct": 3.3,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Рука скелета (левая)",
+          "pct": 16.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Рука скелета (правая)",
+          "pct": 16.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Нога скелета (левая)",
+          "pct": 16.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Ногда скелета (правая)",
+          "pct": 16.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Твёрдая рука (левая)",
+          "pct": 1.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Тихая нога (левая)",
+          "pct": 3.3,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Тихая нога (правая)",
+          "pct": 3.3,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Рука вора (правая)",
+          "pct": 1.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Дешёвая рука (левая)",
+          "pct": 3.3,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Дешёвая рука (правая)",
+          "pct": 3.3,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Дешёвая нога (левая)",
+          "pct": 3.3,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Дешёвая нога (правая)",
+          "pct": 3.3,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Рука серии КЛР (левая)",
+          "pct": 0.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Рука серии КЛР (правая)",
+          "pct": 0.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Нога серии КЛР (левая)",
+          "pct": 0.7,
+          "type": "limbreplacement"
+        },
+        {
+          "item": "Нога серии КЛР (правая)",
+          "pct": 0.7,
+          "type": "limbreplacement"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "shinobi-gear",
+      "name": "shinobi gear",
+      "kind": "vendor-list",
+      "aliases": [
+        "42079-rebirth.mod"
+      ],
+      "record": "42079-rebirth.mod",
+      "items": [
+        {
+          "item": "Катана",
+          "pct": 2.2,
+          "type": "weapon"
+        },
+        {
+          "item": "Клинок ниндзя",
+          "pct": 11.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Нодати",
+          "pct": 0.9,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана без цубы",
+          "pct": 4.4,
+          "type": "weapon"
+        },
+        {
+          "item": "Вакидзаси",
+          "pct": 6.7,
+          "type": "weapon"
+        },
+        {
+          "item": "Противомгла",
+          "pct": 4.4,
+          "type": "armour"
+        },
+        {
+          "item": "Латные обноски (цветные)",
+          "pct": 4.4,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёная кольчужная рубаха",
+          "pct": 0.7,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёная кольчуга",
+          "pct": 0.7,
+          "type": "armour"
+        },
+        {
+          "item": "Рубаха тёмной кожи",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Ботинки скитальца",
+          "pct": 11.1,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаные штаны скитальца",
+          "pct": 11.1,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавая кольчуга",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавая кольчужная рубаха",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Маска Болотного Ниндзя",
+          "pct": 2.2,
+          "type": "armour"
+        },
+        {
+          "item": "Чёрная рубашка",
+          "pct": 4.4,
+          "type": "armour"
+        },
+        {
+          "item": "Чёрная рваная рубаха",
+          "pct": 11.1,
+          "type": "armour"
+        },
+        {
+          "item": "Обноски убийцы",
+          "pct": 4.4,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаный доспех наёмника",
+          "pct": 4.4,
+          "type": "armour"
+        },
+        {
+          "item": "Латный капюшон",
+          "pct": 4.4,
+          "type": "armour"
+        },
+        {
+          "item": "Маска ниндзя",
+          "pct": 4.4,
+          "type": "armour"
+        }
+      ],
+      "manufacturers": [
+        "Катунский Кулибин",
+        "Древние",
+        "Скелеты-кузнецы"
+      ],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "shinobi-thief-guild-special-items",
+      "name": "shinobi thief guild special items",
+      "kind": "vendor-list",
+      "aliases": [
+        "51746-rebirth.mod"
+      ],
+      "record": "51746-rebirth.mod",
+      "items": [
+        {
+          "item": "Рубаха тёмной кожи",
+          "pct": 7.5,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёная кольчужная рубаха",
+          "pct": 7.5,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёная кольчуга",
+          "pct": 7.5,
+          "type": "armour"
+        },
+        {
+          "item": "Обноски убийцы",
+          "pct": 7.5,
+          "type": "armour"
+        },
+        {
+          "item": "Обноски ниндзя",
+          "pct": 7.5,
+          "type": "armour"
+        },
+        {
+          "item": "Чёрная куртка с латами",
+          "pct": 3.7,
+          "type": "armour"
+        },
+        {
+          "item": "Маска ниндзя",
+          "pct": 1,
+          "type": "armour"
+        },
+        {
+          "item": "Воронёная кольчуга улья",
+          "pct": 2.5,
+          "type": "armour"
+        },
+        {
+          "item": "Воровской ранец",
+          "pct": 22.4,
+          "type": "container"
+        },
+        {
+          "item": "Воровской рюкзак",
+          "pct": 22.4,
+          "type": "container"
+        },
+        {
+          "item": "Воронёная кольчужная рубаха",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Воронёная кольчуга",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Рубаха тёмной кожи",
+          "pct": 1.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Обноски убийцы",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Чёрная куртка с латами",
+          "pct": 1.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Обноски ниндзя",
+          "pct": 2.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Маска ниндзя",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Воронёная кольчуга улья",
+          "pct": 0.7,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "skeleton-bar",
+      "name": "skeleton bar",
+      "kind": "vendor-list",
+      "aliases": [
+        "56160-rebirth.mod"
+      ],
+      "record": "56160-rebirth.mod",
+      "items": [
+        {
+          "item": "Кровором",
+          "pct": 14.3,
+          "type": "item"
+        },
+        {
+          "item": "Кактусовый ром",
+          "pct": 14.3,
+          "type": "item"
+        },
+        {
+          "item": "Сакэ",
+          "pct": 14.3,
+          "type": "item"
+        },
+        {
+          "item": "Грог",
+          "pct": 14.3,
+          "type": "item"
+        },
+        {
+          "item": "Ремкомплект скелета",
+          "pct": 14.3,
+          "type": "item"
+        },
+        {
+          "item": "Электродетали",
+          "pct": 14.3,
+          "type": "item"
+        },
+        {
+          "item": "Топливо",
+          "pct": 14.3,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "skin-gear",
+      "name": "skin gear",
+      "kind": "vendor-list",
+      "aliases": [
+        "1534204-__Fixes.mod"
+      ],
+      "record": "1534204-__Fixes.mod",
+      "items": [
+        {
+          "item": "Простая аптечка",
+          "pct": 6.7,
+          "type": "item"
+        },
+        {
+          "item": "Ремкомплект скелета",
+          "pct": 26.7,
+          "type": "item"
+        },
+        {
+          "item": "Человеческая кожа",
+          "pct": 26.7,
+          "type": "armour"
+        },
+        {
+          "item": "Костюм из человеческой кожи",
+          "pct": 26.7,
+          "type": "armour"
+        },
+        {
+          "item": "Костюм из человеческой кожи",
+          "pct": 6.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Человеческая кожа",
+          "pct": 6.7,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "slaver-farm-vendor",
+      "name": "slaver farm vendor",
+      "kind": "vendor-list",
+      "aliases": [
+        "54540-rebirth.mod"
+      ],
+      "record": "54540-rebirth.mod",
+      "items": [
+        {
+          "item": "Кактус",
+          "pct": 28.6,
+          "type": "item"
+        },
+        {
+          "item": "Пшеница",
+          "pct": 28.6,
+          "type": "item"
+        },
+        {
+          "item": "Хлопок",
+          "pct": 28.6,
+          "type": "item"
+        },
+        {
+          "item": "Хлеб",
+          "pct": 14.3,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "stone-camp-shop",
+      "name": "stone camp shop",
+      "kind": "vendor-list",
+      "aliases": [
+        "56178-rebirth.mod"
+      ],
+      "record": "56178-rebirth.mod",
+      "items": [
+        {
+          "item": "Железные листы",
+          "pct": 32.8,
+          "type": "item"
+        },
+        {
+          "item": "Железо",
+          "pct": 16.4,
+          "type": "item"
+        },
+        {
+          "item": "Камень",
+          "pct": 1.6,
+          "type": "item"
+        },
+        {
+          "item": "Стройматериалы",
+          "pct": 32.8,
+          "type": "item"
+        },
+        {
+          "item": "Медь",
+          "pct": 16.4,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "swamp-bar",
+      "name": "swamp bar",
+      "kind": "vendor-list",
+      "aliases": [
+        "50929-rebirth.mod"
+      ],
+      "record": "50929-rebirth.mod",
+      "items": [
+        {
+          "item": "Миска риса",
+          "pct": 14.3,
+          "type": "item"
+        },
+        {
+          "item": "Гохан",
+          "pct": 14.3,
+          "type": "item"
+        },
+        {
+          "item": "Сакэ",
+          "pct": 14.3,
+          "type": "item"
+        },
+        {
+          "item": "Рыбёшка",
+          "pct": 14.3,
+          "type": "item"
+        },
+        {
+          "item": "Вяленая рыба",
+          "pct": 14.3,
+          "type": "item"
+        },
+        {
+          "item": "Вяленое мясо",
+          "pct": 14.3,
+          "type": "item"
+        },
+        {
+          "item": "Гашиш",
+          "pct": 14.3,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "tech-hunters-notes-series",
+      "name": "tech hunters notes series",
+      "kind": "vendor-list",
+      "aliases": [
+        "95869-rebirth.mod"
+      ],
+      "record": "95869-rebirth.mod",
+      "items": [
+        {
+          "item": "Записки Техохотников: Берег Левиафанов",
+          "pct": 11.4,
+          "type": "item"
+        },
+        {
+          "item": "Записки Техохотников: руководство для покупателей",
+          "pct": 11.4,
+          "type": "item"
+        },
+        {
+          "item": "Записки Техохотников: Пепельные Земли",
+          "pct": 5.7,
+          "type": "item"
+        },
+        {
+          "item": "Записки Техохотников: Чёрная Пустыня",
+          "pct": 11.4,
+          "type": "item"
+        },
+        {
+          "item": "Записки Техохотников: Святая Нация",
+          "pct": 11.4,
+          "type": "item"
+        },
+        {
+          "item": "Записки Техохотников: Верещащий Лес",
+          "pct": 11.4,
+          "type": "item"
+        },
+        {
+          "item": "Записки Техохотников: Болота",
+          "pct": 11.4,
+          "type": "item"
+        },
+        {
+          "item": "Выживание с Лэмом. Том 1",
+          "pct": 11.4,
+          "type": "item"
+        },
+        {
+          "item": "Выживание с Лэмом. Том 3",
+          "pct": 11.4,
+          "type": "item"
+        },
+        {
+          "item": "Записки Техохотников: Пепельные Земли ч.II",
+          "pct": 2.9,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "trade-goods",
+      "name": "trade goods",
+      "kind": "vendor-list",
+      "aliases": [
+        "1386-gamedata.base"
+      ],
+      "record": "1386-gamedata.base",
+      "items": [
+        {
+          "item": "Ножовка",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Медикаменты",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Части роботов",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Ткани",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Предметы роскоши",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Слитки стали",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Гашиш",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Вода",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Мука",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Пшеница",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Латы",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Кольчужное полотно",
+          "pct": 0.8,
+          "type": "item"
+        },
+        {
+          "item": "Кожа",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Электродетали",
+          "pct": 13.1,
+          "type": "item"
+        },
+        {
+          "item": "Медь",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Железные листы",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Стройматериалы",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Хлопок",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Шестерни",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Пластины медного сплава",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Топливо",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Грог",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Пенька",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Ремкомплект скелета",
+          "pct": 1.6,
+          "type": "item"
+        },
+        {
+          "item": "Кактус",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Рисовая трава",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Книга",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Простая аптечка",
+          "pct": 3.3,
+          "type": "item"
+        },
+        {
+          "item": "Настоящий ремкомплект",
+          "pct": 1.6,
+          "type": "item"
+        },
+        {
+          "item": "Простой ковёр",
+          "pct": 0.7,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 60,
+      "moneyMax": 600,
+      "moneyMin": 0
+    },
+    {
+      "id": "travel-food",
+      "name": "travel food",
+      "kind": "vendor-list",
+      "aliases": [
+        "50980-rebirth.mod"
+      ],
+      "record": "50980-rebirth.mod",
+      "items": [
+        {
+          "item": "Хлеб",
+          "pct": 9.1,
+          "type": "item"
+        },
+        {
+          "item": "Жевательные палочки",
+          "pct": 9.1,
+          "type": "item"
+        },
+        {
+          "item": "Варёные овощи",
+          "pct": 9.1,
+          "type": "item"
+        },
+        {
+          "item": "Вяленое мясо",
+          "pct": 9.1,
+          "type": "item"
+        },
+        {
+          "item": "Бутергроб",
+          "pct": 9.1,
+          "type": "item"
+        },
+        {
+          "item": "Съедобный брикет",
+          "pct": 9.1,
+          "type": "item"
+        },
+        {
+          "item": "Гохан",
+          "pct": 9.1,
+          "type": "item"
+        },
+        {
+          "item": "Шаурма",
+          "pct": 9.1,
+          "type": "item"
+        },
+        {
+          "item": "Сухой паёк",
+          "pct": 9.1,
+          "type": "item"
+        },
+        {
+          "item": "Миска риса",
+          "pct": 9.1,
+          "type": "item"
+        },
+        {
+          "item": "Вяленая рыба",
+          "pct": 9.1,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "under-armor-vendor",
+      "name": "under-armor vendor",
+      "kind": "vendor-list",
+      "aliases": [
+        "1031-gamedata.base"
+      ],
+      "record": "1031-gamedata.base",
+      "items": [
+        {
+          "item": "Кожа",
+          "pct": 8,
+          "type": "item"
+        },
+        {
+          "item": "Белая майка",
+          "pct": 0.8,
+          "type": "armour"
+        },
+        {
+          "item": "Рубаха",
+          "pct": 0.8,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная рубашка",
+          "pct": 8,
+          "type": "armour"
+        },
+        {
+          "item": "Водолазка",
+          "pct": 1.6,
+          "type": "armour"
+        },
+        {
+          "item": "Кольчуга",
+          "pct": 8,
+          "type": "armour"
+        },
+        {
+          "item": "Кольчужная рубаха",
+          "pct": 8,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавая кольчужная рубаха",
+          "pct": 8,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавая кольчуга",
+          "pct": 8,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная водолазка",
+          "pct": 8,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная майка",
+          "pct": 8,
+          "type": "armour"
+        },
+        {
+          "item": "Ржавый тагельмуст",
+          "pct": 2,
+          "type": "armour"
+        },
+        {
+          "item": "Кожаная рубашка",
+          "pct": 4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаная майка",
+          "pct": 4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кожаная водолазка",
+          "pct": 4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кольчуга",
+          "pct": 4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Кольчужная рубаха",
+          "pct": 4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Воронёная кольчужная рубаха",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Воронёная кольчуга",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ржавая кольчужная рубаха",
+          "pct": 4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ржавая кольчуга",
+          "pct": 4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Ржавый тагельмуст",
+          "pct": 1.6,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 60,
+      "moneyMax": 600,
+      "moneyMin": 0
+    },
+    {
+      "id": "wanted-posters-shek",
+      "name": "wanted posters shek",
+      "kind": "vendor-list",
+      "aliases": [
+        "51392-rebirth.mod"
+      ],
+      "record": "51392-rebirth.mod",
+      "items": [
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Хозяин Жуков",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Пыльный Король",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Милтон 'Четыре Зуба'",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Молл",
+          "pct": 0.8,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Эллс",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Каньонный Убийца",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Проповедник",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Красный Бандит",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: ЖестьКулак",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Тень",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Призрак",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Летящий Бык",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Песчаная Ниндзя Они",
+          "pct": 7.6,
+          "type": "item"
+        },
+        {
+          "item": "РАЗЫСКИВАЕТСЯ: Бесхребетная Тора",
+          "pct": 7.6,
+          "type": "item"
+        }
+      ],
+      "manufacturers": [],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "weapon-vendor-holy",
+      "name": "weapon vendor Holy",
+      "kind": "vendor-list",
+      "aliases": [
+        "vendWeapon"
+      ],
+      "record": "vendWeapon",
+      "items": [
+        {
+          "item": "Конеруб",
+          "pct": 7.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Составной топор",
+          "pct": 1.5,
+          "type": "weapon"
+        },
+        {
+          "item": "Длинный тесак",
+          "pct": 7.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с кольцами",
+          "pct": 7.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Булава наёмника",
+          "pct": 7.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Боевой тесак",
+          "pct": 7.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Тесак для мяса",
+          "pct": 7.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с отверстием",
+          "pct": 7.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Железная дубина",
+          "pct": 7.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Крест паладина",
+          "pct": 7.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Шипастая дубина",
+          "pct": 7.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Посох",
+          "pct": 7.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Короткий тесак",
+          "pct": 7.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Длинные тесаки",
+          "pct": 1.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли",
+          "pct": 1.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с кольцами",
+          "pct": 1.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Составной топор",
+          "pct": 0.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Тесаки",
+          "pct": 1.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Крест паладина",
+          "pct": 1.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Боевой тесак",
+          "pct": 1.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Древки",
+          "pct": 0.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Короткий тесак",
+          "pct": 0.7,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [
+        "Древние"
+      ],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "weapon-vendor-ronin",
+      "name": "weapon vendor Ronin",
+      "kind": "vendor-list",
+      "aliases": [
+        "1026-gamedata.base"
+      ],
+      "record": "1026-gamedata.base",
+      "items": [
+        {
+          "item": "Конеруб",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Доска",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с кольцами",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Вакидзаси",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Бердыш",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с отверстием",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Железная дубина",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Клинок ниндзя",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Глефа",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Посох",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Боевой тесак",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Нагината катана",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана без цубы",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Нодати",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Нагината",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Падающее солнце",
+          "pct": 0.4,
+          "type": "weapon"
+        },
+        {
+          "item": "Дзюттэ",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Вакидзаси",
+          "pct": 4.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с кольцами",
+          "pct": 4.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Катаны",
+          "pct": 4.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Нодати",
+          "pct": 4.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Нагинаты",
+          "pct": 4.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли",
+          "pct": 4.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Доска",
+          "pct": 4.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Топперы",
+          "pct": 2,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [
+        "Древние",
+        "Скелеты-кузнецы",
+        "Катунский Кулибин"
+      ],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "weapon-vendor-ronin-crappy",
+      "name": "weapon vendor Ronin crappy",
+      "kind": "vendor-list",
+      "aliases": [
+        "57397-rebirth.mod"
+      ],
+      "record": "57397-rebirth.mod",
+      "items": [
+        {
+          "item": "Конеруб",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Доска",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с кольцами",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Вакидзаси",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Бердыш",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с отверстием",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Железная дубина",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Клинок ниндзя",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Глефа",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Посох",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Боевой тесак",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Нагината катана",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана без цубы",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Нодати",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Нагината",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Падающее солнце",
+          "pct": 0.4,
+          "type": "weapon"
+        },
+        {
+          "item": "Дзюттэ",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Вакидзаси",
+          "pct": 4.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с кольцами",
+          "pct": 4.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Катаны",
+          "pct": 4.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Нодати",
+          "pct": 4.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Нагинаты",
+          "pct": 4.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли",
+          "pct": 4.1,
+          "type": "blueprint"
+        },
+        {
+          "item": "Доска",
+          "pct": 4.1,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [
+        "Древние",
+        "Неизвестно"
+      ],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "weapon-vendor-uc-big-city",
+      "name": "weapon vendor UC big city",
+      "kind": "vendor-list",
+      "aliases": [
+        "52318-rebirth.mod"
+      ],
+      "record": "52318-rebirth.mod",
+      "items": [
+        {
+          "item": "Конеруб",
+          "pct": 5.2,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана",
+          "pct": 15.7,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с кольцами",
+          "pct": 5.2,
+          "type": "weapon"
+        },
+        {
+          "item": "Вакидзаси",
+          "pct": 2.6,
+          "type": "weapon"
+        },
+        {
+          "item": "Нагината",
+          "pct": 10.4,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с отверстием",
+          "pct": 5.2,
+          "type": "weapon"
+        },
+        {
+          "item": "Меч",
+          "pct": 7.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Булава наёмника",
+          "pct": 1.6,
+          "type": "weapon"
+        },
+        {
+          "item": "Клинок ниндзя",
+          "pct": 2.6,
+          "type": "weapon"
+        },
+        {
+          "item": "Доска",
+          "pct": 2.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Посох",
+          "pct": 2.6,
+          "type": "weapon"
+        },
+        {
+          "item": "Нагината катана",
+          "pct": 5.2,
+          "type": "weapon"
+        },
+        {
+          "item": "Иноземная сабля",
+          "pct": 0.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана без цубы",
+          "pct": 2.6,
+          "type": "weapon"
+        },
+        {
+          "item": "Тяжелый дзюттэ",
+          "pct": 5.2,
+          "type": "weapon"
+        },
+        {
+          "item": "Дзюттэ",
+          "pct": 5.2,
+          "type": "weapon"
+        },
+        {
+          "item": "Нодати",
+          "pct": 5.2,
+          "type": "weapon"
+        },
+        {
+          "item": "Пустынная сабля",
+          "pct": 1,
+          "type": "weapon"
+        },
+        {
+          "item": "Вакидзаси",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Клинки ниндзя",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с кольцами",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с отверстиями",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Пустынные сабли",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Иноземные сабли",
+          "pct": 0.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Нагинаты",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Катаны",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Нодати",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Древки",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Мечи",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Дзюттэ",
+          "pct": 0.8,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [
+        "Древние",
+        "Катунский Кулибин",
+        "Скелеты-кузнецы"
+      ],
+      "moneyChance": 100,
+      "moneyMax": 2500,
+      "moneyMin": 0
+    },
+    {
+      "id": "weapon-vendor-uc-small-time",
+      "name": "weapon vendor UC small-time",
+      "kind": "vendor-list",
+      "aliases": [
+        "1027-gamedata.base"
+      ],
+      "record": "1027-gamedata.base",
+      "items": [
+        {
+          "item": "Конеруб",
+          "pct": 7.6,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана",
+          "pct": 7.6,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с кольцами",
+          "pct": 7.6,
+          "type": "weapon"
+        },
+        {
+          "item": "Вакидзаси",
+          "pct": 7.6,
+          "type": "weapon"
+        },
+        {
+          "item": "Нагината",
+          "pct": 7.6,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с отверстием",
+          "pct": 7.6,
+          "type": "weapon"
+        },
+        {
+          "item": "Меч",
+          "pct": 7.6,
+          "type": "weapon"
+        },
+        {
+          "item": "Булава наёмника",
+          "pct": 2.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Клинок ниндзя",
+          "pct": 7.6,
+          "type": "weapon"
+        },
+        {
+          "item": "Доска",
+          "pct": 3,
+          "type": "weapon"
+        },
+        {
+          "item": "Посох",
+          "pct": 3.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Клинки ниндзя",
+          "pct": 7.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с кольцами",
+          "pct": 7.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли",
+          "pct": 7.6,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с отверстиями",
+          "pct": 7.6,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [
+        "Древние",
+        "Катунский Кулибин"
+      ],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "weapon-vendor-catun",
+      "name": "weapon vendor catun",
+      "kind": "vendor-list",
+      "aliases": [
+        "98508-rebirth.mod"
+      ],
+      "record": "98508-rebirth.mod",
+      "items": [
+        {
+          "item": "Конеруб",
+          "pct": 4.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана",
+          "pct": 14.5,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с кольцами",
+          "pct": 4.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Вакидзаси",
+          "pct": 2.4,
+          "type": "weapon"
+        },
+        {
+          "item": "Нагината",
+          "pct": 9.7,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с отверстием",
+          "pct": 4.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Меч",
+          "pct": 7.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Булава наёмника",
+          "pct": 1.5,
+          "type": "weapon"
+        },
+        {
+          "item": "Клинок ниндзя",
+          "pct": 2.4,
+          "type": "weapon"
+        },
+        {
+          "item": "Доска",
+          "pct": 1.9,
+          "type": "weapon"
+        },
+        {
+          "item": "Посох",
+          "pct": 2.4,
+          "type": "weapon"
+        },
+        {
+          "item": "Нагината катана",
+          "pct": 4.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Иноземная сабля",
+          "pct": 0.2,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана без цубы",
+          "pct": 2.4,
+          "type": "weapon"
+        },
+        {
+          "item": "Тяжелый дзюттэ",
+          "pct": 4.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Дзюттэ",
+          "pct": 4.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Нодати",
+          "pct": 4.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Пустынная сабля",
+          "pct": 1,
+          "type": "weapon"
+        },
+        {
+          "item": "Топпер",
+          "pct": 4.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Вакидзаси",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Клинки ниндзя",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с кольцами",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с отверстиями",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Пустынные сабли",
+          "pct": 0.5,
+          "type": "blueprint"
+        },
+        {
+          "item": "Иноземные сабли",
+          "pct": 0.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Нагинаты",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Катаны",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Нодати",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Древки",
+          "pct": 0.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Мечи",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Дзюттэ",
+          "pct": 0.7,
+          "type": "blueprint"
+        },
+        {
+          "item": "Топперы",
+          "pct": 2.4,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [
+        "Катунский Кулибин"
+      ],
+      "moneyChance": 100,
+      "moneyMax": 2500,
+      "moneyMin": 0
+    },
+    {
+      "id": "weapon-vendor-mongrel",
+      "name": "weapon vendor mongrel",
+      "kind": "vendor-list",
+      "aliases": [
+        "57326-rebirth.mod"
+      ],
+      "record": "57326-rebirth.mod",
+      "items": [
+        {
+          "item": "Конеруб",
+          "pct": 5.7,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана",
+          "pct": 6.5,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с кольцами",
+          "pct": 8.2,
+          "type": "weapon"
+        },
+        {
+          "item": "Вакидзаси",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Нагината",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с отверстием",
+          "pct": 8.2,
+          "type": "weapon"
+        },
+        {
+          "item": "Булава наёмника",
+          "pct": 2.4,
+          "type": "weapon"
+        },
+        {
+          "item": "Клинок ниндзя",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Доска",
+          "pct": 0.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Посох",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Иноземная сабля",
+          "pct": 2,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана без цубы",
+          "pct": 4.1,
+          "type": "weapon"
+        },
+        {
+          "item": "Пустынная сабля",
+          "pct": 2.4,
+          "type": "weapon"
+        },
+        {
+          "item": "Боевой тесак",
+          "pct": 8.2,
+          "type": "weapon"
+        },
+        {
+          "item": "Падающее солнце",
+          "pct": 2,
+          "type": "weapon"
+        },
+        {
+          "item": "Лунный тесак",
+          "pct": 4.9,
+          "type": "weapon"
+        },
+        {
+          "item": "Шипастая дубина",
+          "pct": 3.3,
+          "type": "weapon"
+        },
+        {
+          "item": "Вакидзаси",
+          "pct": 2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Клинки ниндзя",
+          "pct": 2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с кольцами",
+          "pct": 2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли",
+          "pct": 2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с отверстиями",
+          "pct": 2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Пустынные сабли",
+          "pct": 0.8,
+          "type": "blueprint"
+        },
+        {
+          "item": "Иноземные сабли",
+          "pct": 0.4,
+          "type": "blueprint"
+        },
+        {
+          "item": "Нагинаты",
+          "pct": 2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Катаны",
+          "pct": 2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Древки",
+          "pct": 1.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Короткий тесак",
+          "pct": 8.2,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [
+        "Древние",
+        "Катунский Кулибин",
+        "Скелеты-кузнецы"
+      ],
+      "moneyChance": 100,
+      "moneyMax": 2500,
+      "moneyMin": 0
+    },
+    {
+      "id": "weapon-vendor-skeleton-city",
+      "name": "weapon vendor skeleton city",
+      "kind": "vendor-list",
+      "aliases": [
+        "52319-rebirth.mod"
+      ],
+      "record": "52319-rebirth.mod",
+      "items": [
+        {
+          "item": "Боевой тесак",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Пустынная сабля",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Падающее солнце",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Тесак для мяса",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Иноземная сабля",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Составной топор",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана без цубы",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Тяжелый дзюттэ",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Бердыш",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с отверстием",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Конеруб",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Дзюттэ",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Длинный тесак",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Меч",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Булава наёмника",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Лунный тесак",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Нагината",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Нагината катана",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Клинок ниндзя",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Нодати",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Крест паладина",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Доска",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Глефа",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с кольцами",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Шипастая дубина",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Посох",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Вакидзаси",
+          "pct": 2.8,
+          "type": "weapon"
+        },
+        {
+          "item": "Орлиный крест",
+          "pct": 5.6,
+          "type": "crossbow"
+        },
+        {
+          "item": "Старый балет MкI",
+          "pct": 6.9,
+          "type": "crossbow"
+        },
+        {
+          "item": "Старый балет MкII",
+          "pct": 6.9,
+          "type": "crossbow"
+        },
+        {
+          "item": "Диверсант",
+          "pct": 2.8,
+          "type": "crossbow"
+        }
+      ],
+      "manufacturers": [
+        "Катунский Кулибин",
+        "Идущие по Клинку",
+        "Скелеты-кузнецы"
+      ],
+      "moneyChance": 0,
+      "moneyMax": 0,
+      "moneyMin": 0
+    },
+    {
+      "id": "weapons-swamp",
+      "name": "weapons swamp",
+      "kind": "vendor-list",
+      "aliases": [
+        "50974-rebirth.mod"
+      ],
+      "record": "50974-rebirth.mod",
+      "items": [
+        {
+          "item": "Булава наёмника",
+          "pct": 6.4,
+          "type": "weapon"
+        },
+        {
+          "item": "Конеруб",
+          "pct": 12.7,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с кольцами",
+          "pct": 12.7,
+          "type": "weapon"
+        },
+        {
+          "item": "Пустынная сабля",
+          "pct": 6.4,
+          "type": "weapon"
+        },
+        {
+          "item": "Катана без цубы",
+          "pct": 3.2,
+          "type": "weapon"
+        },
+        {
+          "item": "Сабля с отверстием",
+          "pct": 12.7,
+          "type": "weapon"
+        },
+        {
+          "item": "Клинок ниндзя",
+          "pct": 12.7,
+          "type": "weapon"
+        },
+        {
+          "item": "Шипастая дубина",
+          "pct": 6.4,
+          "type": "weapon"
+        },
+        {
+          "item": "Посох",
+          "pct": 12.7,
+          "type": "weapon"
+        },
+        {
+          "item": "Клинки ниндзя",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Пустынные сабли",
+          "pct": 1.3,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с отверстиями",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли с кольцами",
+          "pct": 3.2,
+          "type": "blueprint"
+        },
+        {
+          "item": "Сабли",
+          "pct": 3.2,
+          "type": "blueprint"
+        }
+      ],
+      "manufacturers": [
+        "Древние",
+        "Неизвестно",
+        "Катунский Кулибин"
+      ],
+      "moneyChance": 30,
+      "moneyMax": 600,
+      "moneyMin": 0
+    }
+  ]
+}

@@ -1,0 +1,1630 @@
+{
+  "schema": 1,
+  "source": "generated from your game data by Meitou v0.33.0 (cb266b62f)",
+  "loadOrder": "gamedata.base, Newwworld.mod, Dialogue.mod, rebirth.mod",
+  "entries": [
+    {
+      "id": "generation-template",
+      "name": "generation template",
+      "kind": "faction",
+      "aliases": [
+        "GENERATION_TEMPLATE_FACTION"
+      ],
+      "record": "GENERATION_TEMPLATE_FACTION",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "96261-rebirth-mod",
+      "name": "Бандиты Горрилло",
+      "kind": "faction",
+      "aliases": [
+        "96261-rebirth.mod"
+      ],
+      "record": "96261-rebirth.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "18891-rebirth-mod",
+      "name": "Безродный",
+      "kind": "faction",
+      "aliases": [
+        "18891-rebirth.mod"
+      ],
+      "record": "18891-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Adventurer",
+      "notReal": false,
+      "relations": {
+        "Святая Нация": -100,
+        "Техохотники": 100
+      }
+    },
+    {
+      "id": "204-gamedata-base",
+      "name": "Безымянные",
+      "kind": "faction",
+      "aliases": [
+        "204-gamedata.base"
+      ],
+      "record": "204-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Adventurer",
+      "notReal": false,
+      "relations": {
+        "Пыльные бандиты": -100
+      }
+    },
+    {
+      "id": "42257-rebirth-mod",
+      "name": "Берсерки",
+      "kind": "faction",
+      "aliases": [
+        "42257-rebirth.mod"
+      ],
+      "record": "42257-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Гильдия Торговцев": -100,
+        "Изгои Святой Нации": -100,
+        "Королевство шеков": -100,
+        "Кровавые налётчики": -100,
+        "Полиция": -100,
+        "Рабовладельцы": -100,
+        "Святая Нация": -100,
+        "Союзные Города": -100,
+        "Старые машины": -100
+      }
+    },
+    {
+      "id": "41162-dialogue-mod",
+      "name": "Болотники",
+      "kind": "faction",
+      "aliases": [
+        "41162-Dialogue.mod"
+      ],
+      "record": "41162-Dialogue.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "51638-rebirth-mod",
+      "name": "Болотные ниндзя",
+      "kind": "faction",
+      "aliases": [
+        "51638-rebirth.mod"
+      ],
+      "record": "51638-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Болотники": 0,
+        "Гончие": 0,
+        "Два клинка": 0,
+        "Живность": 0,
+        "Каменные крысы": 0,
+        "Красные сабли": -100,
+        "Серодёры": 0,
+        "Черновёртыши": 0
+      }
+    },
+    {
+      "id": "51811-rebirth-mod",
+      "name": "Болотные твари",
+      "kind": "faction",
+      "aliases": [
+        "51811-rebirth.mod"
+      ],
+      "record": "51811-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "None",
+      "notReal": true,
+      "relations": {}
+    },
+    {
+      "id": "96156-rebirth-mod",
+      "name": "Бродяги",
+      "kind": "faction",
+      "aliases": [
+        "96156-rebirth.mod"
+      ],
+      "record": "96156-rebirth.mod",
+      "defaultRelation": -10,
+      "fundamentalType": "Bandit",
+      "notReal": true,
+      "relations": {
+        "Имперские селяне": 0,
+        "Мятежные фермеры": 0,
+        "Противники рабства": 0
+      }
+    },
+    {
+      "id": "ii-66532-newwworld-mod",
+      "name": "Брускоголовые МкII",
+      "kind": "faction",
+      "aliases": [
+        "66532-Newwworld.mod"
+      ],
+      "record": "66532-Newwworld.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Adventurer",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "42235-rebirth-mod",
+      "name": "Верещащие бандиты",
+      "kind": "faction",
+      "aliases": [
+        "42235-rebirth.mod"
+      ],
+      "record": "42235-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Кочевники": 100
+      }
+    },
+    {
+      "id": "56128-rebirth-mod",
+      "name": "Волки",
+      "kind": "faction",
+      "aliases": [
+        "56128-rebirth.mod"
+      ],
+      "record": "56128-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "None",
+      "notReal": true,
+      "relations": {}
+    },
+    {
+      "id": "1229-gamedata-base",
+      "name": "Вольные купцы",
+      "kind": "faction",
+      "aliases": [
+        "1229-gamedata.base"
+      ],
+      "record": "1229-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {
+        "Болотники": 100,
+        "Королевство шеков": 100,
+        "Полиция": 100,
+        "Союзные Города": 100
+      }
+    },
+    {
+      "id": "14491-rebirth-mod",
+      "name": "Воры шиноби",
+      "kind": "faction",
+      "aliases": [
+        "14491-rebirth.mod"
+      ],
+      "record": "14491-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Slaver",
+      "notReal": false,
+      "relations": {
+        "Полиция": 0
+      }
+    },
+    {
+      "id": "49356-rebirth-mod",
+      "name": "Вторая империя",
+      "kind": "faction",
+      "aliases": [
+        "49356-rebirth.mod"
+      ],
+      "record": "49356-rebirth.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "Civilian",
+      "notReal": true,
+      "relations": {
+        "Изгнанники ВИ": 100,
+        "Легион скелетов": 0,
+        "Старые машины": 0
+      }
+    },
+    {
+      "id": "1088-gamedata-base",
+      "name": "Гильдия Торговцев",
+      "kind": "faction",
+      "aliases": [
+        "1088-gamedata.base"
+      ],
+      "record": "1088-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Trader",
+      "notReal": false,
+      "relations": {
+        "Полиция": 100,
+        "Рабовладельцы": 100,
+        "Союзные Города": 100
+      }
+    },
+    {
+      "id": "1234-gamedata-base",
+      "name": "Гильдия медиков",
+      "kind": "faction",
+      "aliases": [
+        "1234-gamedata.base"
+      ],
+      "record": "1234-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "1214-gamedata-base",
+      "name": "Гильдия наёмников",
+      "kind": "faction",
+      "aliases": [
+        "1214-gamedata.base"
+      ],
+      "record": "1214-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Military",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "1305-gamedata-base",
+      "name": "Голодные бандиты",
+      "kind": "faction",
+      "aliases": [
+        "1305-gamedata.base"
+      ],
+      "record": "1305-gamedata.base",
+      "defaultRelation": -10,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "48814-dialogue-mod",
+      "name": "Гончие",
+      "kind": "faction",
+      "aliases": [
+        "48814-Dialogue.mod"
+      ],
+      "record": "48814-Dialogue.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "1534558-rebirth-mod",
+      "name": "Гопники",
+      "kind": "faction",
+      "aliases": [
+        "1534558-rebirth.mod"
+      ],
+      "record": "1534558-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": true,
+      "relations": {
+        "Имперские селяне": 0,
+        "Мятежные фермеры": 0,
+        "Противники рабства": 0
+      }
+    },
+    {
+      "id": "51813-rebirth-mod",
+      "name": "Гориллы",
+      "kind": "faction",
+      "aliases": [
+        "51813-rebirth.mod"
+      ],
+      "record": "51813-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "None",
+      "notReal": true,
+      "relations": {}
+    },
+    {
+      "id": "56595-dialogue-mod",
+      "name": "Груда костей",
+      "kind": "faction",
+      "aliases": [
+        "56595-Dialogue.mod"
+      ],
+      "record": "56595-Dialogue.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Гильдия Торговцев": -100,
+        "Изгои Святой Нации": -100,
+        "Королевство шеков": -100,
+        "Кровавые налётчики": -100,
+        "Полиция": -100,
+        "Рабовладельцы": -100,
+        "Святая Нация": -100,
+        "Союзные Города": -100,
+        "Старые машины": -100
+      }
+    },
+    {
+      "id": "48760-dialogue-mod",
+      "name": "Два клинка",
+      "kind": "faction",
+      "aliases": [
+        "48760-Dialogue.mod"
+      ],
+      "record": "48760-Dialogue.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "513-gamedata-base",
+      "name": "Дохлокот",
+      "kind": "faction",
+      "aliases": [
+        "513-gamedata.base"
+      ],
+      "record": "513-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {
+        "Людоеды": -100,
+        "Пыльные бандиты": -50
+      }
+    },
+    {
+      "id": "48671-rebirth-mod",
+      "name": "Древние руины",
+      "kind": "faction",
+      "aliases": [
+        "48671-rebirth.mod"
+      ],
+      "record": "48671-rebirth.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "Bandit",
+      "notReal": true,
+      "relations": {
+        "Живность": 0
+      }
+    },
+    {
+      "id": "3943-gamedata-base",
+      "name": "Живность",
+      "kind": "faction",
+      "aliases": [
+        "3943-gamedata.base"
+      ],
+      "record": "3943-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "None",
+      "notReal": true,
+      "relations": {
+        "Пауки": 100,
+        "Травоядные": 0
+      }
+    },
+    {
+      "id": "51812-rebirth-mod",
+      "name": "Живоглоты",
+      "kind": "faction",
+      "aliases": [
+        "51812-rebirth.mod"
+      ],
+      "record": "51812-rebirth.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "None",
+      "notReal": true,
+      "relations": {
+        "Пауки": -100
+      }
+    },
+    {
+      "id": "18000-gamedata-base",
+      "name": "Западный Улей",
+      "kind": "faction",
+      "aliases": [
+        "18000-gamedata.base"
+      ],
+      "record": "18000-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Military",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "51357-rebirth-mod",
+      "name": "Избранный Крала",
+      "kind": "faction",
+      "aliases": [
+        "51357-rebirth.mod"
+      ],
+      "record": "51357-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "1533874-rebirth-mod",
+      "name": "Изгнанники ВИ",
+      "kind": "faction",
+      "aliases": [
+        "1533874-rebirth.mod"
+      ],
+      "record": "1533874-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Military",
+      "notReal": true,
+      "relations": {
+        "Вторая империя": 100,
+        "Легион скелетов": 0,
+        "Старые машины": 0
+      }
+    },
+    {
+      "id": "5442-gamedata-base",
+      "name": "Изгои",
+      "kind": "faction",
+      "aliases": [
+        "5442-gamedata.base"
+      ],
+      "record": "5442-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Песчаные ниндзя": -50,
+        "Полиция": -100,
+        "Пыльные бандиты": -50,
+        "Святая Нация": -50,
+        "Союзные Города": -100
+      }
+    },
+    {
+      "id": "42022-rebirth-mod",
+      "name": "Изгои Святой Нации",
+      "kind": "faction",
+      "aliases": [
+        "42022-rebirth.mod"
+      ],
+      "record": "42022-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Святая Нация": -100
+      }
+    },
+    {
+      "id": "1532482-may-18-2-mod",
+      "name": "Изгои Ямусы",
+      "kind": "faction",
+      "aliases": [
+        "1532482-__May 18 2.mod"
+      ],
+      "record": "1532482-__May 18 2.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "1087-gamedata-base",
+      "name": "Имперские Лорды",
+      "kind": "faction",
+      "aliases": [
+        "1087-gamedata.base"
+      ],
+      "record": "1087-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "51646-dialogue-mod",
+      "name": "Имперские селяне",
+      "kind": "faction",
+      "aliases": [
+        "51646-Dialogue.mod"
+      ],
+      "record": "51646-Dialogue.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {
+        "Святая Нация": -100,
+        "Союзные Города": 100
+      }
+    },
+    {
+      "id": "48753-dialogue-mod",
+      "name": "Каменные крысы",
+      "kind": "faction",
+      "aliases": [
+        "48753-Dialogue.mod"
+      ],
+      "record": "48753-Dialogue.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "18011-rebirth-mod",
+      "name": "Клан Белой Брови",
+      "kind": "faction",
+      "aliases": [
+        "18011-rebirth.mod"
+      ],
+      "record": "18011-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Ниндзя Чёрного Дракона": -100
+      }
+    },
+    {
+      "id": "63028-dialogue-mod",
+      "name": "Кожаные бандиты",
+      "kind": "faction",
+      "aliases": [
+        "63028-Dialogue.mod"
+      ],
+      "record": "63028-Dialogue.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Крабовые налётчики": -100,
+        "Легион скелетов": 100,
+        "Разбойники": -100,
+        "Союзные Города": -100
+      }
+    },
+    {
+      "id": "11624-dialogue-10-mod",
+      "name": "Королевство шеков",
+      "kind": "faction",
+      "aliases": [
+        "11624-Dialogue (10).mod"
+      ],
+      "record": "11624-Dialogue (10).mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Military",
+      "notReal": false,
+      "relations": {
+        "Святая Нация": -100
+      }
+    },
+    {
+      "id": "42097-rebirth-mod",
+      "name": "Кочевники",
+      "kind": "faction",
+      "aliases": [
+        "42097-rebirth.mod"
+      ],
+      "record": "42097-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {
+        "Берсерки": 0,
+        "Болотники": 0,
+        "Западный Улей": 50,
+        "Изгои": 0,
+        "Изгои Святой Нации": 0,
+        "Имперские селяне": 50,
+        "Мятежные фермеры": 0,
+        "Рабы": 0
+      }
+    },
+    {
+      "id": "62806-rebirth-mod",
+      "name": "Крабовые налётчики",
+      "kind": "faction",
+      "aliases": [
+        "62806-rebirth.mod"
+      ],
+      "record": "62806-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Крабы": 100,
+        "Разбойники": -100,
+        "Скелетные бандиты": -100,
+        "Союзные Города": -100
+      }
+    },
+    {
+      "id": "56108-rebirth-mod",
+      "name": "Крабы",
+      "kind": "faction",
+      "aliases": [
+        "56108-rebirth.mod"
+      ],
+      "record": "56108-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "None",
+      "notReal": true,
+      "relations": {
+        "Крабовые налётчики": 100
+      }
+    },
+    {
+      "id": "51652-rebirth-mod",
+      "name": "Красные сабли",
+      "kind": "faction",
+      "aliases": [
+        "51652-rebirth.mod"
+      ],
+      "record": "51652-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Болотники": 0,
+        "Болотные ниндзя": -100,
+        "Гончие": 0,
+        "Два клинка": 0,
+        "Живность": 0,
+        "Каменные крысы": 0,
+        "Серодёры": 0,
+        "Черновёртыши": 0
+      }
+    },
+    {
+      "id": "mkii",
+      "name": "Крикуны MkII",
+      "kind": "faction",
+      "aliases": [
+        "1533505-Newwworld.mod"
+      ],
+      "record": "1533505-Newwworld.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Adventurer",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "16860-gamedata-base",
+      "name": "Кровавые налётчики",
+      "kind": "faction",
+      "aliases": [
+        "16860-gamedata.base"
+      ],
+      "record": "16860-gamedata.base",
+      "defaultRelation": -100,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "97072-dialogue-mod",
+      "name": "Культ проповедника",
+      "kind": "faction",
+      "aliases": [
+        "97072-Dialogue.mod"
+      ],
+      "record": "97072-Dialogue.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Луговые пираты": 0
+      }
+    },
+    {
+      "id": "57737-rebirth-mod",
+      "name": "Легион скелетов",
+      "kind": "faction",
+      "aliases": [
+        "57737-rebirth.mod"
+      ],
+      "record": "57737-rebirth.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "Bandit",
+      "notReal": true,
+      "relations": {
+        "Вторая империя": 0,
+        "Изгнанники ВИ": 0,
+        "Скелеты": 0,
+        "Старые машины": 50
+      }
+    },
+    {
+      "id": "42264-gamedata-base",
+      "name": "Лига Союзных Героев",
+      "kind": "faction",
+      "aliases": [
+        "42264-gamedata.base"
+      ],
+      "record": "42264-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Западный Улей": -100,
+        "Королевство шеков": -100,
+        "Святая Нация": 0
+      }
+    },
+    {
+      "id": "96175-rebirth-mod",
+      "name": "Луговые пираты",
+      "kind": "faction",
+      "aliases": [
+        "96175-rebirth.mod"
+      ],
+      "record": "96175-rebirth.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Культ проповедника": 0,
+        "Полиция": -100,
+        "Союзные Города": -100
+      }
+    },
+    {
+      "id": "518-gamedata-base",
+      "name": "Людоеды",
+      "kind": "faction",
+      "aliases": [
+        "518-gamedata.base"
+      ],
+      "record": "518-gamedata.base",
+      "defaultRelation": -100,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "95512-rebirth-mod",
+      "name": "Мародёры",
+      "kind": "faction",
+      "aliases": [
+        "95512-rebirth.mod"
+      ],
+      "record": "95512-rebirth.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "Slaver",
+      "notReal": false,
+      "relations": {
+        "Союзные Города": 0
+      }
+    },
+    {
+      "id": "50358-rebirth-mod",
+      "name": "Машинисты",
+      "kind": "faction",
+      "aliases": [
+        "50358-rebirth.mod"
+      ],
+      "record": "50358-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {
+        "Техохотники": 100
+      }
+    },
+    {
+      "id": "56101-rebirth-mod",
+      "name": "Мегагород",
+      "kind": "faction",
+      "aliases": [
+        "56101-rebirth.mod"
+      ],
+      "record": "56101-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": true,
+      "relations": {}
+    },
+    {
+      "id": "1532900-world-reactions-ne-mod",
+      "name": "Мятежные мечники",
+      "kind": "faction",
+      "aliases": [
+        "1532900-__world reactions NE.mod"
+      ],
+      "record": "1532900-__world reactions NE.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Вольные купцы": 100,
+        "Воры шиноби": 0,
+        "Имперские селяне": 100,
+        "Мятежные фермеры": 100,
+        "Противники рабства": 100,
+        "Рабовладельцы": -50,
+        "Скитальцы": 0,
+        "Союзные Города": -100
+      }
+    },
+    {
+      "id": "54297-rebirth-mod",
+      "name": "Мятежные фермеры",
+      "kind": "faction",
+      "aliases": [
+        "54297-rebirth.mod"
+      ],
+      "record": "54297-rebirth.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Безымянные": 0,
+        "Бродяги": 0,
+        "Имперские селяне": 100,
+        "Мятежные мечники": 100,
+        "Противники рабства": 0
+      }
+    },
+    {
+      "id": "1171-gamedata-base",
+      "name": "Наёмная полиция",
+      "kind": "faction",
+      "aliases": [
+        "1171-gamedata.base"
+      ],
+      "record": "1171-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "LawEnforcement",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "64918-rebirth-mod",
+      "name": "Неисправные",
+      "kind": "faction",
+      "aliases": [
+        "64918-rebirth.mod"
+      ],
+      "record": "64918-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": true,
+      "relations": {}
+    },
+    {
+      "id": "nofac",
+      "name": "Нет фракции",
+      "kind": "faction",
+      "aliases": [
+        "nofac"
+      ],
+      "record": "nofac",
+      "defaultRelation": 0,
+      "fundamentalType": "None",
+      "notReal": true,
+      "relations": {}
+    },
+    {
+      "id": "18007-rebirth-mod",
+      "name": "Ниндзя Чёрного Дракона",
+      "kind": "faction",
+      "aliases": [
+        "18007-rebirth.mod"
+      ],
+      "record": "18007-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Клан Белой Брови": -100
+      }
+    },
+    {
+      "id": "66292-rebirth-mod",
+      "name": "Ниндзя Чёрной Пустыни",
+      "kind": "faction",
+      "aliases": [
+        "66292-rebirth.mod"
+      ],
+      "record": "66292-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "49377-rebirth-mod",
+      "name": "Ниндзя отщепенцы",
+      "kind": "faction",
+      "aliases": [
+        "49377-rebirth.mod"
+      ],
+      "record": "49377-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Slaver",
+      "notReal": false,
+      "relations": {
+        "Дохлокот": 100,
+        "Святая Нация": -100
+      }
+    },
+    {
+      "id": "40551-rebirth-mod",
+      "name": "Ниндзя торговцы",
+      "kind": "faction",
+      "aliases": [
+        "40551-rebirth.mod"
+      ],
+      "record": "40551-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Trader",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "65263-newwworld-mod",
+      "name": "Обжимка",
+      "kind": "faction",
+      "aliases": [
+        "65263-Newwworld.mod"
+      ],
+      "record": "65263-Newwworld.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "None",
+      "notReal": true,
+      "relations": {}
+    },
+    {
+      "id": "46241-dialogue-mod",
+      "name": "Окраниты",
+      "kind": "faction",
+      "aliases": [
+        "46241-Dialogue.mod"
+      ],
+      "record": "46241-Dialogue.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "14508-gamedata-base",
+      "name": "Охотники за наградой",
+      "kind": "faction",
+      "aliases": [
+        "14508-gamedata.base"
+      ],
+      "record": "14508-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Adventurer",
+      "notReal": false,
+      "relations": {
+        "Наёмная полиция": 100,
+        "Полиция": 100,
+        "Союзные Города": 60
+      }
+    },
+    {
+      "id": "54587-rebirth-mod",
+      "name": "Охотники на людей",
+      "kind": "faction",
+      "aliases": [
+        "54587-rebirth.mod"
+      ],
+      "record": "54587-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Military",
+      "notReal": false,
+      "relations": {
+        "Рабовладельцы": 100
+      }
+    },
+    {
+      "id": "16855-gamedata-base",
+      "name": "Охотники на людоедов",
+      "kind": "faction",
+      "aliases": [
+        "16855-gamedata.base"
+      ],
+      "record": "16855-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Adventurer",
+      "notReal": false,
+      "relations": {
+        "Людоеды": -100,
+        "Техохотники": 100
+      }
+    },
+    {
+      "id": "55101-rebirth-mod",
+      "name": "Охотники на рабов",
+      "kind": "faction",
+      "aliases": [
+        "55101-rebirth.mod"
+      ],
+      "record": "55101-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Рабовладельцы": 75
+      }
+    },
+    {
+      "id": "51331-rebirth-mod",
+      "name": "Пауки",
+      "kind": "faction",
+      "aliases": [
+        "51331-rebirth.mod"
+      ],
+      "record": "51331-rebirth.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "Bandit",
+      "notReal": true,
+      "relations": {
+        "Живность": 0,
+        "Травоядные": 0
+      }
+    },
+    {
+      "id": "1085-gamedata-base",
+      "name": "Песчаные ниндзя",
+      "kind": "faction",
+      "aliases": [
+        "1085-gamedata.base"
+      ],
+      "record": "1085-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "97574-newwworld-mod",
+      "name": "Ползучая мышь",
+      "kind": "faction",
+      "aliases": [
+        "97574-Newwworld.mod"
+      ],
+      "record": "97574-Newwworld.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "None",
+      "notReal": true,
+      "relations": {}
+    },
+    {
+      "id": "2607-gamedata-base",
+      "name": "Полиция",
+      "kind": "faction",
+      "aliases": [
+        "2607-gamedata.base"
+      ],
+      "record": "2607-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "LawEnforcement",
+      "notReal": false,
+      "relations": {
+        "Гильдия Торговцев": 100,
+        "Голодные бандиты": -100,
+        "Дохлокот": 100,
+        "Людоеды": -100,
+        "Песчаные ниндзя": -100,
+        "Пыльные бандиты": -100,
+        "Рабовладельцы": 100,
+        "Союзные Города": 100
+      }
+    },
+    {
+      "id": "58229-dialogue-mod",
+      "name": "Противники рабства",
+      "kind": "faction",
+      "aliases": [
+        "58229-Dialogue.mod"
+      ],
+      "record": "58229-Dialogue.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Adventurer",
+      "notReal": false,
+      "relations": {
+        "Болотники": 20,
+        "Воры шиноби": 50,
+        "Гильдия Торговцев": -100,
+        "Гончие": 0,
+        "Имперские селяне": 70,
+        "Лига Союзных Героев": -100,
+        "Людоеды": -100,
+        "Ниндзя отщепенцы": 70,
+        "Охотники на людей": -100,
+        "Охотники на рабов": -100,
+        "Пыльные бандиты": -100,
+        "Рабовладельцы": -100,
+        "Рабы": 100,
+        "Рабы Возрождения": 100,
+        "Святая Нация": -50,
+        "Союзные Города": -100,
+        "Техохотники": 70
+      }
+    },
+    {
+      "id": "200-gamedata-base",
+      "name": "Пыльные бандиты",
+      "kind": "faction",
+      "aliases": [
+        "200-gamedata.base"
+      ],
+      "record": "200-gamedata.base",
+      "defaultRelation": -10,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Полиция": -100,
+        "Союзные Города": -100
+      }
+    },
+    {
+      "id": "1084-gamedata-base",
+      "name": "Рабовладельцы",
+      "kind": "faction",
+      "aliases": [
+        "1084-gamedata.base"
+      ],
+      "record": "1084-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Slaver",
+      "notReal": false,
+      "relations": {
+        "Безродный": -100,
+        "Гильдия Торговцев": 100,
+        "Западный Улей": 0,
+        "Имперские Лорды": 100,
+        "Мятежные фермеры": -100,
+        "Охотники на людей": 75,
+        "Охотники на рабов": 75,
+        "Полиция": 100,
+        "Противники рабства": -100,
+        "Святая Нация": 0,
+        "Союзные Города": 100
+      }
+    },
+    {
+      "id": "57740-rebirth-mod",
+      "name": "Рабы",
+      "kind": "faction",
+      "aliases": [
+        "57740-rebirth.mod"
+      ],
+      "record": "57740-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Slave",
+      "notReal": true,
+      "relations": {}
+    },
+    {
+      "id": "49392-rebirth-mod",
+      "name": "Рабы Возрождения",
+      "kind": "faction",
+      "aliases": [
+        "49392-rebirth.mod"
+      ],
+      "record": "49392-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Slave",
+      "notReal": true,
+      "relations": {}
+    },
+    {
+      "id": "18897-rebirth-mod",
+      "name": "Разбитые города",
+      "kind": "faction",
+      "aliases": [
+        "18897-rebirth.mod"
+      ],
+      "record": "18897-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "62805-rebirth-mod",
+      "name": "Разбойники",
+      "kind": "faction",
+      "aliases": [
+        "62805-rebirth.mod"
+      ],
+      "record": "62805-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Кожаные бандиты": -100,
+        "Крабовые налётчики": -100,
+        "Скелетные бандиты": -100,
+        "Союзные Города": -100
+      }
+    },
+    {
+      "id": "56098-rebirth-mod",
+      "name": "Рвачи",
+      "kind": "faction",
+      "aliases": [
+        "56098-rebirth.mod"
+      ],
+      "record": "56098-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "None",
+      "notReal": true,
+      "relations": {}
+    },
+    {
+      "id": "15579-dialogue-mod",
+      "name": "Республика Тертиус",
+      "kind": "faction",
+      "aliases": [
+        "15579-Dialogue.mod"
+      ],
+      "record": "15579-Dialogue.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "48708-rebirth-mod",
+      "name": "Руины поймы",
+      "kind": "faction",
+      "aliases": [
+        "48708-rebirth.mod"
+      ],
+      "record": "48708-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": true,
+      "relations": {}
+    },
+    {
+      "id": "1209-gamedata-base",
+      "name": "Рыбак",
+      "kind": "faction",
+      "aliases": [
+        "1209-gamedata.base"
+      ],
+      "record": "1209-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {
+        "Голодные бандиты": 0,
+        "Пыльные бандиты": -50
+      }
+    },
+    {
+      "id": "96359-rebirth-mod",
+      "name": "Рыболюды",
+      "kind": "faction",
+      "aliases": [
+        "96359-rebirth.mod"
+      ],
+      "record": "96359-rebirth.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "Bandit",
+      "notReal": true,
+      "relations": {
+        "Кожаные бандиты": 0,
+        "Крабы": 0
+      }
+    },
+    {
+      "id": "1083-gamedata-base",
+      "name": "Святая Нация",
+      "kind": "faction",
+      "aliases": [
+        "1083-gamedata.base"
+      ],
+      "record": "1083-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {
+        "Безродный": -100,
+        "Дохлокот": 0,
+        "Изгои Святой Нации": -100,
+        "Королевство шеков": -100,
+        "Ниндзя отщепенцы": -100,
+        "Союзные Города": -100,
+        "Ящеры": -100
+      }
+    },
+    {
+      "id": "48791-dialogue-mod",
+      "name": "Серодёры",
+      "kind": "faction",
+      "aliases": [
+        "48791-Dialogue.mod"
+      ],
+      "record": "48791-Dialogue.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "62792-rebirth-mod",
+      "name": "Скелетные бандиты",
+      "kind": "faction",
+      "aliases": [
+        "62792-rebirth.mod"
+      ],
+      "record": "62792-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Bandit",
+      "notReal": false,
+      "relations": {
+        "Крабовые налётчики": -100,
+        "Легион скелетов": 100,
+        "Разбойники": -100,
+        "Союзные Города": -100
+      }
+    },
+    {
+      "id": "42088-rebirth-mod",
+      "name": "Скелеты",
+      "kind": "faction",
+      "aliases": [
+        "42088-rebirth.mod"
+      ],
+      "record": "42088-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Adventurer",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "ii-65268-newwworld-mod",
+      "name": "Скелеты МкII",
+      "kind": "faction",
+      "aliases": [
+        "65268-Newwworld.mod"
+      ],
+      "record": "65268-Newwworld.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Adventurer",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "51707-rebirth-mod",
+      "name": "Скитальцы",
+      "kind": "faction",
+      "aliases": [
+        "51707-rebirth.mod"
+      ],
+      "record": "51707-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Adventurer",
+      "notReal": true,
+      "relations": {
+        "Воры шиноби": 100,
+        "Противники рабства": 100,
+        "Техохотники": 100
+      }
+    },
+    {
+      "id": "defaultempirefactionsid",
+      "name": "Союзные Города",
+      "kind": "faction",
+      "aliases": [
+        "defaultEmpireFactionSID"
+      ],
+      "record": "defaultEmpireFactionSID",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {
+        "Безымянные": 0,
+        "Гильдия Торговцев": 100,
+        "Полиция": 100,
+        "Рабовладельцы": 60,
+        "Святая Нация": -100
+      }
+    },
+    {
+      "id": "14459-rebirth-mod",
+      "name": "Старая Империя",
+      "kind": "faction",
+      "aliases": [
+        "14459-rebirth.mod"
+      ],
+      "record": "14459-rebirth.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "Military",
+      "notReal": true,
+      "relations": {
+        "Гильдия Торговцев": -100,
+        "Голодные бандиты": -100,
+        "Дохлокот": -100,
+        "Королевство шеков": -100,
+        "Легион скелетов": 0,
+        "Песчаные ниндзя": -100,
+        "Пыльные бандиты": -100,
+        "Рабовладельцы": -100,
+        "Святая Нация": -100,
+        "Союзные Города": -100,
+        "Старые машины": 0
+      }
+    },
+    {
+      "id": "42085-rebirth-mod",
+      "name": "Старые машины",
+      "kind": "faction",
+      "aliases": [
+        "42085-rebirth.mod"
+      ],
+      "record": "42085-rebirth.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "Military",
+      "notReal": true,
+      "relations": {
+        "Вторая империя": 0,
+        "Живность": 0,
+        "Кожаные бандиты": 0,
+        "Легион скелетов": 50,
+        "Скелеты": 0
+      }
+    },
+    {
+      "id": "1233-gamedata-base",
+      "name": "Техохотники",
+      "kind": "faction",
+      "aliases": [
+        "1233-gamedata.base"
+      ],
+      "record": "1233-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {
+        "Безродный": 100,
+        "Машинисты": 100,
+        "Охотники на людоедов": 100,
+        "Противники рабства": 15
+      }
+    },
+    {
+      "id": "40544-rebirth-mod",
+      "name": "Травоядные",
+      "kind": "faction",
+      "aliases": [
+        "40544-rebirth.mod"
+      ],
+      "record": "40544-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": true,
+      "relations": {
+        "Живность": 0
+      }
+    },
+    {
+      "id": "18893-rebirth-mod",
+      "name": "Туманники",
+      "kind": "faction",
+      "aliases": [
+        "18893-rebirth.mod"
+      ],
+      "record": "18893-rebirth.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "Bandit",
+      "notReal": true,
+      "relations": {}
+    },
+    {
+      "id": "97613-rebirth-mod",
+      "name": "Хозяева невольников",
+      "kind": "faction",
+      "aliases": [
+        "97613-rebirth.mod"
+      ],
+      "record": "97613-rebirth.mod",
+      "defaultRelation": -100,
+      "fundamentalType": "Bandit",
+      "notReal": true,
+      "relations": {
+        "Живность": 0,
+        "Легион скелетов": 50,
+        "Скелеты": 0
+      }
+    },
+    {
+      "id": "1086-gamedata-base",
+      "name": "Храм правды",
+      "kind": "faction",
+      "aliases": [
+        "1086-gamedata.base"
+      ],
+      "record": "1086-gamedata.base",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "48743-dialogue-mod",
+      "name": "Черновёртыши",
+      "kind": "faction",
+      "aliases": [
+        "48743-Dialogue.mod"
+      ],
+      "record": "48743-Dialogue.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Civilian",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "56644-dialogue-mod",
+      "name": "Чёрный пёс",
+      "kind": "faction",
+      "aliases": [
+        "56644-Dialogue.mod"
+      ],
+      "record": "56644-Dialogue.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "Adventurer",
+      "notReal": false,
+      "relations": {}
+    },
+    {
+      "id": "56777-dialogue-mod",
+      "name": "Южный улей",
+      "kind": "faction",
+      "aliases": [
+        "56777-Dialogue.mod"
+      ],
+      "record": "56777-Dialogue.mod",
+      "defaultRelation": -50,
+      "fundamentalType": "Military",
+      "notReal": false,
+      "relations": {
+        "Волки": 0,
+        "Живность": 0,
+        "Западный Улей": -100,
+        "Противники рабства": 0
+      }
+    },
+    {
+      "id": "58701-rebirth-mod",
+      "name": "Ящеры",
+      "kind": "faction",
+      "aliases": [
+        "58701-rebirth.mod"
+      ],
+      "record": "58701-rebirth.mod",
+      "defaultRelation": 0,
+      "fundamentalType": "None",
+      "notReal": true,
+      "relations": {
+        "Пауки": 100,
+        "Травоядные": 0
+      }
+    }
+  ]
+}

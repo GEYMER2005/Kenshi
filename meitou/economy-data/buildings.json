@@ -1,0 +1,6067 @@
+{
+  "schema": 1,
+  "source": "generated from your game data by Meitou v0.33.0 (cb266b62f)",
+  "loadOrder": "gamedata.base, Newwworld.mod, Dialogue.mod, rebirth.mod",
+  "entries": [
+    {
+      "id": "bar-sign-a",
+      "name": "Bar Sign A",
+      "kind": "building",
+      "aliases": [
+        "46996-Newwworld.mod"
+      ],
+      "record": "46996-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "bar-sign-b",
+      "name": "Bar Sign B",
+      "kind": "building",
+      "aliases": [
+        "46997-Newwworld.mod"
+      ],
+      "record": "46997-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "bar-sign-c",
+      "name": "Bar Sign C",
+      "kind": "building",
+      "aliases": [
+        "47751-Newwworld.mod"
+      ],
+      "record": "47751-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "bar-sign-skeleton",
+      "name": "Bar Sign Skeleton",
+      "kind": "building",
+      "aliases": [
+        "47169-Newwworld.mod"
+      ],
+      "record": "47169-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "bench-copy",
+      "name": "Bench copy",
+      "kind": "building",
+      "aliases": [
+        "5358-furniture_otto.mod"
+      ],
+      "record": "5358-furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "bravo-base-only",
+      "name": "Bravo Base Only",
+      "kind": "building",
+      "aliases": [
+        "1099-gamedata.base"
+      ],
+      "record": "1099-gamedata.base",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "concrete-gate-door",
+      "name": "Concrete Gate Door",
+      "kind": "building",
+      "aliases": [
+        "2049-gamedata.base"
+      ],
+      "record": "2049-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "copper-ore-drill",
+      "name": "Copper Ore Drill",
+      "kind": "building",
+      "aliases": [
+        "56977-Copper drill.mod"
+      ],
+      "record": "56977-Copper drill.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "copper-ore-drill-ii",
+      "name": "Copper Ore Drill II",
+      "kind": "building",
+      "aliases": [
+        "56978-Copper drill.mod"
+      ],
+      "record": "56978-Copper drill.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "copper-ore-drill-iii",
+      "name": "Copper Ore Drill III",
+      "kind": "building",
+      "aliases": [
+        "56979-Copper drill.mod"
+      ],
+      "record": "56979-Copper drill.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "door-house",
+      "name": "Door House",
+      "kind": "building",
+      "aliases": [
+        "1476-gamedata.base"
+      ],
+      "record": "1476-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "door-large-house",
+      "name": "Door Large House",
+      "kind": "building",
+      "aliases": [
+        "1468-gamedata.base"
+      ],
+      "record": "1468-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "door-shack",
+      "name": "Door Shack",
+      "kind": "building",
+      "aliases": [
+        "DOORTEMPLATE"
+      ],
+      "record": "DOORTEMPLATE",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "door-tower",
+      "name": "Door Tower",
+      "kind": "building",
+      "aliases": [
+        "1181-gamedata.base"
+      ],
+      "record": "1181-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "large-house-old",
+      "name": "Large house -old",
+      "kind": "building",
+      "aliases": [
+        "609-gamedata.base"
+      ],
+      "record": "609-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "makeshift-gate-panel",
+      "name": "Makeshift Gate Panel",
+      "kind": "building",
+      "aliases": [
+        "2908-gamedata.base"
+      ],
+      "record": "2908-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "metal-wallhouse-door",
+      "name": "Metal Wallhouse Door",
+      "kind": "building",
+      "aliases": [
+        "42176-Newwworld.mod"
+      ],
+      "record": "42176-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "moor-a",
+      "name": "Moor A",
+      "kind": "building",
+      "aliases": [
+        "619-gamedata.base"
+      ],
+      "record": "619-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "moor-b",
+      "name": "Moor B",
+      "kind": "building",
+      "aliases": [
+        "631-gamedata.base"
+      ],
+      "record": "631-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "moor-c",
+      "name": "Moor C",
+      "kind": "building",
+      "aliases": [
+        "854-gamedata.base"
+      ],
+      "record": "854-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "moor-door-a",
+      "name": "Moor Door A",
+      "kind": "building",
+      "aliases": [
+        "1477-gamedata.base"
+      ],
+      "record": "1477-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "moor-door-b",
+      "name": "Moor Door B",
+      "kind": "building",
+      "aliases": [
+        "1471-gamedata.base"
+      ],
+      "record": "1471-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "moor-door-c-i",
+      "name": "Moor Door C I",
+      "kind": "building",
+      "aliases": [
+        "1488-gamedata.base"
+      ],
+      "record": "1488-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "moor-door-c-ii",
+      "name": "Moor Door C II",
+      "kind": "building",
+      "aliases": [
+        "1489-gamedata.base"
+      ],
+      "record": "1489-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "node-defensive-position",
+      "name": "Node Defensive Position",
+      "kind": "building",
+      "aliases": [
+        "1182-gamedata.base"
+      ],
+      "record": "1182-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "node-generaal",
+      "name": "Node Generaal ",
+      "kind": "building",
+      "aliases": [
+        "1184-gamedata.base"
+      ],
+      "record": "1184-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "node-guardpost",
+      "name": "Node Guardpost",
+      "kind": "building",
+      "aliases": [
+        "1186-gamedata.base"
+      ],
+      "record": "1186-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "node-light-mount",
+      "name": "Node Light Mount",
+      "kind": "building",
+      "aliases": [
+        "5333-gamedata.base"
+      ],
+      "record": "5333-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "node-shopkeeper",
+      "name": "Node Shopkeeper",
+      "kind": "building",
+      "aliases": [
+        "1180-gamedata.base"
+      ],
+      "record": "1180-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "node-turret",
+      "name": "Node Turret",
+      "kind": "building",
+      "aliases": [
+        "2998-gamedata.base"
+      ],
+      "record": "2998-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "node-use",
+      "name": "Node Use",
+      "kind": "building",
+      "aliases": [
+        "1183-gamedata.base"
+      ],
+      "record": "1183-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "outpost-door-iii",
+      "name": "Outpost Door III",
+      "kind": "building",
+      "aliases": [
+        "1494-gamedata.base"
+      ],
+      "record": "1494-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "outpost-door-iii-reskin",
+      "name": "Outpost Door III Reskin",
+      "kind": "building",
+      "aliases": [
+        "52194-Newwworld.mod"
+      ],
+      "record": "52194-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "outpost-door-iv",
+      "name": "Outpost Door IV",
+      "kind": "building",
+      "aliases": [
+        "1491-gamedata.base"
+      ],
+      "record": "1491-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "outpost-gate-component",
+      "name": "Outpost Gate Component",
+      "kind": "building",
+      "aliases": [
+        "40581-Newwworld.mod"
+      ],
+      "record": "40581-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "rebel-door",
+      "name": "Rebel Door",
+      "kind": "building",
+      "aliases": [
+        "5184-TwoStorey.mod"
+      ],
+      "record": "5184-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "rebel-e-door",
+      "name": "Rebel E Door",
+      "kind": "building",
+      "aliases": [
+        "5213-TwoStorey.mod"
+      ],
+      "record": "5213-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "rebel-f-door-right",
+      "name": "Rebel F Door Right",
+      "kind": "building",
+      "aliases": [
+        "5228-TwoStorey.mod"
+      ],
+      "record": "5228-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "rebel-h-store-door",
+      "name": "Rebel H Store Door ",
+      "kind": "building",
+      "aliases": [
+        "5238-TwoStorey.mod"
+      ],
+      "record": "5238-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "saloon-door",
+      "name": "Saloon Door",
+      "kind": "building",
+      "aliases": [
+        "1463-gamedata.base"
+      ],
+      "record": "1463-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "shop-door-a",
+      "name": "Shop Door A",
+      "kind": "building",
+      "aliases": [
+        "1482-gamedata.base"
+      ],
+      "record": "1482-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "shop-door-b",
+      "name": "Shop Door B",
+      "kind": "building",
+      "aliases": [
+        "1483-gamedata.base"
+      ],
+      "record": "1483-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign-arrow",
+      "name": "Sign ARROW",
+      "kind": "building",
+      "aliases": [
+        "96362-Newwworld.mod"
+      ],
+      "record": "96362-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "sign-bar",
+      "name": "Sign Bar",
+      "kind": "building",
+      "aliases": [
+        "990-gamedata.base"
+      ],
+      "record": "990-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign-bar-b",
+      "name": "Sign Bar B",
+      "kind": "building",
+      "aliases": [
+        "3399-otto.mod"
+      ],
+      "record": "3399-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign-crossbows",
+      "name": "Sign Crossbows",
+      "kind": "building",
+      "aliases": [
+        "95749-Newwworld.mod"
+      ],
+      "record": "95749-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "sign-headwear",
+      "name": "Sign Headwear",
+      "kind": "building",
+      "aliases": [
+        "992-gamedata.base"
+      ],
+      "record": "992-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign-medic",
+      "name": "Sign Medic",
+      "kind": "building",
+      "aliases": [
+        "993-gamedata.base"
+      ],
+      "record": "993-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign-robotics",
+      "name": "Sign Robotics",
+      "kind": "building",
+      "aliases": [
+        "96017-Newwworld.mod"
+      ],
+      "record": "96017-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "sign-travelling",
+      "name": "Sign Travelling",
+      "kind": "building",
+      "aliases": [
+        "991-gamedata.base"
+      ],
+      "record": "991-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sitting-spot-invisible",
+      "name": "Sitting spot (invisible)",
+      "kind": "building",
+      "aliases": [
+        "16851-gamedata.base"
+      ],
+      "record": "16851-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "storm-house-door-a",
+      "name": "Storm House Door A",
+      "kind": "building",
+      "aliases": [
+        "3392-TwoStorey.mod"
+      ],
+      "record": "3392-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "storm-house-door-b",
+      "name": "Storm House Door B",
+      "kind": "building",
+      "aliases": [
+        "3796-TwoStorey.mod"
+      ],
+      "record": "3796-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "storm-house-door-c-i",
+      "name": "Storm House Door C I",
+      "kind": "building",
+      "aliases": [
+        "3810-TwoStorey.mod"
+      ],
+      "record": "3810-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "storm-house-door-c-ii",
+      "name": "Storm House Door C II",
+      "kind": "building",
+      "aliases": [
+        "3811-TwoStorey.mod"
+      ],
+      "record": "3811-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "storm-house-door-d",
+      "name": "Storm House Door D",
+      "kind": "building",
+      "aliases": [
+        "4015-TwoStorey.mod"
+      ],
+      "record": "4015-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "storm-house-door-e",
+      "name": "Storm House Door E",
+      "kind": "building",
+      "aliases": [
+        "4029-TwoStorey.mod"
+      ],
+      "record": "4029-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "storm-house-door-f",
+      "name": "Storm House Door F",
+      "kind": "building",
+      "aliases": [
+        "4031-TwoStorey.mod"
+      ],
+      "record": "4031-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "storm-house-door-g",
+      "name": "Storm House Door G",
+      "kind": "building",
+      "aliases": [
+        "4062-TwoStorey.mod"
+      ],
+      "record": "4062-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "storm-house-door-h",
+      "name": "Storm House Door H",
+      "kind": "building",
+      "aliases": [
+        "4078-TwoStorey.mod"
+      ],
+      "record": "4078-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "storm-house-door-i",
+      "name": "Storm House Door I",
+      "kind": "building",
+      "aliases": [
+        "5316-D-TwoStorey.mod"
+      ],
+      "record": "5316-D-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "storm-shack-door",
+      "name": "Storm Shack Door",
+      "kind": "building",
+      "aliases": [
+        "4093-TwoStorey.mod"
+      ],
+      "record": "4093-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "weapon-stand-copy",
+      "name": "Weapon Stand copy",
+      "kind": "building",
+      "aliases": [
+        "43907-rebirth.mod"
+      ],
+      "record": "43907-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "banner-bone",
+      "name": "banner_bone",
+      "kind": "building",
+      "aliases": [
+        "43323-changes_otto.mod"
+      ],
+      "record": "43323-changes_otto.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "banner-empire",
+      "name": "banner_empire",
+      "kind": "building",
+      "aliases": [
+        "43324-changes_otto.mod"
+      ],
+      "record": "43324-changes_otto.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "banner-holy",
+      "name": "banner_holy",
+      "kind": "building",
+      "aliases": [
+        "43322-changes_otto.mod"
+      ],
+      "record": "43322-changes_otto.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "banner-swamp",
+      "name": "banner_swamp",
+      "kind": "building",
+      "aliases": [
+        "43325-changes_otto.mod"
+      ],
+      "record": "43325-changes_otto.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "banner-traders",
+      "name": "banner_traders",
+      "kind": "building",
+      "aliases": [
+        "54552-Newwworld.mod"
+      ],
+      "record": "54552-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "doublebed",
+      "name": "doublebed",
+      "kind": "building",
+      "aliases": [
+        "881-gamedata.base"
+      ],
+      "record": "881-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign2-boots",
+      "name": "sign2- -boots",
+      "kind": "building",
+      "aliases": [
+        "996-gamedata.base"
+      ],
+      "record": "996-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign2-clothes",
+      "name": "sign2- -clothes",
+      "kind": "building",
+      "aliases": [
+        "997-gamedata.base"
+      ],
+      "record": "997-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign2-escape",
+      "name": "sign2- -escape",
+      "kind": "building",
+      "aliases": [
+        "998-gamedata.base"
+      ],
+      "record": "998-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign2-medic",
+      "name": "sign2- -medic",
+      "kind": "building",
+      "aliases": [
+        "999-gamedata.base"
+      ],
+      "record": "999-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign2-police",
+      "name": "sign2- -police",
+      "kind": "building",
+      "aliases": [
+        "1001-gamedata.base"
+      ],
+      "record": "1001-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign2-recruit",
+      "name": "sign2- -recruit",
+      "kind": "building",
+      "aliases": [
+        "1000-gamedata.base"
+      ],
+      "record": "1000-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign2-tools",
+      "name": "sign2- -tools",
+      "kind": "building",
+      "aliases": [
+        "1002-gamedata.base"
+      ],
+      "record": "1002-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign2-trade",
+      "name": "sign2- -trade",
+      "kind": "building",
+      "aliases": [
+        "1003-gamedata.base"
+      ],
+      "record": "1003-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign2-armour",
+      "name": "sign2- armour",
+      "kind": "building",
+      "aliases": [
+        "1004-gamedata.base"
+      ],
+      "record": "1004-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign2-hotel",
+      "name": "sign2- hotel",
+      "kind": "building",
+      "aliases": [
+        "994-gamedata.base"
+      ],
+      "record": "994-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign2-weapons",
+      "name": "sign2- weapons",
+      "kind": "building",
+      "aliases": [
+        "995-gamedata.base"
+      ],
+      "record": "995-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-animal",
+      "name": "sign3_animal",
+      "kind": "building",
+      "aliases": [
+        "3434-otto.mod"
+      ],
+      "record": "3434-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-armor",
+      "name": "sign3_armor",
+      "kind": "building",
+      "aliases": [
+        "3435-otto.mod"
+      ],
+      "record": "3435-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-bar",
+      "name": "sign3_bar",
+      "kind": "building",
+      "aliases": [
+        "3436-otto.mod"
+      ],
+      "record": "3436-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-cloth",
+      "name": "sign3_cloth",
+      "kind": "building",
+      "aliases": [
+        "3437-otto.mod"
+      ],
+      "record": "3437-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-food",
+      "name": "sign3_food",
+      "kind": "building",
+      "aliases": [
+        "42081-small_changes_otto.mod"
+      ],
+      "record": "42081-small_changes_otto.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "sign3-hat",
+      "name": "sign3_hat",
+      "kind": "building",
+      "aliases": [
+        "3445-otto.mod"
+      ],
+      "record": "3445-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-hat2",
+      "name": "sign3_hat2",
+      "kind": "building",
+      "aliases": [
+        "42080-small_changes_otto.mod"
+      ],
+      "record": "42080-small_changes_otto.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "sign3-hospital",
+      "name": "sign3_hospital",
+      "kind": "building",
+      "aliases": [
+        "3446-otto.mod"
+      ],
+      "record": "3446-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-mechanical",
+      "name": "sign3_mechanical",
+      "kind": "building",
+      "aliases": [
+        "3438-otto.mod"
+      ],
+      "record": "3438-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-noentry",
+      "name": "sign3_noentry",
+      "kind": "building",
+      "aliases": [
+        "42083-small_changes_otto.mod"
+      ],
+      "record": "42083-small_changes_otto.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "sign3-police",
+      "name": "sign3_police",
+      "kind": "building",
+      "aliases": [
+        "3440-otto.mod"
+      ],
+      "record": "3440-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-shoe",
+      "name": "sign3_shoe",
+      "kind": "building",
+      "aliases": [
+        "3444-otto.mod"
+      ],
+      "record": "3444-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-slave",
+      "name": "sign3_slave",
+      "kind": "building",
+      "aliases": [
+        "3439-otto.mod"
+      ],
+      "record": "3439-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-sleep",
+      "name": "sign3_sleep",
+      "kind": "building",
+      "aliases": [
+        "3441-otto.mod"
+      ],
+      "record": "3441-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-trader",
+      "name": "sign3_trader",
+      "kind": "building",
+      "aliases": [
+        "3442-otto.mod"
+      ],
+      "record": "3442-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-travel",
+      "name": "sign3_travel",
+      "kind": "building",
+      "aliases": [
+        "3443-otto.mod"
+      ],
+      "record": "3443-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-weapon",
+      "name": "sign3_weapon",
+      "kind": "building",
+      "aliases": [
+        "3447-otto.mod"
+      ],
+      "record": "3447-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "sign3-weapon2",
+      "name": "sign3_weapon2",
+      "kind": "building",
+      "aliases": [
+        "42082-small_changes_otto.mod"
+      ],
+      "record": "42082-small_changes_otto.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "1533314-rebirth-mod",
+      "name": "Автозерномолка",
+      "kind": "building",
+      "aliases": [
+        "1533314-rebirth.mod"
+      ],
+      "record": "1533314-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "2881-gamedata-base",
+      "name": "Арбалет-турель",
+      "kind": "building",
+      "aliases": [
+        "2881-gamedata.base"
+      ],
+      "record": "2881-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "m-ii-47753-rebirth-mod",
+      "name": "Арбалет-турель MкII [свет]",
+      "kind": "building",
+      "aliases": [
+        "47753-rebirth.mod"
+      ],
+      "record": "47753-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "ii-2887-gamedata-base",
+      "name": "Арбалет-турель МкII",
+      "kind": "building",
+      "aliases": [
+        "2887-gamedata.base"
+      ],
+      "record": "2887-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "96183-newwworld-mod",
+      "name": "Арбалетный верстак",
+      "kind": "building",
+      "aliases": [
+        "96183-Newwworld.mod"
+      ],
+      "record": "96183-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "1532622-rebirth-mod",
+      "name": "Арбалетный шкаф",
+      "kind": "building",
+      "aliases": [
+        "1532622-rebirth.mod"
+      ],
+      "record": "1532622-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "5248-twostorey-mod",
+      "name": "Базарный ларёк А",
+      "kind": "building",
+      "aliases": [
+        "5248-TwoStorey.mod"
+      ],
+      "record": "5248-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5251-twostorey-mod",
+      "name": "Базарный ларёк Б",
+      "kind": "building",
+      "aliases": [
+        "5251-TwoStorey.mod"
+      ],
+      "record": "5251-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5253-twostorey-mod",
+      "name": "Базарный ларёк В",
+      "kind": "building",
+      "aliases": [
+        "5253-TwoStorey.mod"
+      ],
+      "record": "5253-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "12854-nodes-otto-mod",
+      "name": "Базарный тент",
+      "kind": "building",
+      "aliases": [
+        "12854-nodes_otto.mod"
+      ],
+      "record": "12854-nodes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5204-twostorey-mod",
+      "name": "Бак",
+      "kind": "building",
+      "aliases": [
+        "5204-TwoStorey.mod"
+      ],
+      "record": "5204-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "16847-gamedata-base",
+      "name": "Бандитский схрон",
+      "kind": "building",
+      "aliases": [
+        "16847-gamedata.base"
+      ],
+      "record": "16847-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "48450-rebirth-mod",
+      "name": "Барьер",
+      "kind": "building",
+      "aliases": [
+        "48450-rebirth.mod"
+      ],
+      "record": "48450-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "621-gamedata-base",
+      "name": "Башня",
+      "kind": "building",
+      "aliases": [
+        "621-gamedata.base"
+      ],
+      "record": "621-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-3096-walls-mod",
+      "name": "Башня защитной стены III",
+      "kind": "building",
+      "aliases": [
+        "3096-walls.mod"
+      ],
+      "record": "3096-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iv-3097-walls-mod",
+      "name": "Башня защитной стены IV",
+      "kind": "building",
+      "aliases": [
+        "3097-walls.mod"
+      ],
+      "record": "3097-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "v-3098-walls-mod",
+      "name": "Башня защитной стены V",
+      "kind": "building",
+      "aliases": [
+        "3098-walls.mod"
+      ],
+      "record": "3098-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2041-gamedata-base",
+      "name": "Бетонная стена",
+      "kind": "building",
+      "aliases": [
+        "2041-gamedata.base"
+      ],
+      "record": "2041-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2045-gamedata-base",
+      "name": "Бетонные ворота",
+      "kind": "building",
+      "aliases": [
+        "2045-gamedata.base"
+      ],
+      "record": "2045-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1855-gamedata-base",
+      "name": "Блок аккумуляторов",
+      "kind": "building",
+      "aliases": [
+        "1855-gamedata.base"
+      ],
+      "record": "1855-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5369-furniture-otto-mod",
+      "name": "Бойлер",
+      "kind": "building",
+      "aliases": [
+        "5369-furniture_otto.mod"
+      ],
+      "record": "5369-furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "50625-newwworld-mod",
+      "name": "Болотная дозорная башня",
+      "kind": "building",
+      "aliases": [
+        "50625-Newwworld.mod"
+      ],
+      "record": "50625-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "5237-d-twostorey-mod",
+      "name": "Болотная лавка",
+      "kind": "building",
+      "aliases": [
+        "5237-D-TwoStorey.mod"
+      ],
+      "record": "5237-D-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5230-twostorey-mod",
+      "name": "Болотная платформа",
+      "kind": "building",
+      "aliases": [
+        "5230-TwoStorey.mod"
+      ],
+      "record": "5230-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5183-twostorey-mod",
+      "name": "Болотная хижина",
+      "kind": "building",
+      "aliases": [
+        "5183-TwoStorey.mod"
+      ],
+      "record": "5183-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5212-twostorey-mod",
+      "name": "Болотный дом",
+      "kind": "building",
+      "aliases": [
+        "5212-TwoStorey.mod"
+      ],
+      "record": "5212-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "51838-newwworld-mod",
+      "name": "Болотный забор",
+      "kind": "building",
+      "aliases": [
+        "51838-Newwworld.mod"
+      ],
+      "record": "51838-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "5224-twostorey-mod",
+      "name": "Болотный купол",
+      "kind": "building",
+      "aliases": [
+        "5224-TwoStorey.mod"
+      ],
+      "record": "5224-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "97246-rebirth-mod",
+      "name": "Болткоробка",
+      "kind": "building",
+      "aliases": [
+        "97246-rebirth.mod"
+      ],
+      "record": "97246-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "5206-d-twostorey-mod",
+      "name": "Большая болотная платформа",
+      "kind": "building",
+      "aliases": [
+        "5206-D-TwoStorey.mod"
+      ],
+      "record": "5206-D-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5465-new-furniture-otto-mod",
+      "name": "Большая корзина",
+      "kind": "building",
+      "aliases": [
+        "5465-new_furniture_otto.mod"
+      ],
+      "record": "5465-new_furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5433-lights-otto-mod",
+      "name": "Большая настенная лампа",
+      "kind": "building",
+      "aliases": [
+        "5433-lights_otto.mod"
+      ],
+      "record": "5433-lights_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "98814-newwworld-mod",
+      "name": "Большая часть дока",
+      "kind": "building",
+      "aliases": [
+        "98814-Newwworld.mod"
+      ],
+      "record": "98814-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "896-gamedata-base",
+      "name": "Большие бочки",
+      "kind": "building",
+      "aliases": [
+        "896-gamedata.base"
+      ],
+      "record": "896-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "12856-nodes-otto-mod",
+      "name": "Большой базарный тент",
+      "kind": "building",
+      "aliases": [
+        "12856-nodes_otto.mod"
+      ],
+      "record": "12856-nodes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1129-gamedata-base",
+      "name": "Большой пандус",
+      "kind": "building",
+      "aliases": [
+        "1129-gamedata.base"
+      ],
+      "record": "1129-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "655-gamedata-base",
+      "name": "Большой прилавок",
+      "kind": "building",
+      "aliases": [
+        "655-gamedata.base"
+      ],
+      "record": "655-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "98551-newwworld-mod",
+      "name": "Большой разбитый док",
+      "kind": "building",
+      "aliases": [
+        "98551-Newwworld.mod"
+      ],
+      "record": "98551-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "44905-rebirth-mod",
+      "name": "Большой факел",
+      "kind": "building",
+      "aliases": [
+        "44905-rebirth.mod"
+      ],
+      "record": "44905-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "595-gamedata-base",
+      "name": "Большой храм",
+      "kind": "building",
+      "aliases": [
+        "595-gamedata.base"
+      ],
+      "record": "595-gamedata.base",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "654-gamedata-base",
+      "name": "Бочка",
+      "kind": "building",
+      "aliases": [
+        "654-gamedata.base"
+      ],
+      "record": "654-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "869-gamedata-base",
+      "name": "Бочка",
+      "kind": "building",
+      "aliases": [
+        "869-gamedata.base"
+      ],
+      "record": "869-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "49382-rebirth-mod",
+      "name": "Бочка для бухла",
+      "kind": "building",
+      "aliases": [
+        "49382-rebirth.mod"
+      ],
+      "record": "49382-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "895-gamedata-base",
+      "name": "Бочки для бухла",
+      "kind": "building",
+      "aliases": [
+        "895-gamedata.base"
+      ],
+      "record": "895-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "52159-rebirth-mod",
+      "name": "Бочки для грога",
+      "kind": "building",
+      "aliases": [
+        "52159-rebirth.mod"
+      ],
+      "record": "52159-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "5353-furniture-otto-mod",
+      "name": "Бочки для рома",
+      "kind": "building",
+      "aliases": [
+        "5353-furniture_otto.mod"
+      ],
+      "record": "5353-furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "52160-rebirth-mod",
+      "name": "Бочки для сакэ",
+      "kind": "building",
+      "aliases": [
+        "52160-rebirth.mod"
+      ],
+      "record": "52160-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "5354-furniture-otto-mod",
+      "name": "Бочки с брагой",
+      "kind": "building",
+      "aliases": [
+        "5354-furniture_otto.mod"
+      ],
+      "record": "5354-furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2096-gamedata-base",
+      "name": "Бур для руды",
+      "kind": "building",
+      "aliases": [
+        "2096-gamedata.base"
+      ],
+      "record": "2096-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "52179-newwworld-mod",
+      "name": "Вентиляция А",
+      "kind": "building",
+      "aliases": [
+        "52179-Newwworld.mod"
+      ],
+      "record": "52179-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "52175-newwworld-mod",
+      "name": "Вентиляция Б",
+      "kind": "building",
+      "aliases": [
+        "52175-Newwworld.mod"
+      ],
+      "record": "52175-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "2260-gamedata-base",
+      "name": "Верстак для кольчужных полотен",
+      "kind": "building",
+      "aliases": [
+        "2260-gamedata.base"
+      ],
+      "record": "2260-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "50018-rebirth-mod",
+      "name": "Верстак для меди",
+      "kind": "building",
+      "aliases": [
+        "50018-rebirth.mod"
+      ],
+      "record": "50018-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "2299-gamedata-base",
+      "name": "Верстак для плетения кольчуг",
+      "kind": "building",
+      "aliases": [
+        "2299-gamedata.base"
+      ],
+      "record": "2299-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "96365-newwworld-mod",
+      "name": "Верстак для протезов",
+      "kind": "building",
+      "aliases": [
+        "96365-Newwworld.mod"
+      ],
+      "record": "96365-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "42166-gamedata-base",
+      "name": "Верстак для электрики",
+      "kind": "building",
+      "aliases": [
+        "42166-gamedata.base"
+      ],
+      "record": "42166-gamedata.base",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "2262-gamedata-base",
+      "name": "Верстак кожевника",
+      "kind": "building",
+      "aliases": [
+        "2262-gamedata.base"
+      ],
+      "record": "2262-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1999-gamedata-base",
+      "name": "Ветрогенератор",
+      "kind": "building",
+      "aliases": [
+        "1999-gamedata.base"
+      ],
+      "record": "1999-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "ii-42188-rebirth-mod",
+      "name": "Ветрогенератор II",
+      "kind": "building",
+      "aliases": [
+        "42188-rebirth.mod"
+      ],
+      "record": "42188-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "12840-nodes-otto-mod",
+      "name": "Водный бак",
+      "kind": "building",
+      "aliases": [
+        "12840-nodes_otto.mod"
+      ],
+      "record": "12840-nodes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "272-gamedata-base",
+      "name": "Водобак",
+      "kind": "building",
+      "aliases": [
+        "272-gamedata.base"
+      ],
+      "record": "272-gamedata.base",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "1950-gamedata-base",
+      "name": "Водонапорная башня",
+      "kind": "building",
+      "aliases": [
+        "1950-gamedata.base"
+      ],
+      "record": "1950-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "40579-newwworld-mod",
+      "name": "Ворота древней лабы",
+      "kind": "building",
+      "aliases": [
+        "40579-Newwworld.mod"
+      ],
+      "record": "40579-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "4118-twostorey-mod",
+      "name": "Ворота заставы",
+      "kind": "building",
+      "aliases": [
+        "4118-TwoStorey.mod"
+      ],
+      "record": "4118-TwoStorey.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "1114-gamedata-base",
+      "name": "Ворота стены Б",
+      "kind": "building",
+      "aliases": [
+        "1114-gamedata.base"
+      ],
+      "record": "1114-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1117-gamedata-base",
+      "name": "Ворота стены Б соло",
+      "kind": "building",
+      "aliases": [
+        "1117-gamedata.base"
+      ],
+      "record": "1117-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "12837-nodes-otto-mod",
+      "name": "Выпускной Вентилятор",
+      "kind": "building",
+      "aliases": [
+        "12837-nodes_otto.mod"
+      ],
+      "record": "12837-nodes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "50631-newwworld-mod",
+      "name": "Высокие болотные мостки",
+      "kind": "building",
+      "aliases": [
+        "50631-Newwworld.mod"
+      ],
+      "record": "50631-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "50634-newwworld-mod",
+      "name": "Высокие мостки",
+      "kind": "building",
+      "aliases": [
+        "50634-Newwworld.mod"
+      ],
+      "record": "50634-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "758-gamedata-base",
+      "name": "Высокий дом",
+      "kind": "building",
+      "aliases": [
+        "758-gamedata.base"
+      ],
+      "record": "758-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "52174-newwworld-mod",
+      "name": "Вышка А",
+      "kind": "building",
+      "aliases": [
+        "52174-Newwworld.mod"
+      ],
+      "record": "52174-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "52173-newwworld-mod",
+      "name": "Вышка Б",
+      "kind": "building",
+      "aliases": [
+        "52173-Newwworld.mod"
+      ],
+      "record": "52173-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "4014-twostorey-mod",
+      "name": "Г-дом",
+      "kind": "building",
+      "aliases": [
+        "4014-TwoStorey.mod"
+      ],
+      "record": "4014-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "46979-newwworld-mod",
+      "name": "Газовая лапма",
+      "kind": "building",
+      "aliases": [
+        "46979-Newwworld.mod"
+      ],
+      "record": "46979-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "56114-newwworld-mod",
+      "name": "Газовый факел",
+      "kind": "building",
+      "aliases": [
+        "56114-Newwworld.mod"
+      ],
+      "record": "56114-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "46057-newwworld-mod",
+      "name": "Гарпун-автотурель",
+      "kind": "building",
+      "aliases": [
+        "46057-Newwworld.mod"
+      ],
+      "record": "46057-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "ii-46058-newwworld-mod",
+      "name": "Гарпун-автотурель МкII",
+      "kind": "building",
+      "aliases": [
+        "46058-Newwworld.mod"
+      ],
+      "record": "46058-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "2870-gamedata-base",
+      "name": "Гарпун-турель",
+      "kind": "building",
+      "aliases": [
+        "2870-gamedata.base"
+      ],
+      "record": "2870-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "m-ii-2069-gamedata-base",
+      "name": "Гарпун-турель MкII",
+      "kind": "building",
+      "aliases": [
+        "2069-gamedata.base"
+      ],
+      "record": "2069-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "m-ii-47751-rebirth-mod",
+      "name": "Гарпун-турель MкII [свет]",
+      "kind": "building",
+      "aliases": [
+        "47751-rebirth.mod"
+      ],
+      "record": "47751-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "ii-1978-gamedata-base",
+      "name": "Генератор II",
+      "kind": "building",
+      "aliases": [
+        "1978-gamedata.base"
+      ],
+      "record": "1978-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2078-gamedata-base",
+      "name": "Гибридная каменоломня",
+      "kind": "building",
+      "aliases": [
+        "2078-gamedata.base"
+      ],
+      "record": "2078-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "ii-43967-rebirth-mod",
+      "name": "Гибридная каменоломня II",
+      "kind": "building",
+      "aliases": [
+        "43967-rebirth.mod"
+      ],
+      "record": "43967-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "5348-lights-otto-mod",
+      "name": "Городской фонарь",
+      "kind": "building",
+      "aliases": [
+        "5348-lights_otto.mod"
+      ],
+      "record": "5348-lights_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "42310-newwworld-mod",
+      "name": "Грешный факел",
+      "kind": "building",
+      "aliases": [
+        "42310-Newwworld.mod"
+      ],
+      "record": "42310-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "52280-rebirth-mod",
+      "name": "Гроговая машина",
+      "kind": "building",
+      "aliases": [
+        "52280-rebirth.mod"
+      ],
+      "record": "52280-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "40619-newwworld-mod",
+      "name": "Дверь Улья",
+      "kind": "building",
+      "aliases": [
+        "40619-Newwworld.mod"
+      ],
+      "record": "40619-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "40615-newwworld-mod",
+      "name": "Дверь Улья А",
+      "kind": "building",
+      "aliases": [
+        "40615-Newwworld.mod"
+      ],
+      "record": "40615-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "40618-newwworld-mod",
+      "name": "Дверь Улья Б",
+      "kind": "building",
+      "aliases": [
+        "40618-Newwworld.mod"
+      ],
+      "record": "40618-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "2-2912-gamedata-base",
+      "name": "Дверь защитных ворот ур. 2",
+      "kind": "building",
+      "aliases": [
+        "2912-gamedata.base"
+      ],
+      "record": "2912-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3-2936-walls2-mod",
+      "name": "Дверь защитных ворот ур. 3",
+      "kind": "building",
+      "aliases": [
+        "2936-Walls2.mod"
+      ],
+      "record": "2936-Walls2.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "4-2937-walls2-mod",
+      "name": "Дверь защитных ворот ур. 4",
+      "kind": "building",
+      "aliases": [
+        "2937-Walls2.mod"
+      ],
+      "record": "2937-Walls2.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5-2938-walls2-mod",
+      "name": "Дверь защитных ворот ур. 5",
+      "kind": "building",
+      "aliases": [
+        "2938-Walls2.mod"
+      ],
+      "record": "2938-Walls2.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "819-gamedata-base",
+      "name": "Двойной дом",
+      "kind": "building",
+      "aliases": [
+        "819-gamedata.base"
+      ],
+      "record": "819-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "46056-newwworld-mod",
+      "name": "Двуствольная гарпун-автотурель",
+      "kind": "building",
+      "aliases": [
+        "46056-Newwworld.mod"
+      ],
+      "record": "46056-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "2869-gamedata-base",
+      "name": "Двуствольная гарпун-турель",
+      "kind": "building",
+      "aliases": [
+        "2869-gamedata.base"
+      ],
+      "record": "2869-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "47752-rebirth-mod",
+      "name": "Двуствольная гарпун-турель [свет]",
+      "kind": "building",
+      "aliases": [
+        "47752-rebirth.mod"
+      ],
+      "record": "47752-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "5351-furniture-otto-mod",
+      "name": "Деревянная бочка",
+      "kind": "building",
+      "aliases": [
+        "5351-furniture_otto.mod"
+      ],
+      "record": "5351-furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "52166-newwworld-mod",
+      "name": "Дистиллятор",
+      "kind": "building",
+      "aliases": [
+        "52166-Newwworld.mod"
+      ],
+      "record": "52166-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "1936-gamedata-base",
+      "name": "Дистиллятор рома",
+      "kind": "building",
+      "aliases": [
+        "1936-gamedata.base"
+      ],
+      "record": "1936-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "52162-rebirth-mod",
+      "name": "Дистиллятор сакэ",
+      "kind": "building",
+      "aliases": [
+        "52162-rebirth.mod"
+      ],
+      "record": "52162-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "52209-newwworld-mod",
+      "name": "Длинная труба",
+      "kind": "building",
+      "aliases": [
+        "52209-Newwworld.mod"
+      ],
+      "record": "52209-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "4028-twostorey-mod",
+      "name": "Длиннодом",
+      "kind": "building",
+      "aliases": [
+        "4028-TwoStorey.mod"
+      ],
+      "record": "4028-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "12855-nodes-otto-mod",
+      "name": "Длинный базарный тент",
+      "kind": "building",
+      "aliases": [
+        "12855-nodes_otto.mod"
+      ],
+      "record": "12855-nodes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "97583-newwworld-mod",
+      "name": "Дождевой коллектор",
+      "kind": "building",
+      "aliases": [
+        "97583-Newwworld.mod"
+      ],
+      "record": "97583-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "4104-d-twostorey-mod",
+      "name": "Дозорная башня",
+      "kind": "building",
+      "aliases": [
+        "4104-D-TwoStorey.mod"
+      ],
+      "record": "4104-D-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "620-gamedata-base",
+      "name": "Дом на сваях",
+      "kind": "building",
+      "aliases": [
+        "620-gamedata.base"
+      ],
+      "record": "620-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "4063-twostorey-mod",
+      "name": "Дом-ступенька",
+      "kind": "building",
+      "aliases": [
+        "4063-TwoStorey.mod"
+      ],
+      "record": "4063-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "4030-twostorey-mod",
+      "name": "Дом-улитка",
+      "kind": "building",
+      "aliases": [
+        "4030-TwoStorey.mod"
+      ],
+      "record": "4030-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "56729-newwworld-mod",
+      "name": "Дом-улитка лагунный",
+      "kind": "building",
+      "aliases": [
+        "56729-Newwworld.mod"
+      ],
+      "record": "56729-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "3458-otto-mod",
+      "name": "Доспешный стенд",
+      "kind": "building",
+      "aliases": [
+        "3458-otto.mod"
+      ],
+      "record": "3458-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "14535-newwworld-mod",
+      "name": "Древний завод",
+      "kind": "building",
+      "aliases": [
+        "14535-Newwworld.mod"
+      ],
+      "record": "14535-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "48462-rebirth-mod",
+      "name": "Древний сейф",
+      "kind": "building",
+      "aliases": [
+        "48462-rebirth.mod"
+      ],
+      "record": "48462-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "5312-twostorey-mod",
+      "name": "Древняя лаба",
+      "kind": "building",
+      "aliases": [
+        "5312-TwoStorey.mod"
+      ],
+      "record": "5312-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5316-twostorey-mod",
+      "name": "Древняя цитадель",
+      "kind": "building",
+      "aliases": [
+        "5316-TwoStorey.mod"
+      ],
+      "record": "5316-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "12838-nodes-otto-mod",
+      "name": "Дымоход",
+      "kind": "building",
+      "aliases": [
+        "12838-nodes_otto.mod"
+      ],
+      "record": "12838-nodes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "12843-nodes-otto-mod",
+      "name": "Дымоход",
+      "kind": "building",
+      "aliases": [
+        "12843-nodes_otto.mod"
+      ],
+      "record": "12843-nodes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "42175-newwworld-mod",
+      "name": "Железный дом",
+      "kind": "building",
+      "aliases": [
+        "42175-Newwworld.mod"
+      ],
+      "record": "42175-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "40591-newwworld-mod",
+      "name": "Железный склад",
+      "kind": "building",
+      "aliases": [
+        "40591-Newwworld.mod"
+      ],
+      "record": "40591-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "668-gamedata-base",
+      "name": "Железный стол",
+      "kind": "building",
+      "aliases": [
+        "668-gamedata.base"
+      ],
+      "record": "668-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3466-otto-mod",
+      "name": "Железный сундук",
+      "kind": "building",
+      "aliases": [
+        "3466-otto.mod"
+      ],
+      "record": "3466-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "48459-rebirth-mod",
+      "name": "Железный ящик",
+      "kind": "building",
+      "aliases": [
+        "48459-rebirth.mod"
+      ],
+      "record": "48459-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "14521-rebirth-mod",
+      "name": "Железняк",
+      "kind": "building",
+      "aliases": [
+        "14521-rebirth.mod"
+      ],
+      "record": "14521-rebirth.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3795-twostorey-mod",
+      "name": "Жукодом",
+      "kind": "building",
+      "aliases": [
+        "3795-TwoStorey.mod"
+      ],
+      "record": "3795-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "42248-gamedata-base",
+      "name": "Залежи железа",
+      "kind": "building",
+      "aliases": [
+        "42248-gamedata.base"
+      ],
+      "record": "42248-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "42249-gamedata-base",
+      "name": "Залежи меди",
+      "kind": "building",
+      "aliases": [
+        "42249-gamedata.base"
+      ],
+      "record": "42249-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2727-gamedata-base",
+      "name": "Запертый сундук",
+      "kind": "building",
+      "aliases": [
+        "2727-gamedata.base"
+      ],
+      "record": "2727-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "ii-2730-gamedata-base",
+      "name": "Запертый сундук II",
+      "kind": "building",
+      "aliases": [
+        "2730-gamedata.base"
+      ],
+      "record": "2730-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-97503-rebirth-mod",
+      "name": "Запертый сундук III",
+      "kind": "building",
+      "aliases": [
+        "97503-rebirth.mod"
+      ],
+      "record": "97503-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "i-48729-rebirth-mod",
+      "name": "Застава с-I",
+      "kind": "building",
+      "aliases": [
+        "48729-rebirth.mod"
+      ],
+      "record": "48729-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "ii-48727-rebirth-mod",
+      "name": "Застава с-II",
+      "kind": "building",
+      "aliases": [
+        "48727-rebirth.mod"
+      ],
+      "record": "48727-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "iii-727-gamedata-base",
+      "name": "Застава с-III",
+      "kind": "building",
+      "aliases": [
+        "727-gamedata.base"
+      ],
+      "record": "727-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iv-1111-gamedata-base",
+      "name": "Застава с-IV",
+      "kind": "building",
+      "aliases": [
+        "1111-gamedata.base"
+      ],
+      "record": "1111-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "v-52180-newwworld-mod",
+      "name": "Застава с-V",
+      "kind": "building",
+      "aliases": [
+        "52180-Newwworld.mod"
+      ],
+      "record": "52180-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "704-gamedata-base",
+      "name": "Застава-ступени",
+      "kind": "building",
+      "aliases": [
+        "704-gamedata.base"
+      ],
+      "record": "704-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "43865-newwworld-mod",
+      "name": "Застава-тюрьма",
+      "kind": "building",
+      "aliases": [
+        "43865-Newwworld.mod"
+      ],
+      "record": "43865-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "ii-3004-walls-mod",
+      "name": "Защитная стена II",
+      "kind": "building",
+      "aliases": [
+        "3004-Walls.mod"
+      ],
+      "record": "3004-Walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-2916-walls2-mod",
+      "name": "Защитная стена III",
+      "kind": "building",
+      "aliases": [
+        "2916-Walls2.mod"
+      ],
+      "record": "2916-Walls2.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iv-2939-walls2-mod",
+      "name": "Защитная стена IV",
+      "kind": "building",
+      "aliases": [
+        "2939-Walls2.mod"
+      ],
+      "record": "2939-Walls2.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "v-2940-walls2-mod",
+      "name": "Защитная стена V",
+      "kind": "building",
+      "aliases": [
+        "2940-Walls2.mod"
+      ],
+      "record": "2940-Walls2.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "ii-3006-walls-mod",
+      "name": "Защитные ворота II",
+      "kind": "building",
+      "aliases": [
+        "3006-Walls.mod"
+      ],
+      "record": "3006-Walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-2932-walls2-mod",
+      "name": "Защитные ворота III",
+      "kind": "building",
+      "aliases": [
+        "2932-Walls2.mod"
+      ],
+      "record": "2932-Walls2.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iv-2934-walls2-mod",
+      "name": "Защитные ворота IV",
+      "kind": "building",
+      "aliases": [
+        "2934-Walls2.mod"
+      ],
+      "record": "2934-Walls2.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "v-2935-walls2-mod",
+      "name": "Защитные ворота V",
+      "kind": "building",
+      "aliases": [
+        "2935-Walls2.mod"
+      ],
+      "record": "2935-Walls2.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2-2933-walls2-mod",
+      "name": "Защитные ворота ур. 2",
+      "kind": "building",
+      "aliases": [
+        "2933-Walls2.mod"
+      ],
+      "record": "2933-Walls2.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "2673-gamedata-base",
+      "name": "Земляная печь",
+      "kind": "building",
+      "aliases": [
+        "2673-gamedata.base"
+      ],
+      "record": "2673-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1930-gamedata-base",
+      "name": "Зерномолка",
+      "kind": "building",
+      "aliases": [
+        "1930-gamedata.base"
+      ],
+      "record": "1930-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "64653-rebirth-mod",
+      "name": "Знак 'Входа Нет'",
+      "kind": "building",
+      "aliases": [
+        "64653-rebirth.mod"
+      ],
+      "record": "64653-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "972-gamedata-base",
+      "name": "Знак оружейной",
+      "kind": "building",
+      "aliases": [
+        "972-gamedata.base"
+      ],
+      "record": "972-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "56183-newwworld-mod",
+      "name": "Измельчитель скелетов",
+      "kind": "building",
+      "aliases": [
+        "56183-Newwworld.mod"
+      ],
+      "record": "56183-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "97091-rebirth-mod",
+      "name": "Инженерный верстак",
+      "kind": "building",
+      "aliases": [
+        "97091-rebirth.mod"
+      ],
+      "record": "97091-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "l",
+      "name": "Кактусовая ферма L",
+      "kind": "building",
+      "aliases": [
+        "56911-rebirth.mod"
+      ],
+      "record": "56911-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "m",
+      "name": "Кактусовая ферма M",
+      "kind": "building",
+      "aliases": [
+        "56910-rebirth.mod"
+      ],
+      "record": "56910-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "s",
+      "name": "Кактусовая ферма S",
+      "kind": "building",
+      "aliases": [
+        "56912-rebirth.mod"
+      ],
+      "record": "56912-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "xl",
+      "name": "Кактусовая ферма XL",
+      "kind": "building",
+      "aliases": [
+        "40546-small_changes_otto.mod"
+      ],
+      "record": "40546-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1509-gamedata-base",
+      "name": "Каменоломня",
+      "kind": "building",
+      "aliases": [
+        "1509-gamedata.base"
+      ],
+      "record": "1509-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "ii-2071-gamedata-base",
+      "name": "Каменоломня II",
+      "kind": "building",
+      "aliases": [
+        "2071-gamedata.base"
+      ],
+      "record": "2071-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-2072-gamedata-base",
+      "name": "Каменоломня III",
+      "kind": "building",
+      "aliases": [
+        "2072-gamedata.base"
+      ],
+      "record": "2072-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iv-2073-gamedata-base",
+      "name": "Каменоломня IV",
+      "kind": "building",
+      "aliases": [
+        "2073-gamedata.base"
+      ],
+      "record": "2073-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "v-2074-gamedata-base",
+      "name": "Каменоломня V",
+      "kind": "building",
+      "aliases": [
+        "2074-gamedata.base"
+      ],
+      "record": "2074-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "vi-2075-gamedata-base",
+      "name": "Каменоломня VI",
+      "kind": "building",
+      "aliases": [
+        "2075-gamedata.base"
+      ],
+      "record": "2075-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "vii-2076-gamedata-base",
+      "name": "Каменоломня VII",
+      "kind": "building",
+      "aliases": [
+        "2076-gamedata.base"
+      ],
+      "record": "2076-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "42250-gamedata-base",
+      "name": "Камень",
+      "kind": "building",
+      "aliases": [
+        "42250-gamedata.base"
+      ],
+      "record": "42250-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "52170-newwworld-mod",
+      "name": "Капсула",
+      "kind": "building",
+      "aliases": [
+        "52170-Newwworld.mod"
+      ],
+      "record": "52170-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "47922-newwworld-mod",
+      "name": "Карьерные подмостки",
+      "kind": "building",
+      "aliases": [
+        "47922-Newwworld.mod"
+      ],
+      "record": "47922-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "47944-newwworld-mod",
+      "name": "Карьерный кран",
+      "kind": "building",
+      "aliases": [
+        "47944-Newwworld.mod"
+      ],
+      "record": "47944-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "47945-newwworld-mod",
+      "name": "Карьерный рудник",
+      "kind": "building",
+      "aliases": [
+        "47945-Newwworld.mod"
+      ],
+      "record": "47945-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "47948-newwworld-mod",
+      "name": "Карьерный рудник",
+      "kind": "building",
+      "aliases": [
+        "47948-Newwworld.mod"
+      ],
+      "record": "47948-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "iii-3089-walls-mod",
+      "name": "Клин защитной стены III",
+      "kind": "building",
+      "aliases": [
+        "3089-walls.mod"
+      ],
+      "record": "3089-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iv-3027-walls-mod",
+      "name": "Клин защитной стены IV",
+      "kind": "building",
+      "aliases": [
+        "3027-walls.mod"
+      ],
+      "record": "3027-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "v-3021-walls-mod",
+      "name": "Клин защитной стены V",
+      "kind": "building",
+      "aliases": [
+        "3021-walls.mod"
+      ],
+      "record": "3021-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5357-furniture-otto-mod",
+      "name": "Ковёр",
+      "kind": "building",
+      "aliases": [
+        "5357-furniture_otto.mod"
+      ],
+      "record": "5357-furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "50606-newwworld-mod",
+      "name": "Ковёр: ржавый половик",
+      "kind": "building",
+      "aliases": [
+        "50606-Newwworld.mod"
+      ],
+      "record": "50606-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "1921-gamedata-base",
+      "name": "Колодец",
+      "kind": "building",
+      "aliases": [
+        "1921-gamedata.base"
+      ],
+      "record": "1921-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "ii-1925-gamedata-base",
+      "name": "Колодец II",
+      "kind": "building",
+      "aliases": [
+        "1925-gamedata.base"
+      ],
+      "record": "1925-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-1924-gamedata-base",
+      "name": "Колодец III",
+      "kind": "building",
+      "aliases": [
+        "1924-gamedata.base"
+      ],
+      "record": "1924-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "52196-newwworld-mod",
+      "name": "Комплекс труб",
+      "kind": "building",
+      "aliases": [
+        "52196-Newwworld.mod"
+      ],
+      "record": "52196-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "14394-newwworld-mod",
+      "name": "Контейнер [древняя раса]",
+      "kind": "building",
+      "aliases": [
+        "14394-Newwworld.mod"
+      ],
+      "record": "14394-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "96393-newwworld-mod",
+      "name": "Корзина с головами Крикунов",
+      "kind": "building",
+      "aliases": [
+        "96393-Newwworld.mod"
+      ],
+      "record": "96393-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "64596-rebirth-mod",
+      "name": "Кормушка для животных",
+      "kind": "building",
+      "aliases": [
+        "64596-rebirth.mod"
+      ],
+      "record": "64596-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "16848-nodes-otto1-mod",
+      "name": "Костёр",
+      "kind": "building",
+      "aliases": [
+        "16848-nodes_otto1.mod"
+      ],
+      "record": "16848-nodes_otto1.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "97586-newwworld-mod",
+      "name": "Костёр-куча рыбы",
+      "kind": "building",
+      "aliases": [
+        "97586-Newwworld.mod"
+      ],
+      "record": "97586-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "3962-gamedata-base",
+      "name": "Крематорий",
+      "kind": "building",
+      "aliases": [
+        "3962-gamedata.base"
+      ],
+      "record": "3962-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "40580-newwworld-mod",
+      "name": "Крепкие ворота заставы",
+      "kind": "building",
+      "aliases": [
+        "40580-Newwworld.mod"
+      ],
+      "record": "40580-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "879-gamedata-base",
+      "name": "Крепкий деревянный сундук",
+      "kind": "building",
+      "aliases": [
+        "879-gamedata.base"
+      ],
+      "record": "879-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3384-twostorey-mod",
+      "name": "Крепкий дом",
+      "kind": "building",
+      "aliases": [
+        "3384-TwoStorey.mod"
+      ],
+      "record": "3384-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "56171-newwworld-mod",
+      "name": "Крепкий лагунный дом",
+      "kind": "building",
+      "aliases": [
+        "56171-Newwworld.mod"
+      ],
+      "record": "56171-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "44926-rebirth-mod",
+      "name": "Крепкий оружейный шкаф",
+      "kind": "building",
+      "aliases": [
+        "44926-rebirth.mod"
+      ],
+      "record": "44926-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "3460-otto-mod",
+      "name": "Кровать",
+      "kind": "building",
+      "aliases": [
+        "3460-otto.mod"
+      ],
+      "record": "3460-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5229-twostorey-mod",
+      "name": "Круглая болотная платформа",
+      "kind": "building",
+      "aliases": [
+        "5229-TwoStorey.mod"
+      ],
+      "record": "5229-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "52213-newwworld-mod",
+      "name": "Круглый барный стол",
+      "kind": "building",
+      "aliases": [
+        "52213-Newwworld.mod"
+      ],
+      "record": "52213-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "900-gamedata-base",
+      "name": "Круглый стол",
+      "kind": "building",
+      "aliases": [
+        "900-gamedata.base"
+      ],
+      "record": "900-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "51374-rebirth-mod",
+      "name": "Крыша склада",
+      "kind": "building",
+      "aliases": [
+        "51374-rebirth.mod"
+      ],
+      "record": "51374-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "2257-gamedata-base",
+      "name": "Кузня тяжелых доспехов",
+      "kind": "building",
+      "aliases": [
+        "2257-gamedata.base"
+      ],
+      "record": "2257-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3007-walls-mod",
+      "name": "Кустарные ворота",
+      "kind": "building",
+      "aliases": [
+        "3007-Walls.mod"
+      ],
+      "record": "3007-Walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3005-walls-mod",
+      "name": "Кустарный забор",
+      "kind": "building",
+      "aliases": [
+        "3005-Walls.mod"
+      ],
+      "record": "3005-Walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "18027-small-changes-otto-mod",
+      "name": "Кустарный тент",
+      "kind": "building",
+      "aliases": [
+        "18027-small_changes_otto.mod"
+      ],
+      "record": "18027-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1944-gamedata-base",
+      "name": "Кухонная плита",
+      "kind": "building",
+      "aliases": [
+        "1944-gamedata.base"
+      ],
+      "record": "1944-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "56165-newwworld-mod",
+      "name": "Куча хлама",
+      "kind": "building",
+      "aliases": [
+        "56165-Newwworld.mod"
+      ],
+      "record": "56165-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "56166-newwworld-mod",
+      "name": "Куча хлама",
+      "kind": "building",
+      "aliases": [
+        "56166-Newwworld.mod"
+      ],
+      "record": "56166-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "56167-newwworld-mod",
+      "name": "Куча хлама",
+      "kind": "building",
+      "aliases": [
+        "56167-Newwworld.mod"
+      ],
+      "record": "56167-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "56170-newwworld-mod",
+      "name": "Куча хлама",
+      "kind": "building",
+      "aliases": [
+        "56170-Newwworld.mod"
+      ],
+      "record": "56170-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "56728-newwworld-mod",
+      "name": "Лагунная площадка",
+      "kind": "building",
+      "aliases": [
+        "56728-Newwworld.mod"
+      ],
+      "record": "56728-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "56173-newwworld-mod",
+      "name": "Лагунный Г-дом",
+      "kind": "building",
+      "aliases": [
+        "56173-Newwworld.mod"
+      ],
+      "record": "56173-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "2261-gamedata-base",
+      "name": "Листобойный верстак",
+      "kind": "building",
+      "aliases": [
+        "2261-gamedata.base"
+      ],
+      "record": "2261-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "48464-newwworld-mod",
+      "name": "Люминесцентная лампа",
+      "kind": "building",
+      "aliases": [
+        "48464-Newwworld.mod"
+      ],
+      "record": "48464-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "5226-twostorey-mod",
+      "name": "Малая болотная платформа",
+      "kind": "building",
+      "aliases": [
+        "5226-TwoStorey.mod"
+      ],
+      "record": "5226-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5355-furniture-otto-mod",
+      "name": "Малая бочка",
+      "kind": "building",
+      "aliases": [
+        "5355-furniture_otto.mod"
+      ],
+      "record": "5355-furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5432-lights-otto-mod",
+      "name": "Малая настенная лампа",
+      "kind": "building",
+      "aliases": [
+        "5432-lights_otto.mod"
+      ],
+      "record": "5432-lights_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "56058-newwworld-mod",
+      "name": "Малая разбитая бочка",
+      "kind": "building",
+      "aliases": [
+        "56058-Newwworld.mod"
+      ],
+      "record": "56058-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "12853-nodes-otto-mod",
+      "name": "Малый бзарный тент",
+      "kind": "building",
+      "aliases": [
+        "12853-nodes_otto.mod"
+      ],
+      "record": "12853-nodes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "40636-newwworld-mod",
+      "name": "Малый ветряк",
+      "kind": "building",
+      "aliases": [
+        "40636-Newwworld.mod"
+      ],
+      "record": "40636-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "12839-nodes-otto-mod",
+      "name": "Малый водный бак",
+      "kind": "building",
+      "aliases": [
+        "12839-nodes_otto.mod"
+      ],
+      "record": "12839-nodes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1976-gamedata-base",
+      "name": "Малый генератор",
+      "kind": "building",
+      "aliases": [
+        "1976-gamedata.base"
+      ],
+      "record": "1976-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1875-gamedata-base",
+      "name": "Малый научный стенд",
+      "kind": "building",
+      "aliases": [
+        "1875-gamedata.base"
+      ],
+      "record": "1875-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "56040-newwworld-mod",
+      "name": "Малый разбитый ящик",
+      "kind": "building",
+      "aliases": [
+        "56040-Newwworld.mod"
+      ],
+      "record": "56040-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "48468-rebirth-mod",
+      "name": "Малый сейф",
+      "kind": "building",
+      "aliases": [
+        "48468-rebirth.mod"
+      ],
+      "record": "48468-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "3471-otto-mod",
+      "name": "Малый стол",
+      "kind": "building",
+      "aliases": [
+        "3471-otto.mod"
+      ],
+      "record": "3471-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2614-cannibals-mod",
+      "name": "Малый тент",
+      "kind": "building",
+      "aliases": [
+        "2614-Cannibals.mod"
+      ],
+      "record": "2614-Cannibals.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5463-new-furniture-otto-mod",
+      "name": "Малый ящик",
+      "kind": "building",
+      "aliases": [
+        "5463-new_furniture_otto.mod"
+      ],
+      "record": "5463-new_furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "43868-rebirth-mod",
+      "name": "Манекен для убийств",
+      "kind": "building",
+      "aliases": [
+        "43868-rebirth.mod"
+      ],
+      "record": "43868-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "ii-43872-rebirth-mod",
+      "name": "Манекен для убийств II",
+      "kind": "building",
+      "aliases": [
+        "43872-rebirth.mod"
+      ],
+      "record": "43872-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "iii-43873-rebirth-mod",
+      "name": "Манекен для убийств III",
+      "kind": "building",
+      "aliases": [
+        "43873-rebirth.mod"
+      ],
+      "record": "43873-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "48455-rebirth-mod",
+      "name": "Машинный блок",
+      "kind": "building",
+      "aliases": [
+        "48455-rebirth.mod"
+      ],
+      "record": "48455-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "2266-gamedata-base",
+      "name": "Медикоробка",
+      "kind": "building",
+      "aliases": [
+        "2266-gamedata.base"
+      ],
+      "record": "2266-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2267-gamedata-base",
+      "name": "Медицинский стол",
+      "kind": "building",
+      "aliases": [
+        "2267-gamedata.base"
+      ],
+      "record": "2267-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "48456-rebirth-mod",
+      "name": "Мелкоробка",
+      "kind": "building",
+      "aliases": [
+        "48456-rebirth.mod"
+      ],
+      "record": "48456-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "1941-gamedata-base",
+      "name": "Мешки для муки",
+      "kind": "building",
+      "aliases": [
+        "1941-gamedata.base"
+      ],
+      "record": "1941-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "46059-newwworld-mod",
+      "name": "Многоствольная гарпун-автотурель",
+      "kind": "building",
+      "aliases": [
+        "46059-Newwworld.mod"
+      ],
+      "record": "46059-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "2874-gamedata-base",
+      "name": "Многоствольная гарпун-турель",
+      "kind": "building",
+      "aliases": [
+        "2874-gamedata.base"
+      ],
+      "record": "2874-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "50566-newwworld-mod",
+      "name": "Набор удочек",
+      "kind": "building",
+      "aliases": [
+        "50566-Newwworld.mod"
+      ],
+      "record": "50566-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "12836-nodes-otto-mod",
+      "name": "Навес",
+      "kind": "building",
+      "aliases": [
+        "12836-nodes_otto.mod"
+      ],
+      "record": "12836-nodes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5205-twostorey-mod",
+      "name": "Навес от солнца",
+      "kind": "building",
+      "aliases": [
+        "5205-TwoStorey.mod"
+      ],
+      "record": "5205-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1-5360-furniture-otto-mod",
+      "name": "Настенная полка 1",
+      "kind": "building",
+      "aliases": [
+        "5360-furniture_otto.mod"
+      ],
+      "record": "5360-furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2-12618-nodes-otto-mod",
+      "name": "Настенная полка 2",
+      "kind": "building",
+      "aliases": [
+        "12618-nodes_otto.mod"
+      ],
+      "record": "12618-nodes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5431-lights-otto-mod",
+      "name": "Настенный прожектор",
+      "kind": "building",
+      "aliases": [
+        "5431-lights_otto.mod"
+      ],
+      "record": "5431-lights_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "ii-2006-gamedata-base",
+      "name": "Научный стенд II",
+      "kind": "building",
+      "aliases": [
+        "2006-gamedata.base"
+      ],
+      "record": "2006-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-2079-gamedata-base",
+      "name": "Научный стенд III",
+      "kind": "building",
+      "aliases": [
+        "2079-gamedata.base"
+      ],
+      "record": "2079-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iv-2084-gamedata-base",
+      "name": "Научный стенд IV",
+      "kind": "building",
+      "aliases": [
+        "2084-gamedata.base"
+      ],
+      "record": "2084-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "v-2085-gamedata-base",
+      "name": "Научный стенд V",
+      "kind": "building",
+      "aliases": [
+        "2085-gamedata.base"
+      ],
+      "record": "2085-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "vi-2086-gamedata-base",
+      "name": "Научный стенд VI",
+      "kind": "building",
+      "aliases": [
+        "2086-gamedata.base"
+      ],
+      "record": "2086-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "99107-boneyard-wolf-mod",
+      "name": "Небольшие залежи железа",
+      "kind": "building",
+      "aliases": [
+        "99107-Boneyard Wolf.mod"
+      ],
+      "record": "99107-Boneyard Wolf.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "99106-boneyard-wolf-mod",
+      "name": "Небольшие залежи меди",
+      "kind": "building",
+      "aliases": [
+        "99106-Boneyard Wolf.mod"
+      ],
+      "record": "99106-Boneyard Wolf.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "97847-march-18-mod",
+      "name": "Невидимый костёр",
+      "kind": "building",
+      "aliases": [
+        "97847-__March 18.mod"
+      ],
+      "record": "97847-__March 18.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "1858-gamedata-base",
+      "name": "Нефтяной бур",
+      "kind": "building",
+      "aliases": [
+        "1858-gamedata.base"
+      ],
+      "record": "1858-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "50639-newwworld-mod",
+      "name": "Ножки высоких мостков",
+      "kind": "building",
+      "aliases": [
+        "50639-Newwworld.mod"
+      ],
+      "record": "50639-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "42167-gamedata-base",
+      "name": "Обработка железа",
+      "kind": "building",
+      "aliases": [
+        "42167-gamedata.base"
+      ],
+      "record": "42167-gamedata.base",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "ii-42168-gamedata-base",
+      "name": "Обработка железа II",
+      "kind": "building",
+      "aliases": [
+        "42168-gamedata.base"
+      ],
+      "record": "42168-gamedata.base",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "iii-42169-gamedata-base",
+      "name": "Обработка железа III",
+      "kind": "building",
+      "aliases": [
+        "42169-gamedata.base"
+      ],
+      "record": "42169-gamedata.base",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "iv-1532831-rebirth-mod",
+      "name": "Обработка железа IV",
+      "kind": "building",
+      "aliases": [
+        "1532831-rebirth.mod"
+      ],
+      "record": "1532831-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "ii-1903-gamedata-base",
+      "name": "Обработка камня II",
+      "kind": "building",
+      "aliases": [
+        "1903-gamedata.base"
+      ],
+      "record": "1903-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-1904-gamedata-base",
+      "name": "Обработка камня III",
+      "kind": "building",
+      "aliases": [
+        "1904-gamedata.base"
+      ],
+      "record": "1904-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iv-1905-gamedata-base",
+      "name": "Обработка камня IV",
+      "kind": "building",
+      "aliases": [
+        "1905-gamedata.base"
+      ],
+      "record": "1905-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "v-1906-gamedata-base",
+      "name": "Обработка камня V",
+      "kind": "building",
+      "aliases": [
+        "1906-gamedata.base"
+      ],
+      "record": "1906-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1512-gamedata-base",
+      "name": "Обработка руды",
+      "kind": "building",
+      "aliases": [
+        "1512-gamedata.base"
+      ],
+      "record": "1512-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2116-gamedata-base",
+      "name": "Обработка стали",
+      "kind": "building",
+      "aliases": [
+        "2116-gamedata.base"
+      ],
+      "record": "2116-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "ii-2118-gamedata-base",
+      "name": "Обработка стали II",
+      "kind": "building",
+      "aliases": [
+        "2118-gamedata.base"
+      ],
+      "record": "2118-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-2119-gamedata-base",
+      "name": "Обработка стали III",
+      "kind": "building",
+      "aliases": [
+        "2119-gamedata.base"
+      ],
+      "record": "2119-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "40599-newwworld-mod",
+      "name": "Общинная хижина",
+      "kind": "building",
+      "aliases": [
+        "40599-Newwworld.mod"
+      ],
+      "record": "40599-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "l-18968-small-changes-otto-mod",
+      "name": "Овощная ферма L",
+      "kind": "building",
+      "aliases": [
+        "18968-small_changes_otto.mod"
+      ],
+      "record": "18968-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "m-56900-farm-mod",
+      "name": "Овощная ферма M",
+      "kind": "building",
+      "aliases": [
+        "56900-farm.mod"
+      ],
+      "record": "56900-farm.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "s-56899-farm-mod",
+      "name": "Овощная ферма S",
+      "kind": "building",
+      "aliases": [
+        "56899-farm.mod"
+      ],
+      "record": "56899-farm.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "1-5361-furniture-otto-mod",
+      "name": "Опорная балка 1",
+      "kind": "building",
+      "aliases": [
+        "5361-furniture_otto.mod"
+      ],
+      "record": "5361-furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2-5362-furniture-otto-mod",
+      "name": "Опорная балка 2",
+      "kind": "building",
+      "aliases": [
+        "5362-furniture_otto.mod"
+      ],
+      "record": "5362-furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3-52215-newwworld-mod",
+      "name": "Опорная балка 3",
+      "kind": "building",
+      "aliases": [
+        "52215-Newwworld.mod"
+      ],
+      "record": "52215-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "3475-otto-mod",
+      "name": "Оружейная витрина",
+      "kind": "building",
+      "aliases": [
+        "3475-otto.mod"
+      ],
+      "record": "3475-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2033-gamedata-base",
+      "name": "Оружейная кузня",
+      "kind": "building",
+      "aliases": [
+        "2033-gamedata.base"
+      ],
+      "record": "2033-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "ii-2102-gamedata-base",
+      "name": "Оружейная кузня II",
+      "kind": "building",
+      "aliases": [
+        "2102-gamedata.base"
+      ],
+      "record": "2102-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-2105-gamedata-base",
+      "name": "Оружейная кузня III",
+      "kind": "building",
+      "aliases": [
+        "2105-gamedata.base"
+      ],
+      "record": "2105-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "660-gamedata-base",
+      "name": "Оружейний стенд",
+      "kind": "building",
+      "aliases": [
+        "660-gamedata.base"
+      ],
+      "record": "660-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5356-furniture-otto-mod",
+      "name": "Оружейный демо-стенд",
+      "kind": "building",
+      "aliases": [
+        "5356-furniture_otto.mod"
+      ],
+      "record": "5356-furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "666-gamedata-base",
+      "name": "Оружейный демо-стенд Б",
+      "kind": "building",
+      "aliases": [
+        "666-gamedata.base"
+      ],
+      "record": "666-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3462-otto-mod",
+      "name": "Оружейный шкаф",
+      "kind": "building",
+      "aliases": [
+        "3462-otto.mod"
+      ],
+      "record": "3462-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "56109-newwworld-mod",
+      "name": "Основание трона",
+      "kind": "building",
+      "aliases": [
+        "56109-Newwworld.mod"
+      ],
+      "record": "56109-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "56978-newwworld-mod",
+      "name": "Остов Баржи",
+      "kind": "building",
+      "aliases": [
+        "56978-Newwworld.mod"
+      ],
+      "record": "56978-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "56983-newwworld-mod",
+      "name": "Остов Баржи",
+      "kind": "building",
+      "aliases": [
+        "56983-Newwworld.mod"
+      ],
+      "record": "56983-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "56986-newwworld-mod",
+      "name": "Остов Баржи",
+      "kind": "building",
+      "aliases": [
+        "56986-Newwworld.mod"
+      ],
+      "record": "56986-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "97083-rebirth-mod",
+      "name": "ПОСТРОЙКИ",
+      "kind": "building",
+      "aliases": [
+        "97083-rebirth.mod"
+      ],
+      "record": "97083-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "1112-gamedata-base",
+      "name": "Пандус",
+      "kind": "building",
+      "aliases": [
+        "1112-gamedata.base"
+      ],
+      "record": "1112-gamedata.base",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "50932-rebirth-mod",
+      "name": "Пандус древней лабы",
+      "kind": "building",
+      "aliases": [
+        "50932-rebirth.mod"
+      ],
+      "record": "50932-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "ii-2829-walls-mod",
+      "name": "Пандус защитной стены II",
+      "kind": "building",
+      "aliases": [
+        "2829-Walls.mod"
+      ],
+      "record": "2829-Walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-2988-gamedata-base",
+      "name": "Пандус защитной стены III",
+      "kind": "building",
+      "aliases": [
+        "2988-gamedata.base"
+      ],
+      "record": "2988-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iv-2992-gamedata-base",
+      "name": "Пандус защитной стены IV",
+      "kind": "building",
+      "aliases": [
+        "2992-gamedata.base"
+      ],
+      "record": "2992-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "v-2993-gamedata-base",
+      "name": "Пандус защитной стены V",
+      "kind": "building",
+      "aliases": [
+        "2993-gamedata.base"
+      ],
+      "record": "2993-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2893-gamedata-base",
+      "name": "Пандус стены",
+      "kind": "building",
+      "aliases": [
+        "2893-gamedata.base"
+      ],
+      "record": "2893-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "40558-small-changes-otto-mod",
+      "name": "Парник для кактусов",
+      "kind": "building",
+      "aliases": [
+        "40558-small_changes_otto.mod"
+      ],
+      "record": "40558-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "40550-small-changes-otto-mod",
+      "name": "Парник для овощей",
+      "kind": "building",
+      "aliases": [
+        "40550-small_changes_otto.mod"
+      ],
+      "record": "40550-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "40569-small-changes-otto-mod",
+      "name": "Парник для пеньки",
+      "kind": "building",
+      "aliases": [
+        "40569-small_changes_otto.mod"
+      ],
+      "record": "40569-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "40561-small-changes-otto-mod",
+      "name": "Парник для пшеницы",
+      "kind": "building",
+      "aliases": [
+        "40561-small_changes_otto.mod"
+      ],
+      "record": "40561-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "40560-small-changes-otto-mod",
+      "name": "Парник для риса",
+      "kind": "building",
+      "aliases": [
+        "40560-small_changes_otto.mod"
+      ],
+      "record": "40560-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "40559-small-changes-otto-mod",
+      "name": "Парник для хлопка",
+      "kind": "building",
+      "aliases": [
+        "40559-small_changes_otto.mod"
+      ],
+      "record": "40559-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "l-2021-gamedata-base",
+      "name": "Пеньковая ферма L",
+      "kind": "building",
+      "aliases": [
+        "2021-gamedata.base"
+      ],
+      "record": "2021-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "m-56919-rebirth-mod",
+      "name": "Пеньковая ферма M",
+      "kind": "building",
+      "aliases": [
+        "56919-rebirth.mod"
+      ],
+      "record": "56919-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "s-56918-rebirth-mod",
+      "name": "Пеньковая ферма S",
+      "kind": "building",
+      "aliases": [
+        "56918-rebirth.mod"
+      ],
+      "record": "56918-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "54019-newwworld-mod",
+      "name": "Пепельный купол",
+      "kind": "building",
+      "aliases": [
+        "54019-Newwworld.mod"
+      ],
+      "record": "54019-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "43875-newwworld-mod",
+      "name": "Перегон биотоплива",
+      "kind": "building",
+      "aliases": [
+        "43875-Newwworld.mod"
+      ],
+      "record": "43875-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "43918-rebirth-mod",
+      "name": "Перегон биотоплива (зеленофрукт)",
+      "kind": "building",
+      "aliases": [
+        "43918-rebirth.mod"
+      ],
+      "record": "43918-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "43914-rebirth-mod",
+      "name": "Перегон биотоплива (солома)",
+      "kind": "building",
+      "aliases": [
+        "43914-rebirth.mod"
+      ],
+      "record": "43914-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "50922-rebirth-mod",
+      "name": "Перегонка биотоплива (пенька)",
+      "kind": "building",
+      "aliases": [
+        "50922-rebirth.mod"
+      ],
+      "record": "50922-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "1949-gamedata-base",
+      "name": "Перегонка нефти",
+      "kind": "building",
+      "aliases": [
+        "1949-gamedata.base"
+      ],
+      "record": "1949-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5431-new-furniture-otto-mod",
+      "name": "Перегородка",
+      "kind": "building",
+      "aliases": [
+        "5431-new_furniture_otto.mod"
+      ],
+      "record": "5431-new_furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "52211-newwworld-mod",
+      "name": "Перегородка: металл",
+      "kind": "building",
+      "aliases": [
+        "52211-Newwworld.mod"
+      ],
+      "record": "52211-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "52163-rebirth-mod",
+      "name": "Переработка пеньки",
+      "kind": "building",
+      "aliases": [
+        "52163-rebirth.mod"
+      ],
+      "record": "52163-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "5367-furniture-otto-mod",
+      "name": "Печка",
+      "kind": "building",
+      "aliases": [
+        "5367-furniture_otto.mod"
+      ],
+      "record": "5367-furniture_otto.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "3959-gamedata-base",
+      "name": "Печь",
+      "kind": "building",
+      "aliases": [
+        "3959-gamedata.base"
+      ],
+      "record": "3959-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2336-newwworld-mod",
+      "name": "Пещера мис",
+      "kind": "building",
+      "aliases": [
+        "2336-Newwworld.mod"
+      ],
+      "record": "2336-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "18026-small-changes-otto-mod",
+      "name": "Плоский навес",
+      "kind": "building",
+      "aliases": [
+        "18026-small_changes_otto.mod"
+      ],
+      "record": "18026-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5418-lights-otto-mod",
+      "name": "Подвесная лампа",
+      "kind": "building",
+      "aliases": [
+        "5418-lights_otto.mod"
+      ],
+      "record": "5418-lights_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "45551-changes-otto-mod",
+      "name": "Подвесная лампа-вентилятор",
+      "kind": "building",
+      "aliases": [
+        "45551-changes_otto.mod"
+      ],
+      "record": "45551-changes_otto.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "867-gamedata-base",
+      "name": "Подвесной вентилятор",
+      "kind": "building",
+      "aliases": [
+        "867-gamedata.base"
+      ],
+      "record": "867-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5359-furniture-otto-mod",
+      "name": "Подушка-сидушка",
+      "kind": "building",
+      "aliases": [
+        "5359-furniture_otto.mod"
+      ],
+      "record": "5359-furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "50627-newwworld-mod",
+      "name": "Помост",
+      "kind": "building",
+      "aliases": [
+        "50627-Newwworld.mod"
+      ],
+      "record": "50627-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "18935-newwworld-mod",
+      "name": "Понтонный мост",
+      "kind": "building",
+      "aliases": [
+        "18935-Newwworld.mod"
+      ],
+      "record": "18935-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "18938-newwworld-mod",
+      "name": "Понтонный мост",
+      "kind": "building",
+      "aliases": [
+        "18938-Newwworld.mod"
+      ],
+      "record": "18938-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "4078-d-twostorey-mod",
+      "name": "Постовое здание",
+      "kind": "building",
+      "aliases": [
+        "4078-D-TwoStorey.mod"
+      ],
+      "record": "4078-D-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3469-otto-mod",
+      "name": "Прилавок",
+      "kind": "building",
+      "aliases": [
+        "3469-otto.mod"
+      ],
+      "record": "3469-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5363-gamedata-base",
+      "name": "Прожектор",
+      "kind": "building",
+      "aliases": [
+        "5363-gamedata.base"
+      ],
+      "record": "5363-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2039-gamedata-base",
+      "name": "Простая стена",
+      "kind": "building",
+      "aliases": [
+        "2039-gamedata.base"
+      ],
+      "record": "2039-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1966-gamedata-base",
+      "name": "Простой медицинский стенд",
+      "kind": "building",
+      "aliases": [
+        "1966-gamedata.base"
+      ],
+      "record": "1966-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "l-56897-farm-mod",
+      "name": "Пшеничная ферма L",
+      "kind": "building",
+      "aliases": [
+        "56897-farm.mod"
+      ],
+      "record": "56897-farm.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "m-56893-farm-mod",
+      "name": "Пшеничная ферма M",
+      "kind": "building",
+      "aliases": [
+        "56893-farm.mod"
+      ],
+      "record": "56893-farm.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "s-40548-small-changes-otto-mod",
+      "name": "Пшеничная ферма S",
+      "kind": "building",
+      "aliases": [
+        "40548-small_changes_otto.mod"
+      ],
+      "record": "40548-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "xl-56898-farm-mod",
+      "name": "Пшеничная ферма XL",
+      "kind": "building",
+      "aliases": [
+        "56898-farm.mod"
+      ],
+      "record": "56898-farm.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "5352-furniture-otto-mod",
+      "name": "Пять бочек с бухлом",
+      "kind": "building",
+      "aliases": [
+        "5352-furniture_otto.mod"
+      ],
+      "record": "5352-furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "56056-newwworld-mod",
+      "name": "Разбитая бочка",
+      "kind": "building",
+      "aliases": [
+        "56056-Newwworld.mod"
+      ],
+      "record": "56056-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "63885-newwworld-mod",
+      "name": "Разбитая дозорная башня",
+      "kind": "building",
+      "aliases": [
+        "63885-Newwworld.mod"
+      ],
+      "record": "63885-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "56048-newwworld-mod",
+      "name": "Разбитая корзина",
+      "kind": "building",
+      "aliases": [
+        "56048-Newwworld.mod"
+      ],
+      "record": "56048-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "95751-newwworld-mod",
+      "name": "Разбитая скамья",
+      "kind": "building",
+      "aliases": [
+        "95751-Newwworld.mod"
+      ],
+      "record": "95751-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "96082-southern-hive-mod",
+      "name": "Разбитый барьер",
+      "kind": "building",
+      "aliases": [
+        "96082-__Southern hive.mod"
+      ],
+      "record": "96082-__Southern hive.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "48672-rebirth-mod",
+      "name": "Разбитый дрон",
+      "kind": "building",
+      "aliases": [
+        "48672-rebirth.mod"
+      ],
+      "record": "48672-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "56064-newwworld-mod",
+      "name": "Разбитый складской сундук",
+      "kind": "building",
+      "aliases": [
+        "56064-Newwworld.mod"
+      ],
+      "record": "56064-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "56044-newwworld-mod",
+      "name": "Разбитый сундук",
+      "kind": "building",
+      "aliases": [
+        "56044-Newwworld.mod"
+      ],
+      "record": "56044-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "98810-newwworld-mod",
+      "name": "Развалины большого дока",
+      "kind": "building",
+      "aliases": [
+        "98810-Newwworld.mod"
+      ],
+      "record": "98810-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "01-1533489-newwworld-mod",
+      "name": "Развалины радиовышки01",
+      "kind": "building",
+      "aliases": [
+        "1533489-Newwworld.mod"
+      ],
+      "record": "1533489-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "02-1533495-newwworld-mod",
+      "name": "Развалины радиовышки02",
+      "kind": "building",
+      "aliases": [
+        "1533495-Newwworld.mod"
+      ],
+      "record": "1533495-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "03-1533502-newwworld-mod",
+      "name": "Развалины радиовышки03",
+      "kind": "building",
+      "aliases": [
+        "1533502-Newwworld.mod"
+      ],
+      "record": "1533502-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "04",
+      "name": "Развалины радиовышки04",
+      "kind": "building",
+      "aliases": [
+        "1533503-Newwworld.mod"
+      ],
+      "record": "1533503-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "888-gamedata-base",
+      "name": "Разделитель",
+      "kind": "building",
+      "aliases": [
+        "888-gamedata.base"
+      ],
+      "record": "888-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2642-cannibals-mod",
+      "name": "Разделочный стол",
+      "kind": "building",
+      "aliases": [
+        "2642-Cannibals.mod"
+      ],
+      "record": "2642-Cannibals.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2643-cannibals-mod",
+      "name": "Разделочный стол",
+      "kind": "building",
+      "aliases": [
+        "2643-Cannibals.mod"
+      ],
+      "record": "2643-Cannibals.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2644-cannibals-mod",
+      "name": "Разделочный стол",
+      "kind": "building",
+      "aliases": [
+        "2644-Cannibals.mod"
+      ],
+      "record": "2644-Cannibals.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2645-cannibals-mod",
+      "name": "Разделочный стол",
+      "kind": "building",
+      "aliases": [
+        "2645-Cannibals.mod"
+      ],
+      "record": "2645-Cannibals.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3-18912-newwworld-mod",
+      "name": "Реечный 3абор",
+      "kind": "building",
+      "aliases": [
+        "18912-Newwworld.mod"
+      ],
+      "record": "18912-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "18916-newwworld-mod",
+      "name": "Реечный Забор",
+      "kind": "building",
+      "aliases": [
+        "18916-Newwworld.mod"
+      ],
+      "record": "18916-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "18917-newwworld-mod",
+      "name": "Реечный Забор",
+      "kind": "building",
+      "aliases": [
+        "18917-Newwworld.mod"
+      ],
+      "record": "18917-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "64614-rebirth-mod",
+      "name": "Ремкровать",
+      "kind": "building",
+      "aliases": [
+        "64614-rebirth.mod"
+      ],
+      "record": "64614-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "50645-newwworld-mod",
+      "name": "Ржавая раковина",
+      "kind": "building",
+      "aliases": [
+        "50645-Newwworld.mod"
+      ],
+      "record": "50645-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "l-40547-small-changes-otto-mod",
+      "name": "Рисовая ферма L",
+      "kind": "building",
+      "aliases": [
+        "40547-small_changes_otto.mod"
+      ],
+      "record": "40547-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "m-56904-rebirth-mod",
+      "name": "Рисовая ферма M",
+      "kind": "building",
+      "aliases": [
+        "56904-rebirth.mod"
+      ],
+      "record": "56904-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "s-56903-rebirth-mod",
+      "name": "Рисовая ферма S",
+      "kind": "building",
+      "aliases": [
+        "56903-rebirth.mod"
+      ],
+      "record": "56903-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "43881-newwworld-mod",
+      "name": "Роботехнический верстак",
+      "kind": "building",
+      "aliases": [
+        "43881-Newwworld.mod"
+      ],
+      "record": "43881-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "2056-gamedata-base",
+      "name": "Рудник",
+      "kind": "building",
+      "aliases": [
+        "2056-gamedata.base"
+      ],
+      "record": "2056-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "ii-2094-gamedata-base",
+      "name": "Рудник II",
+      "kind": "building",
+      "aliases": [
+        "2094-gamedata.base"
+      ],
+      "record": "2094-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "ii-2097-gamedata-base",
+      "name": "Рудный бур II",
+      "kind": "building",
+      "aliases": [
+        "2097-gamedata.base"
+      ],
+      "record": "2097-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-2098-gamedata-base",
+      "name": "Рудный бур III (Авто)",
+      "kind": "building",
+      "aliases": [
+        "2098-gamedata.base"
+      ],
+      "record": "2098-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "57740-newwworld-mod",
+      "name": "Руины купола",
+      "kind": "building",
+      "aliases": [
+        "57740-Newwworld.mod"
+      ],
+      "record": "57740-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "55108-newwworld-mod",
+      "name": "Руины пепельного купола",
+      "kind": "building",
+      "aliases": [
+        "55108-Newwworld.mod"
+      ],
+      "record": "55108-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "49546-newwworld-mod",
+      "name": "Руины цревней цитадели",
+      "kind": "building",
+      "aliases": [
+        "49546-Newwworld.mod"
+      ],
+      "record": "49546-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "1860-gamedata-base",
+      "name": "Ручная нефтяная скважина",
+      "kind": "building",
+      "aliases": [
+        "1860-gamedata.base"
+      ],
+      "record": "1860-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "47237-rebirth-mod",
+      "name": "Ручная обработка железа",
+      "kind": "building",
+      "aliases": [
+        "47237-rebirth.mod"
+      ],
+      "record": "47237-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "1863-gamedata-base",
+      "name": "Ручная обработка камня",
+      "kind": "building",
+      "aliases": [
+        "1863-gamedata.base"
+      ],
+      "record": "1863-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "97588-newwworld-mod",
+      "name": "Рыбная кровать",
+      "kind": "building",
+      "aliases": [
+        "97588-Newwworld.mod"
+      ],
+      "record": "97588-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "50527-newwworld-mod",
+      "name": "Рыболовная сеть",
+      "kind": "building",
+      "aliases": [
+        "50527-Newwworld.mod"
+      ],
+      "record": "50527-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "611-gamedata-base",
+      "name": "Салун",
+      "kind": "building",
+      "aliases": [
+        "611-gamedata.base"
+      ],
+      "record": "611-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "4092-twostorey-mod",
+      "name": "Сарайчик",
+      "kind": "building",
+      "aliases": [
+        "4092-TwoStorey.mod"
+      ],
+      "record": "4092-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3464-otto-mod",
+      "name": "Сейф",
+      "kind": "building",
+      "aliases": [
+        "3464-otto.mod"
+      ],
+      "record": "3464-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3461-otto-mod",
+      "name": "Скамья",
+      "kind": "building",
+      "aliases": [
+        "3461-otto.mod"
+      ],
+      "record": "3461-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2618-cannibals-mod",
+      "name": "Склад людоедов",
+      "kind": "building",
+      "aliases": [
+        "2618-Cannibals.mod"
+      ],
+      "record": "2618-Cannibals.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5193-twostorey-mod",
+      "name": "Складские коробки",
+      "kind": "building",
+      "aliases": [
+        "5193-TwoStorey.mod"
+      ],
+      "record": "5193-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1459-gamedata-base",
+      "name": "Складской сундук",
+      "kind": "building",
+      "aliases": [
+        "1459-gamedata.base"
+      ],
+      "record": "1459-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "44940-newwworld-mod",
+      "name": "Сломаная статуя императора",
+      "kind": "building",
+      "aliases": [
+        "44940-Newwworld.mod"
+      ],
+      "record": "44940-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "62799-rebirth-mod",
+      "name": "Сломанный вентилятор",
+      "kind": "building",
+      "aliases": [
+        "62799-rebirth.mod"
+      ],
+      "record": "62799-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "45561-newwworld-mod",
+      "name": "Сломаный ветряк",
+      "kind": "building",
+      "aliases": [
+        "45561-Newwworld.mod"
+      ],
+      "record": "45561-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "45555-newwworld-mod",
+      "name": "Сломаный грешный факел",
+      "kind": "building",
+      "aliases": [
+        "45555-Newwworld.mod"
+      ],
+      "record": "45555-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "95754-newwworld-mod",
+      "name": "Сломаный железный стол",
+      "kind": "building",
+      "aliases": [
+        "95754-Newwworld.mod"
+      ],
+      "record": "95754-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "5361-gamedata-base",
+      "name": "Софит",
+      "kind": "building",
+      "aliases": [
+        "5361-gamedata.base"
+      ],
+      "record": "5361-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "16845-nodes-otto1-mod",
+      "name": "Спальник",
+      "kind": "building",
+      "aliases": [
+        "16845-nodes_otto1.mod"
+      ],
+      "record": "16845-nodes_otto1.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2330-cannibals-mod",
+      "name": "Средний тент",
+      "kind": "building",
+      "aliases": [
+        "2330-Cannibals.mod"
+      ],
+      "record": "2330-Cannibals.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "880-gamedata-base",
+      "name": "Старая кровать",
+      "kind": "building",
+      "aliases": [
+        "880-gamedata.base"
+      ],
+      "record": "880-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "772-gamedata-base",
+      "name": "Старый дом",
+      "kind": "building",
+      "aliases": [
+        "772-gamedata.base"
+      ],
+      "record": "772-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3793-twostorey-mod",
+      "name": "Старый крепкий дом",
+      "kind": "building",
+      "aliases": [
+        "3793-TwoStorey.mod"
+      ],
+      "record": "3793-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2043-gamedata-base",
+      "name": "Старый пандус стены",
+      "kind": "building",
+      "aliases": [
+        "2043-gamedata.base"
+      ],
+      "record": "2043-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "887-gamedata-base",
+      "name": "Старый прилавок",
+      "kind": "building",
+      "aliases": [
+        "887-gamedata.base"
+      ],
+      "record": "887-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "778-gamedata-base",
+      "name": "Старый сарайчик",
+      "kind": "building",
+      "aliases": [
+        "778-gamedata.base"
+      ],
+      "record": "778-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "665-gamedata-base",
+      "name": "Старый табурет",
+      "kind": "building",
+      "aliases": [
+        "665-gamedata.base"
+      ],
+      "record": "665-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "42325-changes-otto-mod",
+      "name": "Статуя императора",
+      "kind": "building",
+      "aliases": [
+        "42325-changes_otto.mod"
+      ],
+      "record": "42325-changes_otto.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "3470-otto-mod",
+      "name": "Стеллаж",
+      "kind": "building",
+      "aliases": [
+        "3470-otto.mod"
+      ],
+      "record": "3470-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "664-gamedata-base",
+      "name": "Стеллажи",
+      "kind": "building",
+      "aliases": [
+        "664-gamedata.base"
+      ],
+      "record": "664-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "340-gamedata-base",
+      "name": "Стена",
+      "kind": "building",
+      "aliases": [
+        "340-gamedata.base"
+      ],
+      "record": "340-gamedata.base",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "490-gamedata-base",
+      "name": "Стена А",
+      "kind": "building",
+      "aliases": [
+        "490-gamedata.base"
+      ],
+      "record": "490-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "494-gamedata-base",
+      "name": "Стена Б",
+      "kind": "building",
+      "aliases": [
+        "494-gamedata.base"
+      ],
+      "record": "494-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1119-gamedata-base",
+      "name": "Стена Б обратная",
+      "kind": "building",
+      "aliases": [
+        "1119-gamedata.base"
+      ],
+      "record": "1119-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1113-gamedata-base",
+      "name": "Стена Б соло",
+      "kind": "building",
+      "aliases": [
+        "1113-gamedata.base"
+      ],
+      "record": "1113-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3465-otto-mod",
+      "name": "Стенд для трофеев",
+      "kind": "building",
+      "aliases": [
+        "3465-otto.mod"
+      ],
+      "record": "3465-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2927-gamedata-base",
+      "name": "Стенд дубления шкур",
+      "kind": "building",
+      "aliases": [
+        "2927-gamedata.base"
+      ],
+      "record": "2927-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "63228-newwworld-mod",
+      "name": "Стоб",
+      "kind": "building",
+      "aliases": [
+        "63228-Newwworld.mod"
+      ],
+      "record": "63228-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "3472-otto-mod",
+      "name": "Стол",
+      "kind": "building",
+      "aliases": [
+        "3472-otto.mod"
+      ],
+      "record": "3472-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "43910-rebirth-mod",
+      "name": "Стол из бочек",
+      "kind": "building",
+      "aliases": [
+        "43910-rebirth.mod"
+      ],
+      "record": "43910-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "891-gamedata-base",
+      "name": "Стол из бочек",
+      "kind": "building",
+      "aliases": [
+        "891-gamedata.base"
+      ],
+      "record": "891-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2-892-gamedata-base",
+      "name": "Стол из бочек2",
+      "kind": "building",
+      "aliases": [
+        "892-gamedata.base"
+      ],
+      "record": "892-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "45562-newwworld-mod",
+      "name": "Странный ящик",
+      "kind": "building",
+      "aliases": [
+        "45562-Newwworld.mod"
+      ],
+      "record": "45562-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "96184-newwworld-mod",
+      "name": "Стрелодельный верстак",
+      "kind": "building",
+      "aliases": [
+        "96184-Newwworld.mod"
+      ],
+      "record": "96184-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "1092-gamedata-base",
+      "name": "Ступеньки",
+      "kind": "building",
+      "aliases": [
+        "1092-gamedata.base"
+      ],
+      "record": "1092-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3015-walls-mod",
+      "name": "Стык защитной стены",
+      "kind": "building",
+      "aliases": [
+        "3015-walls.mod"
+      ],
+      "record": "3015-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-3088-walls-mod",
+      "name": "Стык защитной стены III",
+      "kind": "building",
+      "aliases": [
+        "3088-walls.mod"
+      ],
+      "record": "3088-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iv-3026-walls-mod",
+      "name": "Стык защитной стены IV",
+      "kind": "building",
+      "aliases": [
+        "3026-walls.mod"
+      ],
+      "record": "3026-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "v-3020-walls-mod",
+      "name": "Стык защитной стены V",
+      "kind": "building",
+      "aliases": [
+        "3020-walls.mod"
+      ],
+      "record": "3020-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "50520-newwworld-mod",
+      "name": "Сушилка для рыбы",
+      "kind": "building",
+      "aliases": [
+        "50520-Newwworld.mod"
+      ],
+      "record": "50520-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "50571-newwworld-mod",
+      "name": "Сушилка для рыбы с сеткой",
+      "kind": "building",
+      "aliases": [
+        "50571-Newwworld.mod"
+      ],
+      "record": "50571-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "3468-otto-mod",
+      "name": "Табурет",
+      "kind": "building",
+      "aliases": [
+        "3468-otto.mod"
+      ],
+      "record": "3468-otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "18028-small-changes-otto-mod",
+      "name": "Тент наёмников",
+      "kind": "building",
+      "aliases": [
+        "18028-small_changes_otto.mod"
+      ],
+      "record": "18028-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2801-newwworld-mod",
+      "name": "Тет-де-пон",
+      "kind": "building",
+      "aliases": [
+        "2801-Newwworld.mod"
+      ],
+      "record": "2801-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "62379-rebirth-mod",
+      "name": "Ткацкий автостанок (пенька)",
+      "kind": "building",
+      "aliases": [
+        "62379-rebirth.mod"
+      ],
+      "record": "62379-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "62378-rebirth-mod",
+      "name": "Ткацкий автостанок (хлопок)",
+      "kind": "building",
+      "aliases": [
+        "62378-rebirth.mod"
+      ],
+      "record": "62378-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "2016-gamedata-base",
+      "name": "Ткацкий станок (пенька)",
+      "kind": "building",
+      "aliases": [
+        "2016-gamedata.base"
+      ],
+      "record": "2016-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "42183-rebirth-mod",
+      "name": "Ткацкий станок (хлопок)",
+      "kind": "building",
+      "aliases": [
+        "42183-rebirth.mod"
+      ],
+      "record": "42183-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "97498-rebirth-mod",
+      "name": "Тренировка вора",
+      "kind": "building",
+      "aliases": [
+        "97498-rebirth.mod"
+      ],
+      "record": "97498-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "ii-97500-rebirth-mod",
+      "name": "Тренировка вора II",
+      "kind": "building",
+      "aliases": [
+        "97500-rebirth.mod"
+      ],
+      "record": "97500-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "iii-97501-rebirth-mod",
+      "name": "Тренировка вора III",
+      "kind": "building",
+      "aliases": [
+        "97501-rebirth.mod"
+      ],
+      "record": "97501-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "56107-newwworld-mod",
+      "name": "Трон",
+      "kind": "building",
+      "aliases": [
+        "56107-Newwworld.mod"
+      ],
+      "record": "56107-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "62859-newwworld-mod",
+      "name": "Трон Королевы",
+      "kind": "building",
+      "aliases": [
+        "62859-Newwworld.mod"
+      ],
+      "record": "62859-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "2623-cannibals-mod",
+      "name": "Трофей",
+      "kind": "building",
+      "aliases": [
+        "2623-Cannibals.mod"
+      ],
+      "record": "2623-Cannibals.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2619-cannibals-mod",
+      "name": "Трофей людоедов",
+      "kind": "building",
+      "aliases": [
+        "2619-Cannibals.mod"
+      ],
+      "record": "2619-Cannibals.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "52204-newwworld-mod",
+      "name": "Труба А",
+      "kind": "building",
+      "aliases": [
+        "52204-Newwworld.mod"
+      ],
+      "record": "52204-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "52205-newwworld-mod",
+      "name": "Труба Б",
+      "kind": "building",
+      "aliases": [
+        "52205-Newwworld.mod"
+      ],
+      "record": "52205-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "52206-newwworld-mod",
+      "name": "Труба В",
+      "kind": "building",
+      "aliases": [
+        "52206-Newwworld.mod"
+      ],
+      "record": "52206-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "52207-newwworld-mod",
+      "name": "Труба Г",
+      "kind": "building",
+      "aliases": [
+        "52207-Newwworld.mod"
+      ],
+      "record": "52207-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "52208-newwworld-mod",
+      "name": "Труба Д",
+      "kind": "building",
+      "aliases": [
+        "52208-Newwworld.mod"
+      ],
+      "record": "52208-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "47749-newwworld-mod",
+      "name": "Турельная планка",
+      "kind": "building",
+      "aliases": [
+        "47749-Newwworld.mod"
+      ],
+      "record": "47749-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "1783-gamedata-base",
+      "name": "Тюремная клетка",
+      "kind": "building",
+      "aliases": [
+        "1783-gamedata.base"
+      ],
+      "record": "1783-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "43866-newwworld-mod",
+      "name": "Тюремный пандус",
+      "kind": "building",
+      "aliases": [
+        "43866-Newwworld.mod"
+      ],
+      "record": "43866-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "3809-twostorey-mod",
+      "name": "У-Дом",
+      "kind": "building",
+      "aliases": [
+        "3809-TwoStorey.mod"
+      ],
+      "record": "3809-TwoStorey.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "40560-newwworld-mod",
+      "name": "Уборная",
+      "kind": "building",
+      "aliases": [
+        "40560-Newwworld.mod"
+      ],
+      "record": "40560-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "iii-3087-walls-mod",
+      "name": "Узкая защитная стена III",
+      "kind": "building",
+      "aliases": [
+        "3087-walls.mod"
+      ],
+      "record": "3087-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iv-3025-walls-mod",
+      "name": "Узкая защитная стена IV",
+      "kind": "building",
+      "aliases": [
+        "3025-walls.mod"
+      ],
+      "record": "3025-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "v-3017-walls-mod",
+      "name": "Узкая защитная стена V",
+      "kind": "building",
+      "aliases": [
+        "3017-walls.mod"
+      ],
+      "record": "3017-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "3014-walls-mod",
+      "name": "Узкая стена",
+      "kind": "building",
+      "aliases": [
+        "3014-walls.mod"
+      ],
+      "record": "3014-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "51841-newwworld-mod",
+      "name": "Узкий болотный забор",
+      "kind": "building",
+      "aliases": [
+        "51841-Newwworld.mod"
+      ],
+      "record": "51841-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "3082-walls-mod",
+      "name": "Узкий кустарный забор",
+      "kind": "building",
+      "aliases": [
+        "3082-walls.mod"
+      ],
+      "record": "3082-walls.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "42176-small-changes-otto-mod",
+      "name": "Укрепление двери бараков",
+      "kind": "building",
+      "aliases": [
+        "42176-small_changes_otto.mod"
+      ],
+      "record": "42176-small_changes_otto.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "42309-newwworld-mod",
+      "name": "Уличный факел",
+      "kind": "building",
+      "aliases": [
+        "42309-Newwworld.mod"
+      ],
+      "record": "42309-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "53651-rebirth-mod",
+      "name": "Уличный факел (потушен)",
+      "kind": "building",
+      "aliases": [
+        "53651-rebirth.mod"
+      ],
+      "record": "53651-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "45557-newwworld-mod",
+      "name": "Уличный факел (сломан)",
+      "kind": "building",
+      "aliases": [
+        "45557-Newwworld.mod"
+      ],
+      "record": "45557-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "45556-newwworld-mod",
+      "name": "Уличный факел (упал)",
+      "kind": "building",
+      "aliases": [
+        "45556-Newwworld.mod"
+      ],
+      "record": "45556-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "5332-gamedata-base",
+      "name": "Уличный фонарь",
+      "kind": "building",
+      "aliases": [
+        "5332-gamedata.base"
+      ],
+      "record": "5332-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2999-gamedata-base",
+      "name": "Учебная турель",
+      "kind": "building",
+      "aliases": [
+        "2999-gamedata.base"
+      ],
+      "record": "2999-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "ii-3003-gamedata-base",
+      "name": "Учебная турель МкII",
+      "kind": "building",
+      "aliases": [
+        "3003-gamedata.base"
+      ],
+      "record": "3003-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-3004-gamedata-base",
+      "name": "Учебная турель МкIII",
+      "kind": "building",
+      "aliases": [
+        "3004-gamedata.base"
+      ],
+      "record": "3004-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "i-898-gamedata-base",
+      "name": "Учебный манекен МкI",
+      "kind": "building",
+      "aliases": [
+        "898-gamedata.base"
+      ],
+      "record": "898-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "ii-1893-gamedata-base",
+      "name": "Учебный манекен МкII",
+      "kind": "building",
+      "aliases": [
+        "1893-gamedata.base"
+      ],
+      "record": "1893-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-1896-gamedata-base",
+      "name": "Учебный манекен МкIII",
+      "kind": "building",
+      "aliases": [
+        "1896-gamedata.base"
+      ],
+      "record": "1896-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5437-new-furniture-otto-mod",
+      "name": "Факел",
+      "kind": "building",
+      "aliases": [
+        "5437-new_furniture_otto.mod"
+      ],
+      "record": "5437-new_furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "47940-newwworld-mod",
+      "name": "Фонарный столб",
+      "kind": "building",
+      "aliases": [
+        "47940-Newwworld.mod"
+      ],
+      "record": "47940-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "i-14443-gamedata-base",
+      "name": "Фонарь I",
+      "kind": "building",
+      "aliases": [
+        "14443-gamedata.base"
+      ],
+      "record": "14443-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "ii-14441-gamedata-base",
+      "name": "Фонарь II",
+      "kind": "building",
+      "aliases": [
+        "14441-gamedata.base"
+      ],
+      "record": "14441-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "iii-14442-gamedata-base",
+      "name": "Фонарь III",
+      "kind": "building",
+      "aliases": [
+        "14442-gamedata.base"
+      ],
+      "record": "14442-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "96344-dialogue-mod",
+      "name": "Хижина Королевы",
+      "kind": "building",
+      "aliases": [
+        "96344-Dialogue.mod"
+      ],
+      "record": "96344-Dialogue.mod",
+      "definedBy": "Dialogue.mod"
+    },
+    {
+      "id": "2630-cannibals-mod",
+      "name": "Хижина людоедов",
+      "kind": "building",
+      "aliases": [
+        "2630-Cannibals.mod"
+      ],
+      "record": "2630-Cannibals.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "868-gamedata-base",
+      "name": "Хлебная корзина",
+      "kind": "building",
+      "aliases": [
+        "868-gamedata.base"
+      ],
+      "record": "868-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "5368-furniture-otto-mod",
+      "name": "Хлебная печь",
+      "kind": "building",
+      "aliases": [
+        "5368-furniture_otto.mod"
+      ],
+      "record": "5368-furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "l-56920-rebirth-mod",
+      "name": "Хлопковая ферма L",
+      "kind": "building",
+      "aliases": [
+        "56920-rebirth.mod"
+      ],
+      "record": "56920-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "m-56921-rebirth-mod",
+      "name": "Хлопковая ферма M",
+      "kind": "building",
+      "aliases": [
+        "56921-rebirth.mod"
+      ],
+      "record": "56921-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "s-56922-rebirth-mod",
+      "name": "Хлопковая ферма S",
+      "kind": "building",
+      "aliases": [
+        "56922-rebirth.mod"
+      ],
+      "record": "56922-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "xl-18988-small-changes-otto-mod",
+      "name": "Хлопковая ферма XL",
+      "kind": "building",
+      "aliases": [
+        "18988-small_changes_otto.mod"
+      ],
+      "record": "18988-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "55236-rebirth-mod",
+      "name": "Хранение: гашиш",
+      "kind": "building",
+      "aliases": [
+        "55236-rebirth.mod"
+      ],
+      "record": "55236-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "97243-rebirth-mod",
+      "name": "Хранение: детали арбалетов",
+      "kind": "building",
+      "aliases": [
+        "97243-rebirth.mod"
+      ],
+      "record": "97243-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "870-gamedata-base",
+      "name": "Хранение: доспехи",
+      "kind": "building",
+      "aliases": [
+        "870-gamedata.base"
+      ],
+      "record": "870-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "882-gamedata-base",
+      "name": "Хранение: еда",
+      "kind": "building",
+      "aliases": [
+        "882-gamedata.base"
+      ],
+      "record": "882-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "43911-rebirth-mod",
+      "name": "Хранение: зеленофрукт",
+      "kind": "building",
+      "aliases": [
+        "43911-rebirth.mod"
+      ],
+      "record": "43911-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "43909-rebirth-mod",
+      "name": "Хранение: кактус",
+      "kind": "building",
+      "aliases": [
+        "43909-rebirth.mod"
+      ],
+      "record": "43909-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "1500-gamedata-base",
+      "name": "Хранение: камни",
+      "kind": "building",
+      "aliases": [
+        "1500-gamedata.base"
+      ],
+      "record": "1500-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2938-gamedata-base",
+      "name": "Хранение: камни",
+      "kind": "building",
+      "aliases": [
+        "2938-gamedata.base"
+      ],
+      "record": "2938-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2943-gamedata-base",
+      "name": "Хранение: кожа",
+      "kind": "building",
+      "aliases": [
+        "2943-gamedata.base"
+      ],
+      "record": "2943-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2942-gamedata-base",
+      "name": "Хранение: кольчуга",
+      "kind": "building",
+      "aliases": [
+        "2942-gamedata.base"
+      ],
+      "record": "2942-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2944-gamedata-base",
+      "name": "Хранение: латы",
+      "kind": "building",
+      "aliases": [
+        "2944-gamedata.base"
+      ],
+      "record": "2944-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "42187-rebirth-mod",
+      "name": "Хранение: листы железа",
+      "kind": "building",
+      "aliases": [
+        "42187-rebirth.mod"
+      ],
+      "record": "42187-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "43390-rebirth-mod",
+      "name": "Хранение: медь",
+      "kind": "building",
+      "aliases": [
+        "43390-rebirth.mod"
+      ],
+      "record": "43390-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "47240-rebirth-mod",
+      "name": "Хранение: мясо",
+      "kind": "building",
+      "aliases": [
+        "47240-rebirth.mod"
+      ],
+      "record": "47240-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "56060-newwworld-mod",
+      "name": "Хранение: мясо (разбито)",
+      "kind": "building",
+      "aliases": [
+        "56060-Newwworld.mod"
+      ],
+      "record": "56060-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "2946-gamedata-base",
+      "name": "Хранение: пенька",
+      "kind": "building",
+      "aliases": [
+        "2946-gamedata.base"
+      ],
+      "record": "2946-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "56053-newwworld-mod",
+      "name": "Хранение: пенька (разбито)",
+      "kind": "building",
+      "aliases": [
+        "56053-Newwworld.mod"
+      ],
+      "record": "56053-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "2945-gamedata-base",
+      "name": "Хранение: пшеница",
+      "kind": "building",
+      "aliases": [
+        "2945-gamedata.base"
+      ],
+      "record": "2945-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "43912-rebirth-mod",
+      "name": "Хранение: рис",
+      "kind": "building",
+      "aliases": [
+        "43912-rebirth.mod"
+      ],
+      "record": "43912-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "56129-rebirth-mod",
+      "name": "Хранение: роботехника",
+      "kind": "building",
+      "aliases": [
+        "56129-rebirth.mod"
+      ],
+      "record": "56129-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "2939-gamedata-base",
+      "name": "Хранение: руда",
+      "kind": "building",
+      "aliases": [
+        "2939-gamedata.base"
+      ],
+      "record": "2939-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1870-gamedata-base",
+      "name": "Хранение: руда (старое)",
+      "kind": "building",
+      "aliases": [
+        "1870-gamedata.base"
+      ],
+      "record": "1870-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2941-gamedata-base",
+      "name": "Хранение: слитки стали",
+      "kind": "building",
+      "aliases": [
+        "2941-gamedata.base"
+      ],
+      "record": "2941-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2732-gamedata-base",
+      "name": "Хранение: слитки стали (старое)",
+      "kind": "building",
+      "aliases": [
+        "2732-gamedata.base"
+      ],
+      "record": "2732-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "50022-rebirth-mod",
+      "name": "Хранение: сплавы меди",
+      "kind": "building",
+      "aliases": [
+        "50022-rebirth.mod"
+      ],
+      "record": "50022-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "2940-gamedata-base",
+      "name": "Хранение: стройматериалы",
+      "kind": "building",
+      "aliases": [
+        "2940-gamedata.base"
+      ],
+      "record": "2940-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1871-gamedata-base",
+      "name": "Хранение: стройматериалы (старое)",
+      "kind": "building",
+      "aliases": [
+        "1871-gamedata.base"
+      ],
+      "record": "1871-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "1865-gamedata-base",
+      "name": "Хранение: топливо",
+      "kind": "building",
+      "aliases": [
+        "1865-gamedata.base"
+      ],
+      "record": "1865-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "42186-rebirth-mod",
+      "name": "Хранение: хлопок",
+      "kind": "building",
+      "aliases": [
+        "42186-rebirth.mod"
+      ],
+      "record": "42186-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "43389-rebirth-mod",
+      "name": "Хранение: шкуры",
+      "kind": "building",
+      "aliases": [
+        "43389-rebirth.mod"
+      ],
+      "record": "43389-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "56061-newwworld-mod",
+      "name": "Хранение: шкуры (разбито)",
+      "kind": "building",
+      "aliases": [
+        "56061-Newwworld.mod"
+      ],
+      "record": "56061-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "48465-rebirth-mod",
+      "name": "Хранение: электрика",
+      "kind": "building",
+      "aliases": [
+        "48465-rebirth.mod"
+      ],
+      "record": "48465-rebirth.mod",
+      "definedBy": "rebirth.mod"
+    },
+    {
+      "id": "98802-newwworld-mod",
+      "name": "Часть большого дока",
+      "kind": "building",
+      "aliases": [
+        "98802-Newwworld.mod"
+      ],
+      "record": "98802-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "98813-newwworld-mod",
+      "name": "Часть большого дока",
+      "kind": "building",
+      "aliases": [
+        "98813-Newwworld.mod"
+      ],
+      "record": "98813-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "12623-newwworld-mod",
+      "name": "Четверной фонарь",
+      "kind": "building",
+      "aliases": [
+        "12623-Newwworld.mod"
+      ],
+      "record": "12623-Newwworld.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "645-gamedata-base",
+      "name": "Чёрный рынок",
+      "kind": "building",
+      "aliases": [
+        "645-gamedata.base"
+      ],
+      "record": "645-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2929-gamedata-base",
+      "name": "Швейный верстак",
+      "kind": "building",
+      "aliases": [
+        "2929-gamedata.base"
+      ],
+      "record": "2929-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "96396-newwworld-mod",
+      "name": "Шелушильня",
+      "kind": "building",
+      "aliases": [
+        "96396-Newwworld.mod"
+      ],
+      "record": "96396-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "18913-small-changes-otto-mod",
+      "name": "Шест для пленных",
+      "kind": "building",
+      "aliases": [
+        "18913-small_changes_otto.mod"
+      ],
+      "record": "18913-small_changes_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "2633-cannibals-mod",
+      "name": "Шипастая клетка",
+      "kind": "building",
+      "aliases": [
+        "2633-Cannibals.mod"
+      ],
+      "record": "2633-Cannibals.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "55940-newwworld-mod",
+      "name": "Щитовой мост",
+      "kind": "building",
+      "aliases": [
+        "55940-Newwworld.mod"
+      ],
+      "record": "55940-Newwworld.mod",
+      "definedBy": "Newwworld.mod"
+    },
+    {
+      "id": "5438-new-furniture-otto-mod",
+      "name": "Электрический фонарь",
+      "kind": "building",
+      "aliases": [
+        "5438-new_furniture_otto.mod"
+      ],
+      "record": "5438-new_furniture_otto.mod",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "858-gamedata-base",
+      "name": "Ящик для ткани",
+      "kind": "building",
+      "aliases": [
+        "858-gamedata.base"
+      ],
+      "record": "858-gamedata.base",
+      "definedBy": "gamedata.base"
+    },
+    {
+      "id": "16858-nodes-otto1-mod",
+      "name": "Ящик-стул",
+      "kind": "building",
+      "aliases": [
+        "16858-nodes_otto1.mod"
+      ],
+      "record": "16858-nodes_otto1.mod",
+      "definedBy": "gamedata.base"
+    }
+  ]
+}
