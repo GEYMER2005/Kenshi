@@ -6,7 +6,8 @@ param(
     [Parameter(Mandatory)][string]$ProfileDirectory,
     [Parameter(Mandatory)][ValidatePattern('^Bridge-QA-[a-zA-Z0-9._-]+$')][string]$SaveName,
     [Parameter(Mandatory)][string]$Commands,
-    [Parameter(Mandatory)][string]$RunDirectory
+    [Parameter(Mandatory)][string]$RunDirectory,
+    [hashtable]$ExpectedErrors = @{}
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,6 +37,11 @@ if (!$requests.Count -or $requests[-1] -notmatch '^\S+ quit$' -or
 $ids = @($requests | ForEach-Object { ($_ -split ' ', 2)[0] })
 if (@($ids | Sort-Object -Unique).Count -ne $ids.Count) {
     throw 'Use a distinct ID for each request.'
+}
+foreach ($entry in $ExpectedErrors.GetEnumerator()) {
+    if ($entry.Key -notin $ids -or $entry.Value -isnot [string] -or !$entry.Value.Trim()) {
+        throw 'Expected errors require a request ID and a nonempty error message fragment.'
+    }
 }
 
 $mutex = [Threading.Mutex]::new($false, 'Local\KenshiLivingEconomyBridgeCheck')
@@ -75,8 +81,17 @@ try {
     }
     $responses = @(Get-Content -LiteralPath (Join-Path $run 'out') | ForEach-Object { ConvertFrom-Json $_ } |
         Where-Object { $_.id -in $ids })
-    if ($responses.Count -ne $ids.Count -or @($responses | Where-Object { $_.ok -ne $true }).Count -ne 0) {
-        throw "Some requests failed or did not receive a response: $run"
+    foreach ($id in $ids) {
+        $matches = @($responses | Where-Object id -eq $id)
+        if ($matches.Count -ne 1) { throw "Expected one response for ${id}: $run" }
+        $reply = $matches[0]
+        if ($ExpectedErrors.ContainsKey($id)) {
+            if ($reply.ok -ne $false -or !([string]$reply.error).Contains($ExpectedErrors[$id])) {
+                throw "Expected error '$($ExpectedErrors[$id])' for ${id}: $run"
+            }
+        } elseif ($reply.ok -ne $true) {
+            throw "Request ${id} failed: $($reply.error). Evidence: $run"
+        }
     }
     $responses
 } finally {
