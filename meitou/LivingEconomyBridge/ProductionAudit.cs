@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
 using System.Linq;
 using Meitou.Modding;
 using Meitou.Simulation;
@@ -8,7 +9,7 @@ using Meitou.Simulation.Items;
 
 namespace LivingEconomyBridge.Meitou;
 
-internal sealed class ProductionAudit(HashSet<string> products, Action<string> log) : IItemCreatedObserver
+internal sealed class ProductionAudit(HashSet<string> products, Action<string> log) : IItemCreatedObserver, IItemUseObserver
 {
     internal static void Register(ModContext context)
     {
@@ -58,5 +59,11 @@ internal sealed class ProductionAudit(HashSet<string> products, Action<string> l
     {
         if (item.Kind == ItemCreatedKind.Crafted && products.Contains(item.Item.Record))
             log($"Crafted: {item.Item.Record}; units {item.Item.Quantity}; crafter {item.Character}; tick {item.Tick}.");
+    }
+
+    public void ItemUsedUp(World world, in ItemUsed item)
+    {
+        if (item.Kind == ItemUseKind.MachineInput && products.Contains(item.Record))
+            log($"Machine input consumed: {item.Record}; amount {item.Amount.ToString(CultureInfo.InvariantCulture)}; site {item.Site}; tick {item.Tick}.");
     }
 }
