@@ -46,13 +46,18 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, ProducerPressure[] pro
 
     public void Traded(World world, in TradeSale sale)
     {
-        if (rule.InitialStock.HasValue || learned != Unlearned || sale.Kind != TradeSaleKind.WindowBuy ||
+        if (sale.Kind != TradeSaleKind.WindowBuy ||
             !sale.Delivered || sale.Buyback ||
             !MatchesItem(sale.Record, sale.Buyer.Character) ||
             world.Squads.Find(sale.Seller.Squad)?.Shop is not { Building: not null } shop || !MatchesShop(sale.Seller.Squad, shop))
             return;
 
-        learned = CountStock(shop);
+        long stock = CountStock(shop);
+        log($"Trade delivered: site {sale.Site}; item {sale.Record}; units {sale.Units}; reported price {sale.Price}; stock {stock}; tick {sale.Tick}.");
+        if (rule.InitialStock.HasValue || learned != Unlearned)
+            return;
+
+        learned = stock;
         log($"Captured initial stock after purchase: {learned} units of {rule.Record}.");
     }
 
