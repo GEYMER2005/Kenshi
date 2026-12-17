@@ -11,7 +11,8 @@ namespace LivingEconomyBridge.Meitou;
 
 internal sealed record ShopPriceRule(int ShopSquad, string Customer, string Record, long? InitialStock = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProducerPressure? Producer = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProducerPressure[]? Producers = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProducerPressure[]? Producers = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ShopBuilding = null)
 {
     private const int MaxRules = 16;
     private static readonly JsonSerializerOptions Options = new() { RespectRequiredConstructorParameters = true };
@@ -44,11 +45,14 @@ internal sealed record ShopPriceRule(int ShopSquad, string Customer, string Reco
             if (rules.Length > MaxRules)
                 throw new InvalidDataException($"At most {MaxRules} rules are allowed.");
 
+            if (rules.Any(rule => rule?.ShopBuilding is not null) && rules.Any(rule => rule?.ShopBuilding is null))
+                throw new InvalidDataException("Do not mix building and squad rules in one file.");
+
             var registrations = new List<(string Name, ShopPriceRule Rule)>(rules.Length);
             var names = new HashSet<string>(StringComparer.Ordinal);
             foreach (var rule in rules)
             {
-                if (rule is null || rule.ShopSquad < 0 || !ValidKey(rule.Customer) || !ValidKey(rule.Record) || rule.InitialStock < 0 || !rule.ValidProducers())
+                if (rule is null || (rule.ShopBuilding is null ? rule.ShopSquad < 0 : rule.ShopSquad != -1 || !ValidKey(rule.ShopBuilding)) || !ValidKey(rule.Customer) || !ValidKey(rule.Record) || rule.InitialStock < 0 || !rule.ValidProducers())
                     throw new InvalidDataException("Invalid shop squad, customer, item or initial stock.");
 
                 // A stable save slot per scope, independent of rule order or the configured initial stock.
@@ -82,7 +86,7 @@ internal sealed record ShopPriceRule(int ShopSquad, string Customer, string Reco
 
     private string SaveName()
     {
-        var scope = new { ShopSquad, Customer, Record };
+        object scope = ShopBuilding is null ? new { ShopSquad, Customer, Record } : new { ShopBuilding, Customer, Record };
         byte[] hash = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(scope));
         return "shop-" + Convert.ToHexString(hash.AsSpan(0, 16)).ToLowerInvariant();
     }

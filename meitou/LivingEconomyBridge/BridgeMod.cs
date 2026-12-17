@@ -40,9 +40,13 @@ public sealed class BridgeMod : IMod
                     .OfType<ProducerPressure>().ToArray();
                 return new ShopPriceFilter(rule, producers, context.Log);
             }, SystemAnchor.End);
-        foreach (int squad in rules.Select(entry => entry.Rule.ShopSquad).Distinct().Order())
-            context.AddSystem($"restock-audit-{squad}", _ => new ShopRestockAudit(squad, context.Log), SystemAnchor.End);
-        context.Log($"READY 0.1.0-alpha.23; scoped shop price rules: {rules.Count}; native restock audit available");
+        var shops = rules.Select(entry => (entry.Rule.ShopSquad, entry.Rule.ShopBuilding)).Distinct().ToArray();
+        for (int i = 0; i < shops.Length; i++)
+        {
+            var (squad, building) = shops[i];
+            context.AddSystem($"restock-audit-{i}", _ => new ShopRestockAudit(squad, building, context.Log), SystemAnchor.End);
+        }
+        context.Log($"READY 0.1.1-alpha.23; scoped shop price rules: {rules.Count}; native restock audit available");
     }
 
     private static string WriteQuote(ModContext context, ConsoleCommandContext command, bool preview)

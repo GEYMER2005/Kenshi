@@ -22,11 +22,11 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, ProducerPressure[] pro
     {
         long initial = rule.InitialStock ?? learned;
         if (initial < 0 || deal.Sell || price <= 0 ||
-            !Matches(deal.ShopSquad, deal.Record, deal.Customer))
+            !MatchesItem(deal.Record, deal.Customer))
             return price;
 
         var squad = world.Squads.Find(deal.ShopSquad);
-        if (squad?.Shop is not { Building: not null } shop)
+        if (squad?.Shop is not { Building: not null } shop || !MatchesShop(deal.ShopSquad, shop))
             return price;
 
         decimal stockFactor = StockPricing.Factor(initial, CountStock(shop));
@@ -48,8 +48,8 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, ProducerPressure[] pro
     {
         if (rule.InitialStock.HasValue || learned != Unlearned || sale.Kind != TradeSaleKind.WindowBuy ||
             !sale.Delivered || sale.Buyback ||
-            !Matches(sale.Seller.Squad, sale.Record, sale.Buyer.Character) ||
-            world.Squads.Find(sale.Seller.Squad)?.Shop is not { Building: not null } shop)
+            !MatchesItem(sale.Record, sale.Buyer.Character) ||
+            world.Squads.Find(sale.Seller.Squad)?.Shop is not { Building: not null } shop || !MatchesShop(sale.Seller.Squad, shop))
             return;
 
         learned = CountStock(shop);
@@ -109,8 +109,11 @@ internal sealed class ShopPriceFilter(ShopPriceRule rule, ProducerPressure[] pro
                 hasher.Add(input.NominalPrice.GetValueOrDefault());
     }
 
-    private bool Matches(int squad, string record, CharacterId customer) =>
-        squad == rule.ShopSquad && record == rule.Record && customer.ToString() == rule.Customer;
+    private bool MatchesItem(string record, CharacterId customer) =>
+        record == rule.Record && customer.ToString() == rule.Customer;
+
+    private bool MatchesShop(int squad, Shop shop) =>
+        rule.ShopBuilding is { } building ? shop.Building == building : squad == rule.ShopSquad;
 
     private long CountStock(Shop shop)
     {
