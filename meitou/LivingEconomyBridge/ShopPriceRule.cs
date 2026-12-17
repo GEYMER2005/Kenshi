@@ -55,6 +55,12 @@ internal sealed record ShopPriceRule(int ShopSquad, string Customer, string Reco
                 if (rule is null || (rule.ShopBuilding is null ? rule.ShopSquad < 0 : rule.ShopSquad != -1 || !ValidKey(rule.ShopBuilding)) || !ValidKey(rule.Customer) || !ValidKey(rule.Record) || rule.InitialStock < 0 || !rule.ValidProducers())
                     throw new InvalidDataException("Invalid shop squad, customer, item or initial stock.");
 
+                if (!VanillaPriceScope.Contains(rule.Record))
+                {
+                    context.Log($"Shop price rule ignored for {rule.Record}: item is outside the vanilla price scope.");
+                    continue;
+                }
+
                 // A stable save slot per scope, independent of rule order or the configured initial stock.
                 string name = hasSingle ? "shop-price" : rule.SaveName();
                 if (!names.Add(name))
