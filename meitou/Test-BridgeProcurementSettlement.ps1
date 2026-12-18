@@ -9,7 +9,7 @@ $directory = (Resolve-Path -LiteralPath $ClientDirectory).Path
 foreach ($name in 'Meitou.Core.dll', 'Meitou.Data.dll', 'Meitou.Simulation.dll', 'MeitouClient.dll') {
     [void][Reflection.Assembly]::LoadFrom((Join-Path $directory $name))
 }
-[void][Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $BridgeAssembly).Path)
+$assembly = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $BridgeAssembly).Path)
 
 $stock = [Meitou.Simulation.Items.Inventory]::new(1, 1)
 $cargo = [Meitou.Simulation.Items.Inventory]::new(1, 1)
@@ -55,3 +55,34 @@ if ($missing.Invoke($null, @($cargo, $lot.Record, 3)) -ne 1 -or
     throw 'Expected the carrier to have one unit in its main grid and one in its equipped backpack.'
 }
 Write-Output 'Verified: a carrier with one unit in each inventory is short one unit at target three and none at target two.'
+
+$orderType = $assembly.GetType('LivingEconomyBridge.Meitou.ScopedProcurementOrder', $true)
+$systemType = $assembly.GetType('LivingEconomyBridge.Meitou.ScopedProcurement', $true)
+$order = $orderType.GetConstructors()[0].Invoke(@(
+    'C:QABridge-QA-Test', 0, 0, 'test-shop', '1515-gamedata.base', 3, [long]20,
+    [float]60, 3, 'test-storage', [float]5
+))
+$logger = [Action[string]]{ param($line) }
+$system = $systemType.GetConstructors()[0].Invoke(@($order, $logger))
+$testCases = @(
+    @{ Input = [byte[]](0, 2, 0, 0, 0); Expected = '0,2,0,0,0' }
+    @{ Input = [byte[]](1); Expected = '1,0,0,0,0' }
+    @{ Input = [byte[]](0, 1, 0); Expected = '1,0,0,0,0' }
+    @{ Input = [byte[]](0, 4, 0, 0, 0); Expected = '1,0,0,0,0' }
+    @{ Input = [byte[]](1, 2, 0, 0, 0); Expected = '1,0,0,0,0' }
+)
+foreach ($test in $testCases) {
+    $inputState = [IO.MemoryStream]::new($test.Input)
+    $outputState = [IO.MemoryStream]::new()
+    try {
+        $system.Read($inputState)
+        $system.Write($outputState)
+        if (($outputState.ToArray() -join ',') -ne $test.Expected) {
+            throw 'Unexpected restored procurement state.'
+        }
+    } finally {
+        $inputState.Dispose()
+        $outputState.Dispose()
+    }
+}
+Write-Output 'Verified: in-transit quantity round-trips; completed legacy and invalid saves cannot start another purchase.'
