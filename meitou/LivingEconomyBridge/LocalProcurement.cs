@@ -11,6 +11,7 @@ public enum LocalPurchaseResult
 {
     Delivered,
     TargetStockMet,
+    DestinationUnavailable,
     InvalidOrder,
     CarrierUnavailable,
     MerchantUnavailable,
@@ -28,11 +29,13 @@ public enum LocalPurchaseResult
 public static class LocalProcurement
 {
     public static LocalPurchaseResult Buy(World world, CharacterId carrier, string shopBuilding,
-        string itemRecord, int units, long quotedUnitPrice, float counterRange, int? targetCargoUnits = null)
+        string itemRecord, int units, long quotedUnitPrice, float counterRange, int? targetCargoUnits = null,
+        string? destinationSite = null)
     {
         var characters = world.Characters;
         if (!float.IsFinite(counterRange) || counterRange <= 0 || units <= 0 ||
             quotedUnitPrice <= 0 || targetCargoUnits is <= 0 ||
+            (destinationSite is not null && (string.IsNullOrWhiteSpace(destinationSite) || targetCargoUnits is null)) ||
             string.IsNullOrEmpty(shopBuilding) || !VanillaPriceScope.Contains(itemRecord))
             return LocalPurchaseResult.InvalidOrder;
         if (!characters.TryResolveNext(carrier, out int buyerSlot) || !characters.IsAlive(carrier) ||
@@ -40,6 +43,16 @@ public static class LocalProcurement
             return LocalPurchaseResult.CarrierUnavailable;
         if (targetCargoUnits is int target)
         {
+            if (destinationSite is not null)
+            {
+                if (world.Buildings.Find(destinationSite) is not { Complete: true } building ||
+                    building.Owner != buyer.Faction ||
+                    world.Machines.Find(destinationSite)?.Storage is not { } storage ||
+                    ReferenceEquals(storage, cargo))
+                    return LocalPurchaseResult.DestinationUnavailable;
+
+                target = MissingCargoUnits(storage, itemRecord, target);
+            }
             units = Math.Min(units, MissingCargoUnits(cargo, itemRecord, target));
             if (units == 0)
                 return LocalPurchaseResult.TargetStockMet;

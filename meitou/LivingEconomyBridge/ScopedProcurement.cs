@@ -9,7 +9,7 @@ namespace LivingEconomyBridge.Meitou;
 
 internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot, int CarrierGeneration,
     string ShopBuilding, string Item, int Units, long UnitPrice,
-    float CounterRange, int? TargetCargoUnits = null)
+    float CounterRange, int? TargetCargoUnits = null, string? DestinationSite = null)
 {
     internal static void Register(ModContext context)
     {
@@ -30,6 +30,8 @@ internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot
                 string.IsNullOrWhiteSpace(order.ShopBuilding) || string.IsNullOrWhiteSpace(order.Item) ||
                 !VanillaPriceScope.Contains(order.Item) || order.Units <= 0 || order.UnitPrice <= 0 ||
                 order.TargetCargoUnits is <= 0 ||
+                (order.DestinationSite is not null &&
+                    (string.IsNullOrWhiteSpace(order.DestinationSite) || order.TargetCargoUnits is null)) ||
                 !float.IsFinite(order.CounterRange) || order.CounterRange <= 0)
                 throw new InvalidDataException("Expected a complete order for one Bridge QA save.");
 
@@ -65,12 +67,12 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
 
         var carrier = new CharacterId(order.CarrierSlot, order.CarrierGeneration);
         var result = LocalProcurement.Buy(world, carrier, order.ShopBuilding, order.Item, order.Units,
-            order.UnitPrice, order.CounterRange, order.TargetCargoUnits);
+            order.UnitPrice, order.CounterRange, order.TargetCargoUnits, order.DestinationSite);
         completed = result is LocalPurchaseResult.Delivered or LocalPurchaseResult.TargetStockMet;
         if (result == LocalPurchaseResult.Delivered)
             log($"Procurement delivered to carrier {carrier}: {order.Item} at {order.UnitPrice} cats each; tick {world.Tick}.");
         else if (result == LocalPurchaseResult.TargetStockMet)
-            log($"Procurement skipped: carrier {carrier} already has the target stock of {order.Item}; tick {world.Tick}.");
+            log($"Procurement skipped: the target stock of {order.Item} is already covered; carrier {carrier}; tick {world.Tick}.");
         else if (result != lastResult)
             log($"Procurement waiting: {result}; tick {world.Tick}.");
         lastResult = result;
