@@ -35,7 +35,7 @@ public static class LocalProcurement
         if (!characters.TryResolveNext(carrier, out int buyerSlot) || !characters.IsAlive(carrier) ||
             characters.Cold(buyerSlot) is not { IsPlayer: false, InCombat: false, Inventory: { } cargo } buyer)
             return LocalPurchaseResult.CarrierUnavailable;
-        if (world.Squads.Find(buyer.SquadId) is not { OwnPurse: true } buyerSquad ||
+        if (world.Squads.Find(buyer.SquadId) is not { } buyerSquad ||
             world.Squads.All.Where(squad => squad.Shop?.Building == shopBuilding).Take(2).ToArray()
                 is not [{ Shop: { } shop } sellerSquad] ||
             buyerSquad.Id == sellerSquad.Id)
