@@ -26,6 +26,7 @@ public sealed class BridgeMod : IMod
         AutoHaulRule.Register(context);
         CargoSnapshot.Register(context);
         TownProcurement.Register(context);
+        ScopedProcurementOrder.Register(context);
         var rules = ShopPriceRule.Read(context);
         foreach (var (name, rule) in rules)
             context.AddSystem(name, build =>

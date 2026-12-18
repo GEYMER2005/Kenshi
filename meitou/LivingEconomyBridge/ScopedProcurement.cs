@@ -1,0 +1,76 @@
+using System;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Meitou.Modding;
+using Meitou.Simulation;
+
+namespace LivingEconomyBridge.Meitou;
+
+internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot, int CarrierGeneration,
+    int MerchantSlot, int MerchantGeneration, string ShopBuilding, string Item, int Units, long UnitPrice,
+    float CounterRange)
+{
+    internal static void Register(ModContext context)
+    {
+        string path = Path.Combine(context.Folder, "procurement-order.json");
+        if (!File.Exists(path))
+            return;
+
+        try
+        {
+            if (new FileInfo(path).Length > 4096)
+                throw new InvalidDataException("Order file exceeds 4 KiB.");
+            var order = JsonSerializer.Deserialize<ScopedProcurementOrder>(File.ReadAllText(path),
+                new JsonSerializerOptions { RespectRequiredConstructorParameters = true });
+            if (order is null || string.IsNullOrWhiteSpace(order.SaveFolder) ||
+                !Path.IsPathFullyQualified(order.SaveFolder) ||
+                !Path.GetFileName(Path.TrimEndingDirectorySeparator(order.SaveFolder)).StartsWith("Bridge-QA-", StringComparison.Ordinal) ||
+                order.CarrierSlot < 0 || order.MerchantSlot < 0 || order.CarrierSlot == order.MerchantSlot ||
+                order.CarrierGeneration < 0 || order.MerchantGeneration < 0 ||
+                string.IsNullOrWhiteSpace(order.ShopBuilding) || string.IsNullOrWhiteSpace(order.Item) ||
+                !VanillaPriceScope.Contains(order.Item) || order.Units <= 0 || order.UnitPrice <= 0 ||
+                !float.IsFinite(order.CounterRange) || order.CounterRange <= 0)
+                throw new InvalidDataException("Expected a complete order for one Bridge QA save.");
+
+            var hash = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(order));
+            context.AddSystem("procurement-order-" + Convert.ToHexString(hash.AsSpan(0, 16)),
+                _ => new ScopedProcurement(order, context.Log), SystemAnchor.End);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        {
+            context.Log($"Procurement order ignored: {ex.Message}");
+        }
+    }
+}
+
+internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<string> log)
+    : ITickSystem, IWorldReady, IModSaveData, IStateHashed
+{
+    private bool enabled;
+    private bool completed;
+
+    public void Ready(World world, bool fromSave)
+    {
+        enabled = fromSave && string.Equals(world.Start.SaveFolder, order.SaveFolder, StringComparison.OrdinalIgnoreCase);
+        if (enabled)
+            log(completed ? "Procurement order already completed." : "Procurement order armed for this QA save.");
+    }
+
+    public void SlowWorld(World world)
+    {
+        if (!enabled || completed || world.Tick % 300 != 0)
+            return;
+
+        var carrier = new CharacterId(order.CarrierSlot, order.CarrierGeneration);
+        var merchant = new CharacterId(order.MerchantSlot, order.MerchantGeneration);
+        completed = LocalProcurement.TryBuy(world, carrier, merchant, order.ShopBuilding, order.Item, order.Units,
+            order.UnitPrice, order.CounterRange);
+        if (completed)
+            log($"Procurement delivered to carrier {carrier}: {order.Units} {order.Item} at {order.UnitPrice} cats each; tick {world.Tick}.");
+    }
+
+    public void Write(Stream stream) => stream.WriteByte(completed ? (byte)1 : (byte)0);
+    public void Read(Stream stream) => completed = stream.ReadByte() == 1;
+    public void Hash(ref StateHasher hasher) => hasher.Add(completed ? 1 : 0);
+}
