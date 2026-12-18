@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Meitou.Data.Ui;
 using Meitou.Modding;
 using Meitou.Simulation;
@@ -6,7 +7,9 @@ using Meitou.Simulation;
 namespace LivingEconomyBridge.Meitou;
 
 internal sealed record PorterOrderCommand(CharacterId Buyer, int Quantity, int AtCounter, int AtWarehouse, long Quote) : SimCommand;
-internal sealed record PorterOffer(ShelfAvailability Stock, long Revision, string Note);
+internal sealed record PorterClaimCommand(CharacterId Buyer, long OrderId) : SimCommand;
+internal sealed record PorterOffer(ShelfAvailability Stock, long Revision, string Note,
+    IReadOnlyDictionary<CharacterId, ShelfOrderView>? Waiting = null);
 
 internal static class ScopedShopPorterUi
 {
@@ -19,7 +22,7 @@ internal static class ScopedShopPorterUi
             if (status.Offer is not null && ui.Button(window, area, "Бинты: заказ"))
                 context.Interface.OpenWindow(window);
         });
-        context.MeitouUi.AddPanel(window, new MeitouPanelOptions("Заказ у торговца", Width: 390, Height: 192), (ctx, ui, area) =>
+        context.MeitouUi.AddPanel(window, new MeitouPanelOptions("Заказ у торговца", Width: 390, Height: settings.PickupSite is null ? 192 : 222), (ctx, ui, area) =>
         {
             float x = area.X + 10, y = area.Y + 8;
             var offer = status.Offer;
@@ -37,6 +40,9 @@ internal static class ScopedShopPorterUi
                     disabled: units > stock.Total || ctx.Lead is not { IsPlayer: true }) && ctx.Lead is { IsPlayer: true } buyer)
                 ctx.Enqueue(new PorterOrderCommand(buyer.Id, units, stock.AtCounter, stock.AtWarehouse, offer.Revision) { Tick = ctx.Snapshot.Tick });
             ui.Text(offer.Note, x, y + 147);
+            if (ctx.Lead is { IsPlayer: true } claimant && offer.Waiting?.TryGetValue(claimant.Id, out var ready) == true &&
+                ui.Button("claim", new UiRect(x, y + 168, 205, 26), $"Забрать из ящика: {ready.AtPickup}"))
+                ctx.Enqueue(new PorterClaimCommand(claimant.Id, ready.Id) { Tick = ctx.Snapshot.Tick });
         });
     }
 }

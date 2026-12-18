@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using System.Security.Cryptography;
@@ -16,7 +15,7 @@ using Meitou.Simulation.Production;
 namespace LivingEconomyBridge.Meitou;
 
 internal sealed record ShopPorterSettings(string SaveFolder, string CounterSite, string WarehouseSite, string Item,
-    ulong Porter, int Capacity, int RefillAt, int Batch, float AccessRange, ulong Seller = 0, long UnitPrice = 0);
+    ulong Porter, int Capacity, int RefillAt, int Batch, float AccessRange, ulong Seller = 0, long UnitPrice = 0, string? PickupSite = null, int WarehouseReserve = 0);
 
 internal sealed class ShopPorterStatus
 {
@@ -53,20 +52,25 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
                 set.Capacity is <= 0 or > 1000 || set.RefillAt < 0 || set.RefillAt >= set.Capacity ||
                 set.Batch <= 0 || set.Batch > set.Capacity ||
                 (set.Seller == 0 ? set.UnitPrice != 0 : set.Seller == set.Porter || set.UnitPrice is <= 0 or > 100000) ||
+                (set.PickupSite is { } pickup && (set.Seller == 0 || string.IsNullOrWhiteSpace(pickup) ||
+                    pickup == set.CounterSite || pickup == set.WarehouseSite)) ||
+                set.WarehouseReserve is < 0 or > 10000 ||
                 !float.IsFinite(set.AccessRange) || set.AccessRange is <= 0 or > 200)
                 throw new InvalidDataException("Expected one explicit QA save, two storage sites and one vanilla item.");
 
             var status = new ShopPorterStatus();
-            var keyData = set.Seller == 0 ? JsonSerializer.SerializeToUtf8Bytes(new { set.SaveFolder, set.CounterSite,
+            var keyData = set.WarehouseReserve == 0 && set.Seller == 0 ? JsonSerializer.SerializeToUtf8Bytes(new { set.SaveFolder, set.CounterSite,
                 set.WarehouseSite, set.Item, set.Porter, set.Capacity, set.RefillAt, set.Batch, set.AccessRange })
-                : JsonSerializer.SerializeToUtf8Bytes(set);
+                : set.WarehouseReserve == 0 && set.PickupSite is null ? JsonSerializer.SerializeToUtf8Bytes(new { set.SaveFolder, set.CounterSite,
+                    set.WarehouseSite, set.Item, set.Porter, set.Capacity, set.RefillAt, set.Batch, set.AccessRange,
+                    set.Seller, set.UnitPrice }) : JsonSerializer.SerializeToUtf8Bytes(set);
             string key = Convert.ToHexString(SHA256.HashData(keyData).AsSpan(0, 16));
             context.AddConsoleCommand("leb-porter", "leb-porter",
                 "Show the physical counter and warehouse for the QA porter.", _ => status.Text);
             if (set.Seller != 0)
                 ScopedShopPorterUi.Register(context, set, status);
             context.AddSystem("shop-porter-" + key, _ => new ScopedShopPorter(set,
-                new ShopPorterLedger(set.Item, set.Porter, set.Capacity, set.RefillAt), status, context.Log), SystemAnchor.End);
+                new ShopPorterLedger(set.Item, set.Porter, set.Capacity, set.RefillAt, set.WarehouseReserve), status, context.Log), SystemAnchor.End);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
@@ -92,7 +96,7 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
         if (Orders)
         {
             status.Offer = Seller(world) is { } seller && Stock(world, seller.Id, out var cs, out var ws)
-                ? new PorterOffer(ledger.View(cs, ws), revision, orderNote) : null;
+                ? new PorterOffer(ledger.View(cs, ws), revision, orderNote, PickupOffers(world)) : null;
         }
         var carrier = world.LastingIds.Find(new LastingId(settings.Porter));
         var characters = world.Characters;
@@ -111,7 +115,7 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
             return;
         }
 
-        if (Orders && ledger.RefillInTransit == 0 && ProcessOrder(world, carrier, slot, cargo, warehouse))
+        if (Orders && ledger.RefillInTransit == 0 && ProcessOrder(world, slot, cargo, warehouse))
             return;
 
         if (ledger.RefillInTransit == 0 && ledger.DesiredRefill(shelf, store) <= 0)
@@ -179,6 +183,10 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
         {
             writer.Write(o.Id); writer.Write(o.Customer); writer.Write(o.UnitPrice);
             writer.Write(o.AtCounter); writer.Write(o.AtWarehouse); writer.Write(o.InTransit);
+            if (settings.PickupSite is not null)
+            {
+                writer.Write(o.AtPickup); writer.Write(o.PickupDeadline); writer.Write(o.Returning ? (byte)1 : (byte)0);
+            }
         }
     }
 
@@ -195,7 +203,8 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
             var rows = new ShelfOrderView[n];
             for (int i = 0; i < n; i++)
                 rows[i] = new(reader.ReadInt64(), reader.ReadUInt64(), reader.ReadInt64(), reader.ReadInt32(),
-                    reader.ReadInt32(), reader.ReadInt32());
+                    reader.ReadInt32(), reader.ReadInt32(), settings.PickupSite is null ? 0 : reader.ReadInt32(),
+                    settings.PickupSite is null ? 0 : reader.ReadInt64(), settings.PickupSite is not null && ReadReturning(reader));
             corrupt = reader.BaseStream.ReadByte() != -1 || !ledger.Restore(new ShelfPorterState(lastOrder, rows, inTransit));
             revision = lastOrder;
         }
@@ -207,6 +216,13 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
         if (corrupt)
             status.Text = "QA porter disabled: malformed saved shipment state.";
     }
+
+    private static bool ReadReturning(BinaryReader reader) => reader.ReadByte() switch
+    {
+        0 => false,
+        1 => true,
+        _ => throw new InvalidDataException("Invalid pickup return flag.")
+    };
 
     public void Hash(ref StateHasher hasher)
     {
@@ -221,6 +237,10 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
         {
             hasher.Add((ulong)o.Id); hasher.Add(o.Customer); hasher.Add((ulong)o.UnitPrice);
             hasher.Add(o.AtCounter); hasher.Add(o.AtWarehouse); hasher.Add(o.InTransit);
+            if (settings.PickupSite is not null)
+            {
+                hasher.Add(o.AtPickup); hasher.Add((ulong)o.PickupDeadline); hasher.Add(o.Returning ? 1 : 0);
+            }
         }
     }
 }

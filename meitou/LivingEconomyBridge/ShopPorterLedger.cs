@@ -11,7 +11,7 @@ public readonly record struct ShelfAvailability(int AtCounter, int AtWarehouse)
 }
 
 public readonly record struct ShelfOrderView(long Id, ulong Customer, long UnitPrice,
-    int AtCounter, int AtWarehouse, int InTransit);
+    int AtCounter, int AtWarehouse, int InTransit, int AtPickup = 0, long PickupDeadline = 0, bool Returning = false);
 public readonly record struct ShelfPorterState(long LastOrder, ShelfOrderView[] Active, int RefillInTransit);
 
 // One shop, one SKU and one designated porter. Invoke only from a serial simulation phase.
@@ -25,11 +25,17 @@ public sealed class ShopPorterLedger
     private long? cargoOrder;
 
     public ShopPorterLedger(string item, ulong porter, int shelfCapacity, int refillAt)
+        : this(item, porter, shelfCapacity, refillAt, 0) { }
+
+    public ShopPorterLedger(string item, ulong porter, int shelfCapacity, int refillAt, int warehouseReserve)
     {
         if (string.IsNullOrWhiteSpace(item))
             throw new ArgumentException("Expected a stable item record ID.", nameof(item));
         if (porter == 0 || shelfCapacity <= 0 || refillAt < 0 || refillAt >= shelfCapacity)
             throw new ArgumentOutOfRangeException(nameof(refillAt), "Expected a porter and a low-water mark below shelf capacity.");
+        if (warehouseReserve < 0)
+            throw new ArgumentOutOfRangeException(nameof(warehouseReserve));
+        WarehouseReserve = warehouseReserve;
         Item = item;
         Porter = porter;
         ShelfCapacity = shelfCapacity;
@@ -41,6 +47,7 @@ public sealed class ShopPorterLedger
     public int ShelfCapacity { get; }
     public int RefillAt { get; }
     public int RefillInTransit => refill;
+    public int WarehouseReserve { get; }
 
     public ShelfAvailability View(Inventory shelf, Inventory warehouse)
     {
@@ -48,7 +55,7 @@ public sealed class ShopPorterLedger
             return default;
         return new ShelfAvailability(
             (int)Math.Max(0, Count(shelf) - ReservedCounter()),
-            (int)Math.Max(0, Count(warehouse) - ReservedWarehouse()));
+            (int)Math.Max(0, Count(warehouse) - WarehouseReserve - ReservedWarehouse()));
     }
 
     public ShelfOrderView? Order(long id) => orders.TryGetValue(id, out var o) ? o : null;
@@ -72,12 +79,12 @@ public sealed class ShopPorterLedger
     public int CollectOrder(long id, ulong porter, Inventory warehouse, Inventory cargo, int limit)
     {
         if (porter != Porter || refill != 0 || (cargoOrder.HasValue && cargoOrder != id) ||
-            !orders.TryGetValue(id, out var o) || limit <= 0 || Count(cargo) != o.InTransit)
+            !orders.TryGetValue(id, out var o) || o.Returning || limit <= 0 || Count(cargo) != o.InTransit)
             return 0;
         if (orders.Values.FirstOrDefault(x => x.AtWarehouse > 0).Id != id && cargoOrder != id)
             return 0;
 
-        int moved = Move(warehouse, cargo, Math.Min(o.AtWarehouse, limit));
+        int moved = Move(warehouse, cargo, Math.Min(Math.Min(o.AtWarehouse, limit), Math.Max(0, Count(warehouse) - WarehouseReserve)));
         if (moved != 0)
         {
             cargoOrder = id;
@@ -99,13 +106,83 @@ public sealed class ShopPorterLedger
     public int HandOffCargo(long id, ulong customer, ulong porter, Inventory cargo, Inventory destination,
         int limit, ref long buyerMoney, ref long sellerMoney)
     {
-        if (porter != Porter || cargoOrder != id || !TryCustomer(id, customer, out var o) || Count(cargo) != o.InTransit)
+        if (porter != Porter || cargoOrder != id || !TryCustomer(id, customer, out var o) || o.Returning || Count(cargo) != o.InTransit)
             return 0;
         int moved = PaidMove(cargo, destination, Math.Min(o.InTransit, limit), o.UnitPrice, ref buyerMoney, ref sellerMoney);
         var remaining = o with { InTransit = o.InTransit - moved };
         if (remaining.InTransit == 0)
             cargoOrder = null;
         Store(remaining);
+        return moved;
+    }
+
+    // The box is dedicated to these orders. If someone loots or adds this SKU, stop
+    // selling from it rather than attributing one customer's stock to another.
+    public bool PickupMatches(Inventory pickup) => (long)Count(pickup) == orders.Values.Sum(x => (long)x.AtPickup);
+
+    public int StagePickup(long id, ulong porter, Inventory cargo, Inventory pickup, int limit) =>
+        StagePickup(id, porter, cargo, pickup, limit, 0);
+
+    public int StagePickup(long id, ulong porter, Inventory cargo, Inventory pickup, int limit, long pickupDeadline)
+    {
+        if (porter != Porter || cargoOrder != id || !orders.TryGetValue(id, out var o) || o.Returning || pickupDeadline < 0 ||
+            Count(cargo) != o.InTransit || !PickupMatches(pickup))
+            return 0;
+        int moved = Move(cargo, pickup, Math.Min(o.InTransit, limit));
+        var remaining = o with
+        {
+            InTransit = o.InTransit - moved, AtPickup = o.AtPickup + moved,
+            PickupDeadline = moved > 0 && o.PickupDeadline == 0 ? pickupDeadline : o.PickupDeadline
+        };
+        if (remaining.InTransit == 0)
+            cargoOrder = null;
+        Store(remaining);
+        return moved;
+    }
+
+    public int HandOffPickup(long id, ulong customer, Inventory pickup, Inventory destination,
+        int limit, ref long buyerMoney, ref long sellerMoney) =>
+        HandOffPickup(id, customer, pickup, destination, limit, ref buyerMoney, ref sellerMoney, 0);
+
+    public int HandOffPickup(long id, ulong customer, Inventory pickup, Inventory destination,
+        int limit, ref long buyerMoney, ref long sellerMoney, long now)
+    {
+        if (!TryCustomer(id, customer, out var o) || o.Returning || PickupExpired(o, now) || !PickupMatches(pickup))
+            return 0;
+        int moved = PaidMove(pickup, destination, Math.Min(o.AtPickup, limit), o.UnitPrice, ref buyerMoney, ref sellerMoney);
+        int left = o.AtPickup - moved;
+        Store(o with { AtPickup = left, PickupDeadline = left == 0 ? 0 : o.PickupDeadline });
+        return moved;
+    }
+
+    public static bool PickupExpired(ShelfOrderView order, long now) =>
+        order.PickupDeadline > 0 && now >= order.PickupDeadline && order.AtPickup > 0 &&
+        order.AtCounter == 0 && order.AtWarehouse == 0 && order.InTransit == 0;
+
+    public int CollectExpiredPickup(long id, ulong porter, Inventory pickup, Inventory cargo, int limit, long now)
+    {
+        if (porter != Porter || refill != 0 || cargoOrder.HasValue || Count(cargo) != 0 ||
+            !orders.TryGetValue(id, out var order) || !PickupExpired(order, now) || !PickupMatches(pickup))
+            return 0;
+        int moved = Move(pickup, cargo, Math.Min(order.AtPickup, limit));
+        if (moved > 0)
+        {
+            cargoOrder = id;
+            orders[id] = order with { AtPickup = order.AtPickup - moved, InTransit = moved, Returning = true };
+        }
+        return moved;
+    }
+
+    public int DeliverExpiredPickup(long id, ulong porter, Inventory cargo, Inventory warehouse)
+    {
+        if (porter != Porter || cargoOrder != id || !orders.TryGetValue(id, out var order) ||
+            !order.Returning || Count(cargo) != order.InTransit)
+            return 0;
+        int moved = Move(cargo, warehouse, order.InTransit);
+        int remaining = order.InTransit - moved;
+        if (remaining == 0)
+            cargoOrder = null;
+        Store(order with { InTransit = remaining, Returning = remaining != 0 });
         return moved;
     }
 
@@ -140,8 +217,8 @@ public sealed class ShopPorterLedger
     {
         if (porter != Porter || (refill == 0 && !cargoOrder.HasValue))
             return false;
-        if (cargoOrder is long id)
-            orders.Remove(id);
+        if (cargoOrder is long id && orders.TryGetValue(id, out var order))
+            Store(order with { InTransit = 0, AtWarehouse = 0, AtCounter = 0, Returning = false });
         cargoOrder = null;
         refill = 0;
         return true;
@@ -149,21 +226,21 @@ public sealed class ShopPorterLedger
 
     public bool Cancel(long id, ulong customer)
     {
-        if (!TryCustomer(id, customer, out var o) || o.InTransit != 0)
+        if (!TryCustomer(id, customer, out var o) || o.InTransit != 0 || o.AtPickup != 0)
             return false;
         return orders.Remove(id);
     }
 
     public int ReturnCargo(long id, ulong customer, ulong porter, Inventory cargo, Inventory warehouse)
     {
-        if (porter != Porter || cargoOrder != id || !TryCustomer(id, customer, out var o) || Count(cargo) != o.InTransit)
+        if (porter != Porter || cargoOrder != id || !TryCustomer(id, customer, out var o) || o.Returning || Count(cargo) != o.InTransit)
             return 0;
         int moved = Move(cargo, warehouse, o.InTransit);
         int transit = o.InTransit - moved;
         if (transit == 0)
         {
             cargoOrder = null;
-            orders.Remove(id);
+            Store(o with { InTransit = 0, AtWarehouse = 0, AtCounter = 0 });
         }
         else
             orders[id] = o with { InTransit = transit };
@@ -184,8 +261,9 @@ public sealed class ShopPorterLedger
         foreach (var o in input.Active)
         {
             if (o.Id <= 0 || o.Id > input.LastOrder || o.Customer == 0 || o.Customer == Porter ||
-                o.UnitPrice <= 0 || o.AtCounter < 0 || o.AtWarehouse < 0 || o.InTransit < 0 ||
-                (long)o.AtCounter + o.AtWarehouse + o.InTransit is <= 0 or > int.MaxValue)
+                o.UnitPrice <= 0 || o.AtCounter < 0 || o.AtWarehouse < 0 || o.InTransit < 0 || o.AtPickup < 0 || o.PickupDeadline < 0 ||
+                (o.Returning && (o.InTransit == 0 || o.AtWarehouse != 0 || o.AtCounter != 0 || o.PickupDeadline == 0)) ||
+                (long)o.AtCounter + o.AtWarehouse + o.InTransit + o.AtPickup is <= 0 or > int.MaxValue)
                 return false;
             if (o.InTransit > 0)
             {
@@ -208,7 +286,7 @@ public sealed class ShopPorterLedger
 
     private void Store(ShelfOrderView o)
     {
-        if (o.AtCounter == 0 && o.AtWarehouse == 0 && o.InTransit == 0)
+        if (o.AtCounter == 0 && o.AtWarehouse == 0 && o.InTransit == 0 && o.AtPickup == 0)
             orders.Remove(o.Id);
         else
             orders[o.Id] = o;
