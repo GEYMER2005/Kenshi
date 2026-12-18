@@ -69,6 +69,8 @@ if ($resume.Invoke($system, @('C:/QA/Bridge-QA-Followup'))) {
     throw 'An unrelated QA save must not start a fresh order.'
 }
 $testCases = @(
+    @{ Input = [byte[]](0, 2, 0, 0, 0, 37, 0, 0, 0, 0, 0, 0, 0); Expected = '0,2,0,0,0,37,0,0,0,0,0,0,0'; CanResume = $true }
+    @{ Input = [byte[]](0, 2, 0, 0, 0, 37, 0); Expected = '1,0,0,0,0' }
     @{ Input = [byte[]](0, 2, 0, 0, 0); Expected = '0,2,0,0,0'; CanResume = $true }
     @{ Input = [byte[]](1); Expected = '1,0,0,0,0' }
     @{ Input = [byte[]](0, 1, 0); Expected = '1,0,0,0,0' }

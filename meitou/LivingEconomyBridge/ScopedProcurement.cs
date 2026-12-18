@@ -55,6 +55,7 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
     private bool enabled;
     private bool completed;
     private int inTransit;
+    private LastingId carrierInTransit;
     private LocalPurchaseResult? lastResult;
 
     public void Ready(World world, bool fromSave)
@@ -80,11 +81,15 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         var carrier = new CharacterId(order.CarrierSlot, order.CarrierGeneration);
         if (inTransit > 0 && order.DestinationSite is { } site && order.UnloadRange is float range)
         {
-            int arrived = LocalProcurementDelivery.Advance(world, carrier, site, order.Item, inTransit, range);
+            if (carrierInTransit.IsNone || world.LastingIds.Find(carrierInTransit) is not { IsNone: false } restoredCarrier)
+                return;
+            int arrived = LocalProcurementDelivery.Advance(world, restoredCarrier, site, order.Item, inTransit, range);
             if (arrived > 0)
             {
                 inTransit -= arrived;
                 completed = inTransit == 0;
+                if (completed)
+                    carrierInTransit = default;
                 log($"Procurement unloaded at {site}: {arrived} {order.Item}; remaining {inTransit}; tick {world.Tick}.");
             }
             return;
@@ -92,7 +97,10 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         var result = LocalProcurement.Buy(world, carrier, order.ShopBuilding, order.Item, order.Units,
             order.UnitPrice, order.CounterRange, out int purchased, order.TargetCargoUnits, order.DestinationSite);
         if (result == LocalPurchaseResult.Delivered && order.UnloadRange.HasValue)
+        {
             inTransit = purchased;
+            carrierInTransit = world.LastingIds.GetOrGive(carrier);
+        }
         completed = result == LocalPurchaseResult.TargetStockMet ||
             (result == LocalPurchaseResult.Delivered && inTransit == 0);
         if (result == LocalPurchaseResult.Delivered)
@@ -109,6 +117,8 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
         writer.Write(completed);
         writer.Write(inTransit);
+        if (!carrierInTransit.IsNone)
+            writer.Write(carrierInTransit.Value);
     }
 
     public void Read(Stream stream)
@@ -117,11 +127,18 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         Span<byte> count = stackalloc byte[sizeof(int)];
         int length = stream.ReadAtLeast(count, count.Length, throwOnEndOfStream: false);
         inTransit = length == count.Length ? BinaryPrimitives.ReadInt32LittleEndian(count) : 0;
+        Span<byte> identity = stackalloc byte[sizeof(ulong)];
+        int identityLength = stream.ReadAtLeast(identity, identity.Length, throwOnEndOfStream: false);
+        carrierInTransit = identityLength == identity.Length
+            ? new LastingId(BinaryPrimitives.ReadUInt64LittleEndian(identity)) : default;
         if (state is < 0 or > 1 || (length != 0 && length != count.Length) ||
-            inTransit < 0 || inTransit > order.Units || (state == 1 && inTransit != 0))
+            (identityLength != 0 && identityLength != identity.Length) ||
+            inTransit < 0 || inTransit > order.Units || (state == 1 && inTransit != 0) ||
+            (identityLength != 0 && (inTransit == 0 || carrierInTransit.IsNone)))
         {
             completed = true;
             inTransit = 0;
+            carrierInTransit = default;
             log("Procurement order disabled: invalid saved delivery state.");
             return;
         }
@@ -132,5 +149,6 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
     {
         hasher.Add(completed ? 1 : 0);
         hasher.Add(inTransit);
+        hasher.Add(carrierInTransit.Value);
     }
 }
