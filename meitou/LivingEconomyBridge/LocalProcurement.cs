@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Numerics;
+using Meitou.Data.Fcs;
 using Meitou.Simulation;
 using Meitou.Simulation.Items;
 using Meitou.Simulation.Trading;
@@ -30,8 +31,14 @@ public static class LocalProcurement
 {
     public static LocalPurchaseResult Buy(World world, CharacterId carrier, string shopBuilding,
         string itemRecord, int units, long quotedUnitPrice, float counterRange, int? targetCargoUnits = null,
-        string? destinationSite = null)
+        string? destinationSite = null) =>
+        Buy(world, carrier, shopBuilding, itemRecord, units, quotedUnitPrice, counterRange, out _, targetCargoUnits, destinationSite);
+
+    internal static LocalPurchaseResult Buy(World world, CharacterId carrier, string shopBuilding,
+        string itemRecord, int units, long quotedUnitPrice, float counterRange, out int purchasedUnits,
+        int? targetCargoUnits, string? destinationSite)
     {
+        purchasedUnits = 0;
         var characters = world.Characters;
         if (!float.IsFinite(counterRange) || counterRange <= 0 || units <= 0 ||
             quotedUnitPrice <= 0 || targetCargoUnits is <= 0 ||
@@ -47,8 +54,8 @@ public static class LocalProcurement
             {
                 if (world.Buildings.Find(destinationSite) is not { Complete: true } building ||
                     building.Owner != buyer.Faction ||
-                    world.Machines.Find(destinationSite)?.Storage is not { } storage ||
-                    ReferenceEquals(storage, cargo))
+                    world.Machines.Find(destinationSite) is not { Storage: { } storage } machine ||
+                    ReferenceEquals(storage, cargo) || !machine.Data.Accepts(itemRecord, FcsRecordType.Item))
                     return LocalPurchaseResult.DestinationUnavailable;
 
                 target = MissingCargoUnits(storage, itemRecord, target);
@@ -91,6 +98,7 @@ public static class LocalProcurement
 
         buyerSquad.Money = buyerFunds;
         sellerSquad.Money = sellerFunds;
+        purchasedUnits = units;
         return LocalPurchaseResult.Delivered;
     }
 

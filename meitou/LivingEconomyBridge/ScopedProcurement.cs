@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -9,7 +10,7 @@ namespace LivingEconomyBridge.Meitou;
 
 internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot, int CarrierGeneration,
     string ShopBuilding, string Item, int Units, long UnitPrice,
-    float CounterRange, int? TargetCargoUnits = null, string? DestinationSite = null)
+    float CounterRange, int? TargetCargoUnits = null, string? DestinationSite = null, float? UnloadRange = null)
 {
     internal static void Register(ModContext context)
     {
@@ -32,6 +33,8 @@ internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot
                 order.TargetCargoUnits is <= 0 ||
                 (order.DestinationSite is not null &&
                     (string.IsNullOrWhiteSpace(order.DestinationSite) || order.TargetCargoUnits is null)) ||
+                (order.UnloadRange is float unload &&
+                    (order.DestinationSite is null || !float.IsFinite(unload) || unload <= 0)) ||
                 !float.IsFinite(order.CounterRange) || order.CounterRange <= 0)
                 throw new InvalidDataException("Expected a complete order for one Bridge QA save.");
 
@@ -51,6 +54,7 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
 {
     private bool enabled;
     private bool completed;
+    private int inTransit;
     private LocalPurchaseResult? lastResult;
 
     public void Ready(World world, bool fromSave)
@@ -66,9 +70,23 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
             return;
 
         var carrier = new CharacterId(order.CarrierSlot, order.CarrierGeneration);
+        if (inTransit > 0 && order.DestinationSite is { } site && order.UnloadRange is float range)
+        {
+            int arrived = LocalProcurementDelivery.Advance(world, carrier, site, order.Item, inTransit, range);
+            if (arrived > 0)
+            {
+                inTransit -= arrived;
+                completed = inTransit == 0;
+                log($"Procurement unloaded at {site}: {arrived} {order.Item}; remaining {inTransit}; tick {world.Tick}.");
+            }
+            return;
+        }
         var result = LocalProcurement.Buy(world, carrier, order.ShopBuilding, order.Item, order.Units,
-            order.UnitPrice, order.CounterRange, order.TargetCargoUnits, order.DestinationSite);
-        completed = result is LocalPurchaseResult.Delivered or LocalPurchaseResult.TargetStockMet;
+            order.UnitPrice, order.CounterRange, out int purchased, order.TargetCargoUnits, order.DestinationSite);
+        if (result == LocalPurchaseResult.Delivered && order.UnloadRange.HasValue)
+            inTransit = purchased;
+        completed = result == LocalPurchaseResult.TargetStockMet ||
+            (result == LocalPurchaseResult.Delivered && inTransit == 0);
         if (result == LocalPurchaseResult.Delivered)
             log($"Procurement delivered to carrier {carrier}: {order.Item} at {order.UnitPrice} cats each; tick {world.Tick}.");
         else if (result == LocalPurchaseResult.TargetStockMet)
@@ -78,7 +96,33 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         lastResult = result;
     }
 
-    public void Write(Stream stream) => stream.WriteByte(completed ? (byte)1 : (byte)0);
-    public void Read(Stream stream) => completed = stream.ReadByte() == 1;
-    public void Hash(ref StateHasher hasher) => hasher.Add(completed ? 1 : 0);
+    public void Write(Stream stream)
+    {
+        using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+        writer.Write(completed);
+        writer.Write(inTransit);
+    }
+
+    public void Read(Stream stream)
+    {
+        int state = stream.ReadByte();
+        Span<byte> count = stackalloc byte[sizeof(int)];
+        int length = stream.ReadAtLeast(count, count.Length, throwOnEndOfStream: false);
+        inTransit = length == count.Length ? BinaryPrimitives.ReadInt32LittleEndian(count) : 0;
+        if (state is < 0 or > 1 || (length != 0 && length != count.Length) ||
+            inTransit < 0 || inTransit > order.Units || (state == 1 && inTransit != 0))
+        {
+            completed = true;
+            inTransit = 0;
+            log("Procurement order disabled: invalid saved delivery state.");
+            return;
+        }
+        completed = state == 1;
+    }
+
+    public void Hash(ref StateHasher hasher)
+    {
+        hasher.Add(completed ? 1 : 0);
+        hasher.Add(inTransit);
+    }
 }
