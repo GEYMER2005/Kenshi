@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using Meitou.Simulation;
+using Meitou.Simulation.Items;
 using Meitou.Simulation.Trading;
 
 namespace LivingEconomyBridge.Meitou;
@@ -39,12 +40,9 @@ public static class LocalProcurement
             return LocalPurchaseResult.CarrierUnavailable;
         if (targetCargoUnits is int target)
         {
-            long onHand = cargo.Items.Where(item => item.Record == itemRecord).Sum(item => (long)item.Quantity);
-            if (cargo.Backpack?.Contents is { } bag)
-                onHand += bag.Items.Where(item => item.Record == itemRecord).Sum(item => (long)item.Quantity);
-            if (onHand >= target)
+            units = Math.Min(units, MissingCargoUnits(cargo, itemRecord, target));
+            if (units == 0)
                 return LocalPurchaseResult.TargetStockMet;
-            units = (int)Math.Min(units, target - onHand);
         }
         if (world.Squads.Find(buyer.SquadId) is not { } buyerSquad ||
             world.Squads.All.Where(squad => squad.Shop?.Building == shopBuilding).Take(2).ToArray()
@@ -81,5 +79,13 @@ public static class LocalProcurement
         buyerSquad.Money = buyerFunds;
         sellerSquad.Money = sellerFunds;
         return LocalPurchaseResult.Delivered;
+    }
+
+    internal static int MissingCargoUnits(Inventory cargo, string itemRecord, int target)
+    {
+        long onHand = cargo.Items.Where(item => item.Record == itemRecord).Sum(item => (long)item.Quantity);
+        if (cargo.Backpack?.Contents is { } bag)
+            onHand += bag.Items.Where(item => item.Record == itemRecord).Sum(item => (long)item.Quantity);
+        return (int)Math.Max(0, target - onHand);
     }
 }

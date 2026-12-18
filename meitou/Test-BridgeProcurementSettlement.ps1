@@ -43,3 +43,15 @@ if (!$purchase::TryPurchase($stock, $lot, $secondCargo, 1, 20, 20, [ref]$buyer, 
     throw 'The final unit was not transferred exactly once.'
 }
 Write-Output 'Verified: capacity, stale price and insufficient funds reject cleanly; accepted purchases conserve goods and money.'
+
+$missing = [LivingEconomyBridge.Meitou.LocalProcurement].GetMethod('MissingCargoUnits', [Reflection.BindingFlags]'Static,NonPublic')
+$backpack = [Meitou.Simulation.Items.ItemInstance]::new()
+$backpack.Record = 'qa-backpack'
+$backpack.Section = 'backpack_attach'
+$backpack.Contents = $secondCargo
+$cargo.Items.Add($backpack)
+if ($missing.Invoke($null, @($cargo, $lot.Record, 3)) -ne 1 -or
+    $missing.Invoke($null, @($cargo, $lot.Record, 2)) -ne 0) {
+    throw 'Expected the carrier to have one unit in its main grid and one in its equipped backpack.'
+}
+Write-Output 'Verified: a carrier with one unit in each inventory is short one unit at target three and none at target two.'
