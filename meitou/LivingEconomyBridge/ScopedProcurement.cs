@@ -94,7 +94,8 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
 
     public void SlowWorld(World world)
     {
-        if (!enabled || completed || world.Tick % 300 != 0)
+        bool slow = world.Tick % 300 == 0;
+        if (!enabled || completed || (!slow && (inTransit == 0 || world.Tick % 15 != 0)))
             return;
 
         var carrier = order.StableCarrier == 0
@@ -104,7 +105,7 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         {
             if (carrierInTransit.IsNone)
                 return;
-            if (route is not null && route.ConfirmedLost(world, carrierInTransit, order.Item))
+            if (slow && route is not null && route.ConfirmedLost(world, carrierInTransit, order.Item))
             {
                 log($"Procurement stopped: confirmed loss of {inTransit} units in transit; warehouse unchanged.");
                 inTransit = 0;
@@ -117,16 +118,22 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
             var restoredCarrier = world.LastingIds.Find(carrierInTransit);
             if (restoredCarrier.IsNone)
             {
-                if (route is not null) DeliveryNote(world, site, route.Unloaded(world, carrierInTransit, order.Item));
+                if (slow && route is not null) DeliveryNote(world, site, route.Unloaded(world, carrierInTransit, order.Item));
                 return;
             }
 
             var depot = world.Machines.Find(site);
             if (route is not null && depot is null)
             {
-                DeliveryNote(world, site, route.Loaded(world, restoredCarrier, carrierInTransit, order.Item, depotLoaded: false));
+                if (slow) DeliveryNote(world, site, route.Loaded(world, restoredCarrier, carrierInTransit, order.Item, depotLoaded: false));
                 return;
             }
+
+            // Capture the short unloading window before the NPC returns to its routine.
+            // Out-of-range movement and off-screen routing retain the slower cadence.
+            if (!slow && (depot is null || !world.Characters.TryResolveNext(restoredCarrier, out int deliverySlot) ||
+                System.Numerics.Vector3.DistanceSquared(world.Characters.Next[deliverySlot].Position, depot.Position) > range * range))
+                return;
 
             // Even when a native stand-in arrived, only the real, loaded carrier may unload.
             int arrived = LocalProcurementDelivery.Advance(world, restoredCarrier, site, order.Item, inTransit, range, out var reason);

@@ -11,6 +11,33 @@ foreach ($name in 'Meitou.Core.dll', 'Meitou.Data.dll', 'Meitou.Simulation.dll',
 }
 $assembly = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $BridgeAssembly).Path)
 
+
+# A seated NPC is not AmIdle, but ordinary rest is interruptible for the designated freight carrier.
+$walk = $assembly.GetType('LivingEconomyBridge.Meitou.LocalProcurementDelivery', $true).GetMethod('CanStartWalk', [Reflection.BindingFlags]'Static,NonPublic')
+$walker = [Meitou.Simulation.CharacterCold]::new()
+$walker.AmIdle = $false
+$seated = [Meitou.Simulation.Movement.CharacterTask]::Rest
+if (!$walk.Invoke($null, @($walker, $seated))) { throw 'An unassigned seated carrier must be able to leave for freight.' }
+foreach ($held in [Meitou.Simulation.Locks.HeldState]::Bed, [Meitou.Simulation.Locks.HeldState]::Imprisoned) {
+    $walker.InSomething = $held
+    if ($walk.Invoke($null, @($walker, $seated))) { throw 'Freight must not pull a carrier out of a bed or custody.' }
+}
+$walker.InSomething = [Meitou.Simulation.Locks.HeldState]::None
+$walker.InCombat = $true
+if ($walk.Invoke($null, @($walker, $seated))) { throw 'Freight must leave combat alone.' }
+$walker.InCombat = $false
+$walker.Fleeing = $true
+if ($walk.Invoke($null, @($walker, $seated))) { throw 'Freight must not stop flight.' }
+$walker.Fleeing = $false
+$walker.AmIdle = $true  # stale health cache must not take over a current walking task
+if ($walk.Invoke($null, @($walker, [Meitou.Simulation.Movement.CharacterTask]::GoTo))) {
+    throw 'Freight must not replace a walk based on a stale AmIdle flag.'
+}
+$walker.Running = [Meitou.Simulation.Ai.RunningTask]::new($seated, [Meitou.Data.Gameplay.Ai.TaskType]::Rest,
+    [Meitou.Simulation.Ai.TaskSource]::Order, -1, [Meitou.Simulation.CharacterId]::None, $null, 1)
+if ($walk.Invoke($null, @($walker, $seated))) { throw 'Freight must not replace another rest order.' }
+Write-Output 'Verified: voluntary sitting does not stall freight; active tasks, beds and custody are respected.'
+
 $stock = [Meitou.Simulation.Items.Inventory]::new(1, 1)
 $cargo = [Meitou.Simulation.Items.Inventory]::new(1, 1)
 $lot = [Meitou.Simulation.Items.ItemInstance]::new()
@@ -230,8 +257,11 @@ if ($world.LastingIds.Find([Meitou.Simulation.LastingId]::new($identity)) -ne $c
 }
 $squad.Leader=$carrier; $platoon.SquadId=9
 $platoon.State=[Meitou.Simulation.Factions.PlatoonState]::Loaded
+$ticks = $world.GetType().GetProperty('Tick')
+$ticks.SetValue($world, [long]15)
+$restored.SlowWorld($world)  # critical: arrive just after the slower dispatch scan
 $restored.SlowWorld($world)
-$restored.SlowWorld($world)
+$ticks.SetValue($world, [long]0)
 if ($machine.Storage.Items.Count -ne 1 -or $machine.Storage.Items[0].Quantity -ne 1 -or
     $cold.Inventory.Items.Count -ne 0 -or $squad.Money -ne 99 -or $platoon.Held) {
     throw 'Returned caravan duplicated goods, charged twice, or did not release its own hold.'

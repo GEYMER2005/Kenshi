@@ -5,6 +5,9 @@ using Meitou.Data.Fcs;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Simulation;
 using Meitou.Simulation.Ai;
+using Meitou.Simulation.Locks;
+using Meitou.Simulation.Movement;
+using Meitou.Simulation.Player;
 
 namespace LivingEconomyBridge.Meitou;
 
@@ -28,12 +31,12 @@ internal static class LocalProcurementDelivery
     {
         var characters = world.Characters;
         if (!characters.TryResolveNext(carrier, out int slot) || !characters.IsAlive(carrier) ||
-            characters.Cold(slot) is not { IsPlayer: false, InCombat: false, AmIdle: true } worker ||
-            worker.OrderQueue.Count != 0 ||
+            characters.Cold(slot) is not { IsPlayer: false, InCombat: false } worker ||
+            !CanStartWalk(worker, (CharacterTask)characters.Next[slot].Task) ||
             world.Squads.All.Where(s => s.Shop?.Building == building).Take(2).ToArray() is not [{ } seller] ||
             !characters.TryResolveNext(seller.Leader, out int merchant) || !characters.IsAlive(seller.Leader))
             return;
-        TaskStart.Walk(world, slot, characters.Next[merchant].Position, worker.RunSpeed, TaskType.MoveOnFreeWill, TaskSource.Npc);
+        QueueWalk(world, slot, characters.Next[merchant].Position);
     }
 
     // Moves only inventory actually present on the designated carrier. No stock is spawned.
@@ -78,12 +81,12 @@ internal static class LocalProcurementDelivery
 
         if (Vector3.Distance(characters.Next[slot].Position, machine.Position) > unloadRange)
         {
-            if (!buyer.AmIdle || buyer.OrderQueue.Count != 0)
+            if (!CanStartWalk(buyer, (CharacterTask)characters.Next[slot].Task))
                 waitReason = "carrier is busy or walking";
             else
             {
-                var walk = TaskStart.Walk(world, slot, machine.Position, buyer.RunSpeed, TaskType.MoveOnFreeWill, TaskSource.Npc);
-                waitReason = walk == StartResult.Started ? "carrier started walking" : $"NPC walk declined: {walk}";
+                var walk = QueueWalk(world, slot, machine.Position);
+                waitReason = walk == OrderVerdict.Run ? "carrier started walking" : $"NPC walk declined: {walk}";
             }
             return 0;
         }
@@ -93,5 +96,26 @@ internal static class LocalProcurementDelivery
         if (delivered == 0)
             waitReason = "warehouse has no free space";
         return delivered;
+    }
+
+    // AmIdle excludes an NPC sitting in a chair, even when it has no order or active duty.
+    // Replace only ordinary idle or voluntary rest, never a bed, custody, combat or another task.
+    internal static bool CanStartWalk(CharacterCold actor, CharacterTask task) =>
+        !actor.IsPlayer && !actor.InCombat && !actor.Fleeing && actor.InSomething == HeldState.None &&
+        actor.Medical is not { Incapacitated: true } && actor.Carrying.IsNone && actor.CarriedBy.IsNone &&
+        actor.OrderQueue.Count == 0 &&
+        (task == CharacterTask.Idle && actor.AmIdle ||
+         task == CharacterTask.Rest && (actor.Running is null || actor.Running.Source == TaskSource.Goal));
+
+    // A native walk alone is replaced on the next AI decision by the town routine.
+    // Append a native move order so the engine owns the whole walk and can resume the routine afterward.
+    internal static OrderVerdict QueueWalk(World world, int slot, Vector3 goal)
+    {
+        if (world.SystemOf<MovementSystem>() is not { } movement ||
+            world.Characters.Cold(slot) is not { } actor || !CanStartWalk(actor, (CharacterTask)world.Characters.Next[slot].Task))
+            return OrderVerdict.Blocked;
+        var order = new OrderEntry(TaskType.MoveCusOrdered, movement) { Point = goal, TaskPoint = goal };
+        var check = PlayerOrders.CanRun(world, slot, order);
+        return check.CanRun ? PlayerOrders.Give(world, slot, order, queued: true, show: false).Verdict : check.Verdict;
     }
 }

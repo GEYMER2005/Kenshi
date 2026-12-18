@@ -1,12 +1,12 @@
 using System;
 using System.Linq;
 using System.Numerics;
-using Meitou.Data.Gameplay.Ai;
 using Meitou.Data.World;
 using Meitou.Simulation;
-using Meitou.Simulation.Ai;
 using Meitou.Simulation.Factions;
 using Meitou.Simulation.Items;
+using Meitou.Simulation.Movement;
+using Meitou.Simulation.Player;
 using Meitou.Simulation.Population;
 
 namespace LivingEconomyBridge.Meitou;
@@ -82,10 +82,10 @@ internal sealed class NativeFreightRoute(FreightApproach destination, string rou
         var position = characters.Next[slot].Position;
         if (Vector3.DistanceSquared(position, destination.Point) <= 25)
             return "at approach; waiting for warehouse to load";
-        if (cold.AmIdle && cold.OrderQueue.Count == 0)
+        if (LocalProcurementDelivery.CanStartWalk(cold, (CharacterTask)characters.Next[slot].Task))
         {
-            var result = TaskStart.Walk(world, slot, destination.Point, cold.RunSpeed, TaskType.MoveOnFreeWill, TaskSource.Npc);
-            return result == StartResult.Started ? "carrier walking toward unloaded destination" : $"native approach refused: {result}";
+            var result = LocalProcurementDelivery.QueueWalk(world, slot, destination.Point);
+            return result == OrderVerdict.Run ? "carrier walking toward unloaded destination" : $"native approach refused: {result}";
         }
         return "carrier busy or walking toward the destination";
     }
