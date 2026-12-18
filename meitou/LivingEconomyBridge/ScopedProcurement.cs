@@ -57,6 +57,7 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
     private int inTransit;
     private LastingId carrierInTransit;
     private LocalPurchaseResult? lastResult;
+    private string? lastDeliveryWait;
 
     public void Ready(World world, bool fromSave)
     {
@@ -83,7 +84,10 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         {
             if (carrierInTransit.IsNone || world.LastingIds.Find(carrierInTransit) is not { IsNone: false } restoredCarrier)
                 return;
-            int arrived = LocalProcurementDelivery.Advance(world, restoredCarrier, site, order.Item, inTransit, range);
+            int arrived = LocalProcurementDelivery.Advance(world, restoredCarrier, site, order.Item, inTransit, range, out var reason);
+            if (reason != lastDeliveryWait && reason is not null)
+                log($"Procurement delivery waiting: {reason}; site {site}; tick {world.Tick}.");
+            lastDeliveryWait = reason;
             if (arrived > 0)
             {
                 inTransit -= arrived;
