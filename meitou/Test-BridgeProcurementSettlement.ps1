@@ -73,10 +73,10 @@ $orderType = $assembly.GetType('LivingEconomyBridge.Meitou.ScopedProcurementOrde
 $systemType = $assembly.GetType('LivingEconomyBridge.Meitou.ScopedProcurement', $true)
 $order = $orderType.GetConstructors()[0].Invoke(@(
     'C:/QA/Bridge-QA-Test', 0, 0, 'test-shop', '1515-gamedata.base', 3, [long]20,
-    [float]60, 3, 'test-storage', [float]5, $null, [uint64]0
+    [float]60, 3, 'test-storage', [float]5, $null, [uint64]0, $null, $false, $null
 ))
 $logger = [Action[string]]{ param($line) }
-$system = $systemType.GetConstructors()[0].Invoke(@($order, $logger))
+$system = ($systemType.GetConstructors([Reflection.BindingFlags]"Instance,NonPublic,Public") | Where-Object {$_.GetParameters().Length -eq 2}).Invoke(@($order, $logger))
 $resume = $systemType.GetMethod('CanResumeIn', [Reflection.BindingFlags]'Instance,NonPublic')
 if ($resume.Invoke($system, @('C:/QA/Bridge-QA-Followup'))) {
     throw 'An unrelated QA save must not start a fresh order.'
@@ -119,9 +119,9 @@ if ([LivingEconomyBridge.Meitou.ProcurementRestockPolicy]::Active($false, 6, 5, 
 }
 $automatic = $orderType.GetConstructors()[0].Invoke([object[]]@(
     'C:/QA/Bridge-QA-Test', 0, 0, 'test-shop', '1515-gamedata.base', 3, [long]20,
-    [float]60, 20, 'test-storage', [float]5, 5, [uint64]37
+    [float]60, 20, 'test-storage', [float]5, 5, [uint64]37, $null, $false, $null
 ))
-$system = $systemType.GetConstructors()[0].Invoke(@($automatic, $logger))
+$system = ($systemType.GetConstructors([Reflection.BindingFlags]"Instance,NonPublic,Public") | Where-Object {$_.GetParameters().Length -eq 2}).Invoke(@($automatic, $logger))
 foreach ($test in @(
     @{ Bytes = [byte[]](0, 2, 0, 0, 0, 37, 0, 0, 0, 0, 0, 0, 0, 1); Valid = $true },
     @{ Bytes = [byte[]](0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1); Valid = $true },
@@ -138,3 +138,146 @@ foreach ($test in @(
     }
 }
 Write-Output 'Verified: the low watermark starts one replenishment cycle, the high watermark closes it, and reload retains the same carrier and open cycle.'
+
+# Native route handover with a native platoon of stored members and real inventory.
+# Test unload/load setup is explicit; off-screen motion and the arrival event are native. No original game roads are loaded.
+$walk=[Meitou.Simulation.OpenGroundWalkability]::new([Func[single,single,single]]{param($x,$z) [single]0})
+$world=[Meitou.Simulation.World]::new([Meitou.Simulation.WorldSettings]::new(),$walk,$null,$null)
+$world.TellReady([Meitou.Simulation.WorldStart]::new([Meitou.Simulation.WorldStartKind]::Load,'/Bridge-QA-Freight'))
+$point=[Numerics.Vector3]::new(70,0,40)
+$hot=[Meitou.Simulation.CharacterHot]::new(); $hot.Position=$point
+$cold=[Meitou.Simulation.CharacterCold]::new()
+$cold.Faction=42; $cold.SquadId=9
+$cold.Inventory=[Meitou.Simulation.Items.Inventory]::new(4,4)
+$crate=[Meitou.Simulation.Items.ItemInstance]::new()
+$crate.Record='1515-gamedata.base'; $crate.Quantity=1; $crate.Width=1; $crate.Height=1; $crate.StackLimit=5; $crate.Section='main'
+[void]$cold.Inventory.Add($crate)
+$carrier=$world.Characters.Spawn($hot,$cold,0)
+[uint64]$identity=$world.LastingIds.GetOrGive($carrier).Value
+$squad=[Meitou.Simulation.Factions.Squad]::new()
+$squad.Id=9; $squad.PlatoonId=10; $squad.Leader=$carrier; $squad.TemplateId='qa-roamer'; $squad.Faction=42; $squad.Money=99
+$world.Squads.Add($squad)
+$platoon=[Meitou.Simulation.Factions.Platoon]::new()
+$platoon.Id=10; $platoon.SquadId=9; $platoon.Faction=42; $platoon.TemplateId='qa-roamer'
+$platoon.State=[Meitou.Simulation.Factions.PlatoonState]::Loaded
+$platoon.Position=[Numerics.Vector2]::new(70,40)
+$world.Platoons.Add($platoon)
+$approach=[LivingEconomyBridge.Meitou.FreightApproach]::new(70,0,40,42)
+$routeOrder=$orderType.GetConstructors()[0].Invoke([object[]]@('/Bridge-QA-Freight',0,0,'unused','1515-gamedata.base',1,[long]20,
+    [single]15,1,'qa-depot',[single]8,$null,$identity,$approach,$true,$null))
+$route=($systemType.GetConstructors([Reflection.BindingFlags]'Instance,NonPublic,Public') | Where-Object {$_.GetParameters().Length -eq 2}).Invoke([object[]]@($routeOrder,$logger))
+$route.Ready($world,$true)
+$platoon.Held=$true; $platoon.HoldOwner='different-mod'
+$route.SlowWorld($world)
+if ($platoon.HoldOwner -ne 'different-mod' -or $platoon.ModGoal -or $cold.Inventory.Items.Count -ne 1) {
+    throw 'Route overrode a different mod or tampered with cargo.'
+}
+$platoon.Held=$false; $platoon.HoldOwner=$null
+$route.SlowWorld($world)
+if ($platoon.HoldOwner -ne 'living-economy-bridge' -or $platoon.ModGoal.X -ne 70 -or $platoon.ModGoal.Y -ne 40) {
+    throw 'Loaded expedition did not start a native off-screen route.'
+}
+$stored=[Meitou.Simulation.Factions.StoredSquad]::new()
+$stored.Name='Fixture roaming unit'; $stored.Pinned=$false
+$stored.Members.Add([Meitou.Simulation.Factions.StoredMember]::new($cold,$point,0,$true))
+[void]$world.Characters.Remove($carrier)
+$platoon.Stored=$stored; $platoon.SquadId=-1
+$platoon.State=[Meitou.Simulation.Factions.PlatoonState]::Unloaded
+$populationData=[Meitou.Simulation.Population.PopulationData]::new()
+$populationData.Db=[Meitou.Data.GameDatabase]::new()
+foreach ($name in 'Sites','Factions') {
+    $property=$populationData.GetType().GetProperty($name)
+    $empty=[Array]::CreateInstance($property.PropertyType.GetGenericArguments()[0],0)
+    $property.SetValue($populationData,$empty)
+}
+$populationSettings=[Meitou.Simulation.Population.PopulationSettings]::new()
+$populationSettings.Background=$false
+$native=[Meitou.Simulation.Population.PopulationSystem]::new($populationData,$populationSettings)
+$flags=[Reflection.BindingFlags]'Instance,NonPublic'
+$travel=$native.GetType().GetMethod('ModTravel',$flags)
+$arrival=$native.GetType().GetMethod('StepModHold',$flags)
+$platoon.Position=[Numerics.Vector2]::new(-1530,40)
+[void]$travel.Invoke($native,[object[]]@($world,$platoon,[single]1))
+[void]$arrival.Invoke($native,[object[]]@($world,$platoon))
+if ($platoon.Position.X -le -1530 -or $platoon.Position.X -ge 70 -or $platoon.ModArrived) {
+    throw 'Native off-screen caravan did not move gradually.'
+}
+[void]$travel.Invoke($native,[object[]]@($world,$platoon,[single]1000))
+[void]$arrival.Invoke($native,[object[]]@($world,$platoon))
+if (!$platoon.ModArrived -or $platoon.Position.X -ne 70) { throw 'Native off-screen arrival was not reached.' }
+$site=[Meitou.Simulation.Construction.BuildSite]::new()
+$site.Id='qa-depot'; $site.Record='fixture-machine'; $site.Name='fixture'; $site.Position=$point; $site.Owner=42; $site.Complete=$true
+$world.Buildings.Add($site)
+$data=[Meitou.Data.Gameplay.Construction.MachineData]::new()
+$data.Id='fixture-machine'; $data.Name='Fixture depot'
+$machine=[Meitou.Simulation.Production.Machine]::new()
+$machine.Site='qa-depot'; $machine.Data=$data; $machine.Position=$point
+$machine.Storage=[Meitou.Simulation.Items.Inventory]::new(4,4)
+[void]$world.Machines.GetType().GetMethod('Add',[Reflection.BindingFlags]'Instance,NonPublic').Invoke($world.Machines,[object[]]@($machine))
+$save=[IO.MemoryStream]::new()
+$route.Write($save)
+$save.Position=0
+$restored=($systemType.GetConstructors([Reflection.BindingFlags]'Instance,NonPublic,Public') | Where-Object {$_.GetParameters().Length -eq 2}).Invoke([object[]]@($routeOrder,$logger))
+$restored.Read($save)
+$restored.Ready($world,$true)
+$restored.SlowWorld($world)
+if (!$platoon.ModArrived -or $machine.Storage.Items.Count -ne 0 -or $cold.Inventory.Items.Count -ne 1) {
+    throw 'Off-screen arrival filled the depot, consumed cargo, or reset the native goal.'
+}
+$carrier=$world.Characters.Spawn($hot,$cold,0)
+if ($world.LastingIds.Find([Meitou.Simulation.LastingId]::new($identity)) -ne $carrier) {
+    throw 'Fixture did not preserve the carrier identity.'
+}
+$squad.Leader=$carrier; $platoon.SquadId=9
+$platoon.State=[Meitou.Simulation.Factions.PlatoonState]::Loaded
+$restored.SlowWorld($world)
+$restored.SlowWorld($world)
+if ($machine.Storage.Items.Count -ne 1 -or $machine.Storage.Items[0].Quantity -ne 1 -or
+    $cold.Inventory.Items.Count -ne 0 -or $squad.Money -ne 99 -or $platoon.Held) {
+    throw 'Returned caravan duplicated goods, charged twice, or did not release its own hold.'
+}
+Write-Output 'Verified: native off-screen caravan travelled at engine speed and carried the same physical goods; real carrier unloaded once after reload.'
+
+# Missing entities do not count as losses until the native stored roster proves it.
+$lostLot=[Meitou.Simulation.Items.ItemInstance]::new()
+$lostLot.Record='1515-gamedata.base'; $lostLot.Quantity=1; $lostLot.Width=1; $lostLot.Height=1; $lostLot.StackLimit=5; $lostLot.Section='main'
+[void]$cold.Inventory.Add($lostLot)
+$loss=($systemType.GetConstructors([Reflection.BindingFlags]'Instance,NonPublic,Public') | Where-Object {$_.GetParameters().Length -eq 2}).Invoke([object[]]@($routeOrder,$logger))
+$loss.Ready($world,$true)
+$loss.SlowWorld($world)
+[void]$world.Characters.Remove($carrier)
+$platoon.State=[Meitou.Simulation.Factions.PlatoonState]::Unloaded
+$platoon.SquadId=-1
+$stored.Members.Clear()
+$loss.SlowWorld($world)
+if (!$platoon.Held) { throw 'Missing roster incorrectly failed the route.' }
+$cold.DiedTick=1
+$stored.Dead.Add([Meitou.Simulation.Factions.StoredMember]::new($cold,$point,0,$false))
+$loss.SlowWorld($world)
+$loss.SlowWorld($world)
+if ($platoon.Held -or $machine.Storage.Items[0].Quantity -ne 1 -or $squad.Money -ne 99) {
+    throw 'Confirmed caravan loss credited the destination or left the native hold behind.'
+}
+$world.Dispose()
+Write-Output 'Verified: a vanishing carrier is not a loss until confirmed; confirmed death does not credit the depot or debit more money.'
+
+# Check the actual supplier ranking used by the loaded-world scanner.
+$offerType=[LivingEconomyBridge.Meitou.LocalSupplierOffer]
+$offers=[LivingEconomyBridge.Meitou.LocalSupplierOffer[]]@(
+    $offerType::new('far',20,8,90),
+    $offerType::new('near-b',5,8,25),
+    $offerType::new('near-a',4,8,25),
+    $offerType::new('expensive',20,12,10),
+    $offerType::new('empty',0,1,1),
+    $offerType::new('ambiguous',9,2,1),
+    $offerType::new('ambiguous',9,2,2)
+)
+$choice=[LivingEconomyBridge.Meitou.LocalSupplierSelection]::Pick($offers,8,25,11)
+if ($choice.Building -ne 'near-a' -or $choice.Units -ne 3 -or $choice.UnitPrice -ne 8) {
+    throw 'Supplier ranking ignored price, proximity, stable tie break or the budget.'
+}
+if ($null -ne [LivingEconomyBridge.Meitou.LocalSupplierSelection]::Pick($offers,8,7,10) -or
+    $null -ne [LivingEconomyBridge.Meitou.LocalSupplierSelection]::Pick($offers,8,200,7)) {
+    throw 'Short purse or price ceiling did not stop supplier selection.'
+}
+Write-Output 'Verified: local supplier ranking respects the purse, price cap, distance, stable ties and ambiguous shops.'

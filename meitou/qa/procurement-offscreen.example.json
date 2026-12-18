@@ -1,0 +1,16 @@
+{
+  "SaveFolder": "D:/Kenshi-QA/profile/save/Bridge-QA-Freight",
+  "CarrierSlot": 0,
+  "CarrierGeneration": 0,
+  "StableCarrier": 37,
+  "ShopBuilding": "unused-in-dispatch-only-mode",
+  "Item": "1515-gamedata.base",
+  "Units": 3,
+  "UnitPrice": 20,
+  "CounterRange": 35,
+  "TargetCargoUnits": 3,
+  "DestinationSite": "replace-with-actual-depot-site",
+  "UnloadRange": 15,
+  "DispatchLoadedCargo": true,
+  "OffscreenApproach": { "X": 70, "Y": 0, "Z": 40, "Faction": 42 }
+}

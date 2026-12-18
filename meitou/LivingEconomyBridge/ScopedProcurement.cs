@@ -10,7 +10,7 @@ namespace LivingEconomyBridge.Meitou;
 
 internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot, int CarrierGeneration,
     string ShopBuilding, string Item, int Units, long UnitPrice,
-    float CounterRange, int? TargetCargoUnits = null, string? DestinationSite = null, float? UnloadRange = null, int? ReorderAt = null, ulong StableCarrier = 0)
+    float CounterRange, int? TargetCargoUnits = null, string? DestinationSite = null, float? UnloadRange = null, int? ReorderAt = null, ulong StableCarrier = 0, FreightApproach? OffscreenApproach = null, bool DispatchLoadedCargo = false, float? SupplierRadius = null)
 {
     internal static void Register(ModContext context)
     {
@@ -37,6 +37,10 @@ internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot
                 (order.UnloadRange is float unload && (!float.IsFinite(unload) || unload <= 0)) ||
                 (order.ReorderAt is int low && (order.DestinationSite is null || order.StableCarrier == 0 ||
                     low < 0 || low >= order.TargetCargoUnits)) ||
+                (order.OffscreenApproach is { } approach && (!approach.Valid || order.DestinationSite is null || order.StableCarrier == 0)) ||
+                (order.DispatchLoadedCargo && (order.OffscreenApproach is null || order.ReorderAt is not null)) ||
+                (order.SupplierRadius is float search && (!float.IsFinite(search) || search is <= 0 or > 10000 ||
+                    order.ReorderAt is null || order.DispatchLoadedCargo)) ||
                 !float.IsFinite(order.CounterRange) || order.CounterRange <= 0)
                 throw new InvalidDataException("Expected a complete order for one Bridge QA save.");
 
@@ -44,9 +48,12 @@ internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot
                 ? JsonSerializer.SerializeToUtf8Bytes(new { order.SaveFolder, order.CarrierSlot, order.CarrierGeneration,
                     order.ShopBuilding, order.Item, order.Units, order.UnitPrice, order.CounterRange,
                     order.TargetCargoUnits, order.DestinationSite, order.UnloadRange })
+                : order.OffscreenApproach is null && order.SupplierRadius is null ? JsonSerializer.SerializeToUtf8Bytes(new { order.SaveFolder, order.CarrierSlot,
+                    order.CarrierGeneration, order.ShopBuilding, order.Item, order.Units, order.UnitPrice, order.CounterRange,
+                    order.TargetCargoUnits, order.DestinationSite, order.UnloadRange, order.ReorderAt, order.StableCarrier })
                 : JsonSerializer.SerializeToUtf8Bytes(order));
-            context.AddSystem("procurement-order-" + Convert.ToHexString(hash.AsSpan(0, 16)),
-                _ => new ScopedProcurement(order, context.Log), SystemAnchor.End);
+            string key = "procurement-order-" + Convert.ToHexString(hash.AsSpan(0, 16));
+            context.AddSystem(key, _ => new ScopedProcurement(order, context.Log, key), SystemAnchor.End);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
@@ -55,9 +62,12 @@ internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot
     }
 }
 
-internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<string> log)
+internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<string> log, string routeTag)
     : ITickSystem, IWorldReady, IModSaveData, IStateHashed
 {
+    internal ScopedProcurement(ScopedProcurementOrder order, Action<string> log) : this(order, log, "qa-freight-test") { }
+
+    private readonly NativeFreightRoute? route = order.OffscreenApproach is { } target ? new NativeFreightRoute(target, routeTag) : null;
     private bool enabled;
     private bool completed;
     private bool replenishing;
@@ -69,7 +79,7 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
 
     public void Ready(World world, bool fromSave)
     {
-        enabled = fromSave && CanResumeIn(world.Start.SaveFolder) && (!Recurring || world.Settings.Server is null);
+        enabled = fromSave && CanResumeIn(world.Start.SaveFolder) && (!Recurring && route is null || world.Settings.Server is null);
         if (enabled)
             log(completed ? "Procurement order already completed." :
                 inTransit > 0 ? $"Procurement resumed with {inTransit} units in transit." : "Procurement order armed for this QA save.");
@@ -92,22 +102,76 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
             : world.LastingIds.Find(new LastingId(order.StableCarrier));
         if (inTransit > 0 && order.DestinationSite is { } site && order.UnloadRange is float range)
         {
-            if (carrierInTransit.IsNone || world.LastingIds.Find(carrierInTransit) is not { IsNone: false } restoredCarrier)
+            if (carrierInTransit.IsNone)
                 return;
+            if (route is not null && route.ConfirmedLost(world, carrierInTransit, order.Item))
+            {
+                log($"Procurement stopped: confirmed loss of {inTransit} units in transit; warehouse unchanged.");
+                inTransit = 0;
+                carrierInTransit = default;
+                completed = true;
+                replenishing = false;
+                route.Release(world);
+                return;
+            }
+            var restoredCarrier = world.LastingIds.Find(carrierInTransit);
+            if (restoredCarrier.IsNone)
+            {
+                if (route is not null) DeliveryNote(world, site, route.Unloaded(world, carrierInTransit, order.Item));
+                return;
+            }
+
+            var depot = world.Machines.Find(site);
+            if (route is not null && depot is null)
+            {
+                DeliveryNote(world, site, route.Loaded(world, restoredCarrier, carrierInTransit, order.Item, depotLoaded: false));
+                return;
+            }
+
+            // Even when a native stand-in arrived, only the real, loaded carrier may unload.
             int arrived = LocalProcurementDelivery.Advance(world, restoredCarrier, site, order.Item, inTransit, range, out var reason);
-            if (reason != lastDeliveryWait && reason is not null)
-                log($"Procurement delivery waiting: {reason}; site {site}; tick {world.Tick}.");
-            lastDeliveryWait = reason;
+            if (arrived == 0 && route is not null && (reason is "carrier started walking" or "carrier is busy or walking"))
+                route.Loaded(world, restoredCarrier, carrierInTransit, order.Item, depotLoaded: true);
+            DeliveryNote(world, site, reason);
             if (arrived > 0)
             {
                 inTransit -= arrived;
                 completed = inTransit == 0 && !Recurring;
                 if (inTransit == 0)
+                {
                     carrierInTransit = default;
+                    route?.Release(world);
+                }
                 log($"Procurement unloaded at {site}: {arrived} {order.Item}; remaining {inTransit}; tick {world.Tick}.");
             }
             return;
         }
+        if (order.DispatchLoadedCargo)
+        {
+            // Dispatch-only mode cannot buy or mint cargo. The designated expedition is already loaded.
+            if (order.DestinationSite is not { } delivery || route is null ||
+                !world.Characters.TryResolveNext(carrier, out int slot) ||
+                world.Characters.Cold(slot) is not { IsPlayer: false, InCombat: false, Inventory: { } cargo })
+                return;
+            if (world.Buildings.Find(delivery) is { } known && (!known.Complete || known.Owner != order.OffscreenApproach!.Faction))
+            {
+                DeliveryNote(world, delivery, "known warehouse is incomplete or belongs to a different faction");
+                return;
+            }
+            int units = (int)Math.Min(Math.Min(order.Units, order.TargetCargoUnits!.Value), NativeFreightRoute.Units(cargo, order.Item));
+            if (units <= 0)
+                return;
+            var id = new LastingId(order.StableCarrier);
+            var outcome = route.Loaded(world, carrier, id, order.Item, world.Machines.Find(delivery) is not null);
+            DeliveryNote(world, delivery, outcome);
+            if (!route.HasRoute(world))
+                return;
+            carrierInTransit = id;
+            inTransit = units;
+            log($"Procurement dispatched {units} already loaded units to {delivery}.");
+            return;
+        }
+        int need = order.Units;
         if (Recurring)
         {
             if (order.DestinationSite is not { } destination || order.TargetCargoUnits is not int target ||
@@ -116,6 +180,7 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
             replenishing = ProcurementRestockPolicy.Active(replenishing, covered, order.ReorderAt!.Value, target);
             if (!replenishing)
                 return;
+            need = Math.Min(need, target - covered);
         }
 
         LastingId persistentCarrier = default;
@@ -133,15 +198,41 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
             }
         }
 
-        var result = LocalProcurement.Buy(world, carrier, order.ShopBuilding, order.Item, order.Units,
-            order.UnitPrice, order.CounterRange, out _, out int deliveryUnits, order.TargetCargoUnits, order.DestinationSite, priceIsCeiling: Recurring);
+        string shop = order.ShopBuilding;
+        long cap = order.UnitPrice;
+        if (order.SupplierRadius is float radius && order.DestinationSite is { } depotSite)
+        {
+            // Cargo on hand has precedence over any new order, even when today's market is empty.
+            if (world.Characters.TryResolveNext(carrier, out int cs) &&
+                world.Characters.Cold(cs)?.Inventory is { } inventory &&
+                NativeFreightRoute.Units(inventory, order.Item) is > 0 and var onHand)
+            {
+                inTransit = (int)Math.Min(need, onHand);
+                carrierInTransit = persistentCarrier;
+                if (route is not null)
+                    DeliveryNote(world, depotSite, route.Loaded(world, carrier, persistentCarrier, order.Item, depotLoaded: true));
+                return;
+            }
+            if (LocalSupplierSelection.Find(world, carrier, order.Item, need, radius, cap) is not { } offer)
+                return;
+            shop = offer.Building;
+            need = offer.Units;
+            cap = offer.UnitPrice;
+        }
+
+        var result = LocalProcurement.Buy(world, carrier, shop, order.Item, need,
+            cap, order.CounterRange, out _, out int deliveryUnits, order.TargetCargoUnits, order.DestinationSite,
+            priceIsCeiling: Recurring && order.SupplierRadius is null);
         if (deliveryUnits > 0)
         {
             inTransit = deliveryUnits;
             carrierInTransit = persistentCarrier;
+            if (route is not null && order.DestinationSite is { } delivery)
+                DeliveryNote(world, delivery, route.Loaded(world, carrier, persistentCarrier, order.Item,
+                    world.Machines.Find(delivery) is not null));
         }
         if (Recurring && result == LocalPurchaseResult.OutOfRange)
-            LocalProcurementDelivery.WalkToShop(world, carrier, order.ShopBuilding);
+            LocalProcurementDelivery.WalkToShop(world, carrier, shop);
         completed = !Recurring && inTransit == 0 &&
             (result == LocalPurchaseResult.TargetStockMet || result == LocalPurchaseResult.Delivered);
         if (result == LocalPurchaseResult.Delivered)
@@ -153,6 +244,13 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         else if (result != lastResult)
             log($"Procurement waiting: {result}; tick {world.Tick}.");
         lastResult = result;
+    }
+
+    private void DeliveryNote(World world, string site, string? reason)
+    {
+        if (reason != lastDeliveryWait && reason is not null)
+            log($"Procurement delivery waiting: {reason}; site {site}; tick {world.Tick}.");
+        lastDeliveryWait = reason;
     }
 
     public void Write(Stream stream)
