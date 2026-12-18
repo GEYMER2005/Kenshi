@@ -38,6 +38,6 @@ internal static class LocalProcurementDelivery
         }
 
         int units = Math.Min(pending, lot.Quantity);
-        return InventoryTransfer.TryMove(source, lot, storage, units) ? units : 0;
+        return InventoryTransfer.TryMoveUpTo(source, lot, storage, units);
     }
 }

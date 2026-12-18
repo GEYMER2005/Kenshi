@@ -56,6 +56,19 @@ if ($missing.Invoke($null, @($cargo, $lot.Record, 3)) -ne 1 -or
 }
 Write-Output 'Verified: a carrier with one unit in each inventory is short one unit at target three and none at target two.'
 
+$move = $assembly.GetType('LivingEconomyBridge.Meitou.InventoryTransfer', $true).GetMethod('TryMoveUpTo', [Reflection.BindingFlags]'Static,NonPublic')
+$carrierStock = [Meitou.Simulation.Items.Inventory]::new(1, 1)
+$warehouse = [Meitou.Simulation.Items.Inventory]::new(1, 1)
+$batch = $lot.Copy()
+$batch.Quantity = 2
+$carrierStock.Items.Add($batch)
+if ($move.Invoke($null, @($carrierStock, $batch, $warehouse, 2)) -ne 1 -or
+    $batch.Quantity -ne 1 -or $warehouse.Items.Count -ne 1 -or $warehouse.Items[0].Quantity -ne 1 -or
+    $move.Invoke($null, @($carrierStock, $batch, $warehouse, 1)) -ne 0 -or $batch.Quantity -ne 1) {
+    throw 'Partial warehouse unload did not conserve the batch.'
+}
+Write-Output 'Verified: a warehouse with one free slot receives one of two units and leaves the rest with the carrier.'
+
 $orderType = $assembly.GetType('LivingEconomyBridge.Meitou.ScopedProcurementOrder', $true)
 $systemType = $assembly.GetType('LivingEconomyBridge.Meitou.ScopedProcurement', $true)
 $order = $orderType.GetConstructors()[0].Invoke(@(
@@ -71,7 +84,7 @@ if ($resume.Invoke($system, @('C:/QA/Bridge-QA-Followup'))) {
 $testCases = @(
     @{ Input = [byte[]](0, 2, 0, 0, 0, 37, 0, 0, 0, 0, 0, 0, 0); Expected = '0,2,0,0,0,37,0,0,0,0,0,0,0'; CanResume = $true }
     @{ Input = [byte[]](0, 2, 0, 0, 0, 37, 0); Expected = '1,0,0,0,0' }
-    @{ Input = [byte[]](0, 2, 0, 0, 0); Expected = '0,2,0,0,0'; CanResume = $true }
+    @{ Input = [byte[]](0, 2, 0, 0, 0); Expected = '1,0,0,0,0' }
     @{ Input = [byte[]](1); Expected = '1,0,0,0,0' }
     @{ Input = [byte[]](0, 1, 0); Expected = '1,0,0,0,0' }
     @{ Input = [byte[]](0, 4, 0, 0, 0); Expected = '1,0,0,0,0' }

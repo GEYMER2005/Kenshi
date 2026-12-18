@@ -32,13 +32,16 @@ public static class LocalProcurement
     public static LocalPurchaseResult Buy(World world, CharacterId carrier, string shopBuilding,
         string itemRecord, int units, long quotedUnitPrice, float counterRange, int? targetCargoUnits = null,
         string? destinationSite = null) =>
-        Buy(world, carrier, shopBuilding, itemRecord, units, quotedUnitPrice, counterRange, out _, targetCargoUnits, destinationSite);
+        Buy(world, carrier, shopBuilding, itemRecord, units, quotedUnitPrice, counterRange, out _, out _, targetCargoUnits, destinationSite);
 
     internal static LocalPurchaseResult Buy(World world, CharacterId carrier, string shopBuilding,
-        string itemRecord, int units, long quotedUnitPrice, float counterRange, out int purchasedUnits,
+        string itemRecord, int units, long quotedUnitPrice, float counterRange, out int purchasedUnits, out int deliveryUnits,
         int? targetCargoUnits, string? destinationSite)
     {
         purchasedUnits = 0;
+        deliveryUnits = 0;
+        int existingCargo = 0;
+        int warehouseShortfall = 0;
         var characters = world.Characters;
         if (!float.IsFinite(counterRange) || counterRange <= 0 || units <= 0 ||
             quotedUnitPrice <= 0 || targetCargoUnits is <= 0 ||
@@ -58,11 +61,16 @@ public static class LocalProcurement
                     ReferenceEquals(storage, cargo) || !machine.Data.Accepts(itemRecord, FcsRecordType.Item))
                     return LocalPurchaseResult.DestinationUnavailable;
 
-                target = MissingCargoUnits(storage, itemRecord, target);
+                warehouseShortfall = MissingCargoUnits(storage, itemRecord, target);
+                target = warehouseShortfall;
+                existingCargo = target - MissingCargoUnits(cargo, itemRecord, target);
             }
             units = Math.Min(units, MissingCargoUnits(cargo, itemRecord, target));
             if (units == 0)
+            {
+                deliveryUnits = existingCargo;
                 return LocalPurchaseResult.TargetStockMet;
+            }
         }
         if (world.Squads.Find(buyer.SquadId) is not { } buyerSquad ||
             world.Squads.All.Where(squad => squad.Shop?.Building == shopBuilding).Take(2).ToArray()
@@ -99,6 +107,7 @@ public static class LocalProcurement
         buyerSquad.Money = buyerFunds;
         sellerSquad.Money = sellerFunds;
         purchasedUnits = units;
+        deliveryUnits = Math.Min(warehouseShortfall, existingCargo + units);
         return LocalPurchaseResult.Delivered;
     }
 

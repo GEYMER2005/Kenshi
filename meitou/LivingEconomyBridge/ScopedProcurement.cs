@@ -33,8 +33,8 @@ internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot
                 order.TargetCargoUnits is <= 0 ||
                 (order.DestinationSite is not null &&
                     (string.IsNullOrWhiteSpace(order.DestinationSite) || order.TargetCargoUnits is null)) ||
-                (order.UnloadRange is float unload &&
-                    (order.DestinationSite is null || !float.IsFinite(unload) || unload <= 0)) ||
+                ((order.DestinationSite is null) != (order.UnloadRange is null)) ||
+                (order.UnloadRange is float unload && (!float.IsFinite(unload) || unload <= 0)) ||
                 !float.IsFinite(order.CounterRange) || order.CounterRange <= 0)
                 throw new InvalidDataException("Expected a complete order for one Bridge QA save.");
 
@@ -94,17 +94,34 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
             }
             return;
         }
-        var result = LocalProcurement.Buy(world, carrier, order.ShopBuilding, order.Item, order.Units,
-            order.UnitPrice, order.CounterRange, out int purchased, order.TargetCargoUnits, order.DestinationSite);
-        if (result == LocalPurchaseResult.Delivered && order.UnloadRange.HasValue)
+        LastingId persistentCarrier = default;
+        if (order.DestinationSite is not null &&
+            world.Characters.TryResolveNext(carrier, out int carrierSlot) && world.Characters.IsAlive(carrier) &&
+            world.Characters.Cold(carrierSlot) is { IsPlayer: false })
         {
-            inTransit = purchased;
-            carrierInTransit = world.LastingIds.GetOrGive(carrier);
+            persistentCarrier = world.LastingIds.GetOrGive(carrier);
+            if (persistentCarrier.IsNone)
+            {
+                if (lastResult != LocalPurchaseResult.CarrierUnavailable)
+                    log("Procurement waiting: carrier has no persistent identity.");
+                lastResult = LocalPurchaseResult.CarrierUnavailable;
+                return;
+            }
         }
-        completed = result == LocalPurchaseResult.TargetStockMet ||
-            (result == LocalPurchaseResult.Delivered && inTransit == 0);
+
+        var result = LocalProcurement.Buy(world, carrier, order.ShopBuilding, order.Item, order.Units,
+            order.UnitPrice, order.CounterRange, out _, out int deliveryUnits, order.TargetCargoUnits, order.DestinationSite);
+        if (deliveryUnits > 0)
+        {
+            inTransit = deliveryUnits;
+            carrierInTransit = persistentCarrier;
+        }
+        completed = inTransit == 0 &&
+            (result == LocalPurchaseResult.TargetStockMet || result == LocalPurchaseResult.Delivered);
         if (result == LocalPurchaseResult.Delivered)
             log($"Procurement delivered to carrier {carrier}: {order.Item} at {order.UnitPrice} cats each; tick {world.Tick}.");
+        else if (result == LocalPurchaseResult.TargetStockMet && inTransit > 0)
+            log($"Procurement loaded from existing cargo: {inTransit} {order.Item}; carrier {carrier}; tick {world.Tick}.");
         else if (result == LocalPurchaseResult.TargetStockMet)
             log($"Procurement skipped: the target stock of {order.Item} is already covered; carrier {carrier}; tick {world.Tick}.");
         else if (result != lastResult)
@@ -134,7 +151,8 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         if (state is < 0 or > 1 || (length != 0 && length != count.Length) ||
             (identityLength != 0 && identityLength != identity.Length) ||
             inTransit < 0 || inTransit > order.Units || (state == 1 && inTransit != 0) ||
-            (identityLength != 0 && (inTransit == 0 || carrierInTransit.IsNone)))
+            (inTransit > 0 && (carrierInTransit.IsNone || order.DestinationSite is null || order.UnloadRange is null)) ||
+            (identityLength != 0 && inTransit == 0))
         {
             completed = true;
             inTransit = 0;
