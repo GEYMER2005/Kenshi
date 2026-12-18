@@ -59,10 +59,18 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
 
     public void Ready(World world, bool fromSave)
     {
-        enabled = fromSave && string.Equals(world.Start.SaveFolder, order.SaveFolder, StringComparison.OrdinalIgnoreCase);
+        enabled = fromSave && CanResumeIn(world.Start.SaveFolder);
         if (enabled)
-            log(completed ? "Procurement order already completed." : "Procurement order armed for this QA save.");
+            log(completed ? "Procurement order already completed." :
+                inTransit > 0 ? $"Procurement resumed with {inTransit} units in transit." : "Procurement order armed for this QA save.");
     }
+
+    internal bool CanResumeIn(string? saveFolder) =>
+        string.Equals(saveFolder, order.SaveFolder, StringComparison.OrdinalIgnoreCase) ||
+        (inTransit > 0 && !string.IsNullOrEmpty(saveFolder) &&
+         Path.GetFileName(Path.TrimEndingDirectorySeparator(saveFolder)).StartsWith("Bridge-QA-", StringComparison.Ordinal) &&
+         string.Equals(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(saveFolder)),
+             Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(order.SaveFolder)), StringComparison.OrdinalIgnoreCase));
 
     public void SlowWorld(World world)
     {

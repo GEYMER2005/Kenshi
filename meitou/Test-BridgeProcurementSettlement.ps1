@@ -59,13 +59,17 @@ Write-Output 'Verified: a carrier with one unit in each inventory is short one u
 $orderType = $assembly.GetType('LivingEconomyBridge.Meitou.ScopedProcurementOrder', $true)
 $systemType = $assembly.GetType('LivingEconomyBridge.Meitou.ScopedProcurement', $true)
 $order = $orderType.GetConstructors()[0].Invoke(@(
-    'C:QABridge-QA-Test', 0, 0, 'test-shop', '1515-gamedata.base', 3, [long]20,
+    'C:/QA/Bridge-QA-Test', 0, 0, 'test-shop', '1515-gamedata.base', 3, [long]20,
     [float]60, 3, 'test-storage', [float]5
 ))
 $logger = [Action[string]]{ param($line) }
 $system = $systemType.GetConstructors()[0].Invoke(@($order, $logger))
+$resume = $systemType.GetMethod('CanResumeIn', [Reflection.BindingFlags]'Instance,NonPublic')
+if ($resume.Invoke($system, @('C:/QA/Bridge-QA-Followup'))) {
+    throw 'An unrelated QA save must not start a fresh order.'
+}
 $testCases = @(
-    @{ Input = [byte[]](0, 2, 0, 0, 0); Expected = '0,2,0,0,0' }
+    @{ Input = [byte[]](0, 2, 0, 0, 0); Expected = '0,2,0,0,0'; CanResume = $true }
     @{ Input = [byte[]](1); Expected = '1,0,0,0,0' }
     @{ Input = [byte[]](0, 1, 0); Expected = '1,0,0,0,0' }
     @{ Input = [byte[]](0, 4, 0, 0, 0); Expected = '1,0,0,0,0' }
@@ -79,6 +83,11 @@ foreach ($test in $testCases) {
         $system.Write($outputState)
         if (($outputState.ToArray() -join ',') -ne $test.Expected) {
             throw 'Unexpected restored procurement state.'
+        }
+        if ($resume.Invoke($system, @('C:/QA/Bridge-QA-Followup')) -ne [bool]$test.CanResume -or
+            $resume.Invoke($system, @('C:/QA/OrdinarySave')) -or
+            $resume.Invoke($system, @('C:/OtherProfile/Bridge-QA-Followup'))) {
+            throw 'Unexpected delivery continuation scope.'
         }
     } finally {
         $inputState.Dispose()
