@@ -9,6 +9,7 @@ namespace LivingEconomyBridge.Meitou;
 public enum LocalPurchaseResult
 {
     Delivered,
+    TargetStockMet,
     InvalidOrder,
     CarrierUnavailable,
     MerchantUnavailable,
@@ -26,15 +27,25 @@ public enum LocalPurchaseResult
 public static class LocalProcurement
 {
     public static LocalPurchaseResult Buy(World world, CharacterId carrier, string shopBuilding,
-        string itemRecord, int units, long quotedUnitPrice, float counterRange)
+        string itemRecord, int units, long quotedUnitPrice, float counterRange, int? targetCargoUnits = null)
     {
         var characters = world.Characters;
         if (!float.IsFinite(counterRange) || counterRange <= 0 || units <= 0 ||
-            quotedUnitPrice <= 0 || string.IsNullOrEmpty(shopBuilding) || !VanillaPriceScope.Contains(itemRecord))
+            quotedUnitPrice <= 0 || targetCargoUnits is <= 0 ||
+            string.IsNullOrEmpty(shopBuilding) || !VanillaPriceScope.Contains(itemRecord))
             return LocalPurchaseResult.InvalidOrder;
         if (!characters.TryResolveNext(carrier, out int buyerSlot) || !characters.IsAlive(carrier) ||
             characters.Cold(buyerSlot) is not { IsPlayer: false, InCombat: false, Inventory: { } cargo } buyer)
             return LocalPurchaseResult.CarrierUnavailable;
+        if (targetCargoUnits is int target)
+        {
+            long onHand = cargo.Items.Where(item => item.Record == itemRecord).Sum(item => (long)item.Quantity);
+            if (cargo.Backpack?.Contents is { } bag)
+                onHand += bag.Items.Where(item => item.Record == itemRecord).Sum(item => (long)item.Quantity);
+            if (onHand >= target)
+                return LocalPurchaseResult.TargetStockMet;
+            units = (int)Math.Min(units, target - onHand);
+        }
         if (world.Squads.Find(buyer.SquadId) is not { } buyerSquad ||
             world.Squads.All.Where(squad => squad.Shop?.Building == shopBuilding).Take(2).ToArray()
                 is not [{ Shop: { } shop } sellerSquad] ||
