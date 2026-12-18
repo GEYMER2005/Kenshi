@@ -49,6 +49,7 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
 {
     private bool enabled;
     private bool completed;
+    private LocalPurchaseResult? lastResult;
 
     public void Ready(World world, bool fromSave)
     {
@@ -64,10 +65,14 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
 
         var carrier = new CharacterId(order.CarrierSlot, order.CarrierGeneration);
         var merchant = new CharacterId(order.MerchantSlot, order.MerchantGeneration);
-        completed = LocalProcurement.TryBuy(world, carrier, merchant, order.ShopBuilding, order.Item, order.Units,
+        var result = LocalProcurement.Buy(world, carrier, merchant, order.ShopBuilding, order.Item, order.Units,
             order.UnitPrice, order.CounterRange);
+        completed = result == LocalPurchaseResult.Delivered;
         if (completed)
             log($"Procurement delivered to carrier {carrier}: {order.Units} {order.Item} at {order.UnitPrice} cats each; tick {world.Tick}.");
+        else if (result != lastResult)
+            log($"Procurement waiting: {result}; tick {world.Tick}.");
+        lastResult = result;
     }
 
     public void Write(Stream stream) => stream.WriteByte(completed ? (byte)1 : (byte)0);
