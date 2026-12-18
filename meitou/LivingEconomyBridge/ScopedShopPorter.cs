@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Linq;
 using System.Numerics;
 using System.Security.Cryptography;
@@ -28,64 +30,91 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
 {
     private bool enabled;
     private bool corrupt;
+    private SharedWarehouseReservations? attachedWarehouse;
     private string? last;
+
+    private static readonly ConditionalWeakTable<World, Dictionary<(string Site, string Item), SharedWarehouseReservations>> pools = new();
 
     internal static void Register(ModContext context)
     {
-        string path = Path.Combine(context.Folder, "qa-shop-porter.json");
-        if (!File.Exists(path))
+        string one = Path.Combine(context.Folder, "qa-shop-porter.json");
+        string many = Path.Combine(context.Folder, "qa-shop-porters.json");
+        bool multiple = File.Exists(many);
+        if (!multiple && !File.Exists(one))
             return;
 
         try
         {
-            if (new FileInfo(path).Length > 4096)
-                throw new InvalidDataException("Config is larger than 4 KiB.");
-
-            var set = JsonSerializer.Deserialize<ShopPorterSettings>(File.ReadAllText(path),
-                new JsonSerializerOptions { RespectRequiredConstructorParameters = true });
-            if (set is null || string.IsNullOrWhiteSpace(set.SaveFolder) ||
-                !Path.IsPathFullyQualified(set.SaveFolder) ||
-                !Path.GetFileName(Path.TrimEndingDirectorySeparator(set.SaveFolder)).StartsWith("Bridge-QA-", StringComparison.Ordinal) ||
-                string.IsNullOrWhiteSpace(set.CounterSite) || string.IsNullOrWhiteSpace(set.WarehouseSite) ||
-                set.CounterSite == set.WarehouseSite || set.Porter == 0 ||
-                string.IsNullOrWhiteSpace(set.Item) || !VanillaPriceScope.Contains(set.Item) ||
-                set.Capacity is <= 0 or > 1000 || set.RefillAt < 0 || set.RefillAt >= set.Capacity ||
-                set.Batch <= 0 || set.Batch > set.Capacity ||
-                (set.Seller == 0 ? set.UnitPrice != 0 : set.Seller == set.Porter || set.UnitPrice is <= 0 or > 100000) ||
-                (set.PickupSite is { } pickup && (set.Seller == 0 || string.IsNullOrWhiteSpace(pickup) ||
-                    pickup == set.CounterSite || pickup == set.WarehouseSite)) ||
-                set.WarehouseReserve is < 0 or > 10000 ||
-                !float.IsFinite(set.AccessRange) || set.AccessRange is <= 0 or > 200)
-                throw new InvalidDataException("Expected one explicit QA save, two storage sites and one vanilla item.");
-
-            bool native = set.NativeShopBuilding is not null || set.NativeShopTemplate is not null || set.NativeShopFaction is not null;
-            if (native && (set.Seller == 0 || string.IsNullOrWhiteSpace(set.NativeShopBuilding) ||
-                string.IsNullOrWhiteSpace(set.NativeShopTemplate) || set.NativeShopFaction is null or < 0))
-                throw new InvalidDataException("A native restock guard needs an explicit shop building, template and faction.");
-            if (native)
-                ScopedNativeRestock.Register(context, new NativeShopScope(set.SaveFolder,
-                    set.NativeShopBuilding!, set.NativeShopTemplate!, set.NativeShopFaction!.Value));
-
-            var status = new ShopPorterStatus();
-            var keyData = set.WarehouseReserve == 0 && set.Seller == 0 ? JsonSerializer.SerializeToUtf8Bytes(new { set.SaveFolder, set.CounterSite,
-                set.WarehouseSite, set.Item, set.Porter, set.Capacity, set.RefillAt, set.Batch, set.AccessRange })
-                : set.WarehouseReserve == 0 && set.PickupSite is null ? JsonSerializer.SerializeToUtf8Bytes(new { set.SaveFolder, set.CounterSite,
-                    set.WarehouseSite, set.Item, set.Porter, set.Capacity, set.RefillAt, set.Batch, set.AccessRange,
-                    set.Seller, set.UnitPrice }) : JsonSerializer.SerializeToUtf8Bytes(new { set.SaveFolder, set.CounterSite,
-                    set.WarehouseSite, set.Item, set.Porter, set.Capacity, set.RefillAt, set.Batch, set.AccessRange,
-                    set.Seller, set.UnitPrice, set.PickupSite, set.WarehouseReserve });
-            string key = Convert.ToHexString(SHA256.HashData(keyData).AsSpan(0, 16));
-            context.AddConsoleCommand("leb-porter", "leb-porter",
-                "Show the physical counter and warehouse for the QA porter.", _ => status.Text);
-            if (set.Seller != 0)
-                ScopedShopPorterUi.Register(context, set, status);
-            context.AddSystem("shop-porter-" + key, _ => new ScopedShopPorter(set,
-                new ShopPorterLedger(set.Item, set.Porter, set.Capacity, set.RefillAt, set.WarehouseReserve), status, context.Log), SystemAnchor.End);
+            if (multiple && File.Exists(one))
+                throw new InvalidDataException("Use only one QA porter config, not both.");
+            string path = multiple ? many : one;
+            if (new FileInfo(path).Length > (multiple ? 65536 : 4096))
+                throw new InvalidDataException("Porter config is too large.");
+            var json = new JsonSerializerOptions { RespectRequiredConstructorParameters = true };
+            var raw = File.ReadAllText(path);
+            ShopPorterSettings?[]? configs = multiple ? JsonSerializer.Deserialize<ShopPorterSettings?[]>(raw, json)
+                : [JsonSerializer.Deserialize<ShopPorterSettings>(raw, json)];
+            if (configs is null || configs.Length is < 1 or > 16 || configs.Any(x => !Valid(x)))
+                throw new InvalidDataException("Expected 1–16 explicit QA shops with distinct storage and configured staff.");
+            var rules = configs.Cast<ShopPorterSettings>().ToArray();
+            if (!ValidTopology(rules))
+                throw new InvalidDataException("Shops may share a warehouse, not staff, counters or pickup boxes; shared SKU reserves must agree.");
+            var native = rules.Where(set => set.NativeShopBuilding is not null)
+                .Select(set => new NativeShopScope(set.SaveFolder, set.NativeShopBuilding!, set.NativeShopTemplate!, set.NativeShopFaction!.Value)).ToArray();
+            if (native.Length > 0) ScopedNativeRestock.Register(context, native);
+            for (int i = 0; i < rules.Length; i++)
+                RegisterShop(context, rules[i], i, multiple);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or NotSupportedException)
         {
             context.Log($"QA shop porter ignored: {ex.Message}");
         }
+    }
+
+    internal static bool ValidTopology(ShopPorterSettings[] rules)
+    {
+        static bool Unique<T>(IEnumerable<T> values) => values.Distinct().Count() == values.Count();
+        return rules.Length is >= 1 and <= 16 &&
+            rules.Select(o => Path.TrimEndingDirectorySeparator(o.SaveFolder)).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1 &&
+            Unique(rules.Select(r => r.Porter).Concat(rules.Where(r => r.Seller != 0).Select(r => r.Seller))) &&
+            Unique(rules.Where(r => r.NativeShopBuilding is not null).Select(r => r.NativeShopBuilding)) &&
+            Unique(rules.Select(r => r.CounterSite).Concat(rules.Select(r => r.PickupSite).OfType<string>())
+                .Concat(rules.Select(r => r.WarehouseSite).Distinct(StringComparer.Ordinal))) &&
+            rules.GroupBy(r => (r.WarehouseSite, r.Item)).All(group => group.Select(r => r.WarehouseReserve).Distinct().Count() == 1);
+    }
+
+    private static bool Valid(ShopPorterSettings? s) => s is not null && !string.IsNullOrWhiteSpace(s.SaveFolder) &&
+        Path.IsPathFullyQualified(s.SaveFolder) &&
+        Path.GetFileName(Path.TrimEndingDirectorySeparator(s.SaveFolder)).StartsWith("Bridge-QA-", StringComparison.Ordinal) &&
+        !string.IsNullOrWhiteSpace(s.CounterSite) && !string.IsNullOrWhiteSpace(s.WarehouseSite) && s.Porter != 0 &&
+        !string.IsNullOrWhiteSpace(s.Item) && VanillaPriceScope.Contains(s.Item) &&
+        s.Capacity is > 0 and <= 1000 && s.RefillAt >= 0 && s.RefillAt < s.Capacity &&
+        s.Batch > 0 && s.Batch <= s.Capacity &&
+        (s.Seller == 0 ? s.UnitPrice == 0 : s.Seller != s.Porter && s.UnitPrice is > 0 and <= 100000) &&
+        (s.PickupSite is null || s.Seller != 0 && !string.IsNullOrWhiteSpace(s.PickupSite)) &&
+        (s.NativeShopBuilding is null && s.NativeShopTemplate is null && s.NativeShopFaction is null ||
+            s.Seller != 0 && !string.IsNullOrWhiteSpace(s.NativeShopBuilding) &&
+            !string.IsNullOrWhiteSpace(s.NativeShopTemplate) && s.NativeShopFaction is >= 0) &&
+        s.WarehouseReserve is >= 0 and <= 10000 && float.IsFinite(s.AccessRange) && s.AccessRange is > 0 and <= 200;
+
+    private static void RegisterShop(ModContext context, ShopPorterSettings set, int index, bool multiple)
+    {
+        var status = new ShopPorterStatus();
+        var keyData = set.WarehouseReserve == 0 && set.Seller == 0 ? JsonSerializer.SerializeToUtf8Bytes(new { set.SaveFolder, set.CounterSite,
+            set.WarehouseSite, set.Item, set.Porter, set.Capacity, set.RefillAt, set.Batch, set.AccessRange })
+            : set.WarehouseReserve == 0 && set.PickupSite is null ? JsonSerializer.SerializeToUtf8Bytes(new { set.SaveFolder, set.CounterSite,
+                set.WarehouseSite, set.Item, set.Porter, set.Capacity, set.RefillAt, set.Batch, set.AccessRange,
+                set.Seller, set.UnitPrice }) : JsonSerializer.SerializeToUtf8Bytes(new { set.SaveFolder, set.CounterSite,
+                set.WarehouseSite, set.Item, set.Porter, set.Capacity, set.RefillAt, set.Batch, set.AccessRange,
+                set.Seller, set.UnitPrice, set.PickupSite, set.WarehouseReserve });
+        string key = Convert.ToHexString(SHA256.HashData(keyData).AsSpan(0, 16));
+        string command = index == 0 ? "leb-porter" : $"leb-porter-{index + 1}";
+        context.AddConsoleCommand(command, command,
+            "Show the physical counter and warehouse for the QA porter.", _ => status.Text);
+        if (set.Seller != 0)
+            ScopedShopPorterUi.Register(context, set, status, multiple ? key : "order", multiple ? index + 1 : null);
+        context.AddSystem("shop-porter-" + key, _ => new ScopedShopPorter(set,
+            new ShopPorterLedger(set.Item, set.Porter, set.Capacity, set.RefillAt, set.WarehouseReserve), status, context.Log), SystemAnchor.End);
     }
 
     public void Ready(World world, bool fromSave)
@@ -94,6 +123,15 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
         enabled = fromSave && world.Start.SaveFolder is { } folder &&
             string.Equals(Path.TrimEndingDirectorySeparator(folder),
                 Path.TrimEndingDirectorySeparator(settings.SaveFolder), StringComparison.OrdinalIgnoreCase);
+        if (enabled)
+        {
+            var byWarehouse = pools.GetValue(world, _ => new());
+            var key = (settings.WarehouseSite, settings.Item);
+            if (!byWarehouse.TryGetValue(key, out var shared))
+                byWarehouse.Add(key, shared = new SharedWarehouseReservations(settings.WarehouseReserve));
+            attachedWarehouse = shared;
+            shared.Attach(ledger, canVerify: !corrupt);
+        }
         if (corrupt) { status.Text = "QA porter disabled: malformed saved shipment state."; return; }
         status.Text = enabled ? "QA porter armed; waiting for the designated worker and storage." : "Porter disabled in this save.";
     }
@@ -223,6 +261,7 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
             corrupt = true;
         }
 
+        attachedWarehouse?.Attach(ledger, canVerify: !corrupt);
         if (corrupt)
             status.Text = "QA porter disabled: malformed saved shipment state.";
     }

@@ -1,0 +1,32 @@
+[
+  {
+    "SaveFolder": "D:/Kenshi-QA/profile/save/Bridge-QA-Shared-Depot",
+    "CounterSite": "replace-counter-A",
+    "WarehouseSite": "replace-common-depot",
+    "PickupSite": "replace-pickup-A",
+    "Item": "209-gamedata.base",
+    "Porter": 1001,
+    "Seller": 1002,
+    "Capacity": 30,
+    "RefillAt": 5,
+    "Batch": 15,
+    "AccessRange": 30,
+    "UnitPrice": 5,
+    "WarehouseReserve": 10
+  },
+  {
+    "SaveFolder": "D:/Kenshi-QA/profile/save/Bridge-QA-Shared-Depot",
+    "CounterSite": "replace-counter-B",
+    "WarehouseSite": "replace-common-depot",
+    "PickupSite": "replace-pickup-B",
+    "Item": "209-gamedata.base",
+    "Porter": 1003,
+    "Seller": 1004,
+    "Capacity": 25,
+    "RefillAt": 4,
+    "Batch": 15,
+    "AccessRange": 30,
+    "UnitPrice": 5,
+    "WarehouseReserve": 10
+  }
+]

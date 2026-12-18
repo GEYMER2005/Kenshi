@@ -23,6 +23,14 @@ public sealed class ShopPorterLedger
     private long next;
     private int refill;
     private long? cargoOrder;
+    private SharedWarehouseReservations? sharedWarehouse;
+
+    internal void BindWarehouse(SharedWarehouseReservations pool)
+    {
+        if (sharedWarehouse is not null && !ReferenceEquals(sharedWarehouse, pool))
+            throw new InvalidOperationException("A seller cannot use two warehouse pools.");
+        sharedWarehouse = pool;
+    }
 
     public ShopPorterLedger(string item, ulong porter, int shelfCapacity, int refillAt)
         : this(item, porter, shelfCapacity, refillAt, 0) { }
@@ -55,7 +63,7 @@ public sealed class ShopPorterLedger
             return default;
         return new ShelfAvailability(
             (int)Math.Max(0, Count(shelf) - ReservedCounter()),
-            (int)Math.Max(0, Count(warehouse) - WarehouseReserve - ReservedWarehouse()));
+            (int)Math.Max(0, FreeWarehouse(warehouse) - WarehouseReservations()));
     }
 
     public ShelfOrderView? Order(long id) => orders.TryGetValue(id, out var o) ? o : null;
@@ -84,7 +92,7 @@ public sealed class ShopPorterLedger
         if (orders.Values.FirstOrDefault(x => x.AtWarehouse > 0).Id != id && cargoOrder != id)
             return 0;
 
-        int moved = Move(warehouse, cargo, Math.Min(Math.Min(o.AtWarehouse, limit), Math.Max(0, Count(warehouse) - WarehouseReserve)));
+        int moved = Move(warehouse, cargo, Math.Min(Math.Min(o.AtWarehouse, limit), FreeWarehouse(warehouse)));
         if (moved != 0)
         {
             cargoOrder = id;
@@ -293,7 +301,9 @@ public sealed class ShopPorterLedger
     }
 
     private long ReservedCounter() => orders.Values.Sum(x => (long)x.AtCounter);
-    private long ReservedWarehouse() => orders.Values.Sum(x => (long)x.AtWarehouse);
+    internal long WarehouseReservations() => orders.Values.Sum(x => (long)x.AtWarehouse);
+    private int FreeWarehouse(Inventory warehouse) => (int)Math.Max(0,
+        (long)Count(warehouse) - WarehouseReserve - (sharedWarehouse?.KeepForOtherShops(this) ?? 0));
     private int Count(Inventory inventory) =>
         (int)Math.Min(int.MaxValue, inventory.Items.Where(x => x.Record == Item).Sum(x => (long)Math.Max(0, x.Quantity)));
 

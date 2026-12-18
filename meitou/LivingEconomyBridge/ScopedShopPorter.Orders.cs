@@ -91,7 +91,7 @@ internal sealed partial class ScopedShopPorter
 
     private void Claim(World world, PorterClaimCommand command)
     {
-        if (command.Seat != 0 || ledger.Order(command.OrderId) is not { AtPickup: > 0 } order ||
+        if (command.Seat != 0 || command.Counter != settings.CounterSite || ledger.Order(command.OrderId) is not { AtPickup: > 0 } order ||
             world.LastingIds.Find(new LastingId(order.Customer)) != command.Buyer)
             return;
         var chars = world.Characters;
@@ -130,7 +130,7 @@ internal sealed partial class ScopedShopPorter
             Claim(world, claim);
         foreach (var command in commands.OfType<PorterOrderCommand>())
         {
-            if (command.Seat != 0 || command.Quote != revision || command.Quantity is <= 0 or > 1000)
+            if (command.Seat != 0 || command.Counter != settings.CounterSite || command.Quote != revision || command.Quantity is <= 0 or > 1000)
                 continue;
             if (Seller(world) is not { } merchant || Buyer(world, command.Buyer, merchant.Id) is not { } bag ||
                 !Stock(world, merchant.Id, out var shelf, out var warehouse))

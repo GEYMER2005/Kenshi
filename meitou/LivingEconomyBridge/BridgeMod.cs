@@ -49,7 +49,7 @@ public sealed class BridgeMod : IMod
             var (squad, building) = shops[i];
             context.AddSystem($"restock-audit-{i}", _ => new ShopRestockAudit(squad, building, context.Log), SystemAnchor.End);
         }
-        context.Log($"READY 0.1.3-alpha.26; scoped shop price rules: {rules.Count}; native restock audit available");
+        context.Log($"READY 0.1.3-alpha.27; scoped shop price rules: {rules.Count}; native restock audit available");
     }
 
     private static string WriteQuote(ModContext context, ConsoleCommandContext command, bool preview)

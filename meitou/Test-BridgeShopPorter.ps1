@@ -222,8 +222,8 @@ $settings=$settingsType.GetConstructors()[0].Invoke([object[]]@('/Bridge-QA-Test
 $status=[Activator]::CreateInstance($statusType,$true)
 $adapter=$adapterType.GetConstructors()[0].Invoke([object[]]@($settings,$domain,$status,[Action[string]]{param($message) Write-Host $message}))
 $adapter.Ready($sceneWorld,$true)
-$orderCommand=$assembly.GetType('LivingEconomyBridge.Meitou.PorterOrderCommand',$true).GetConstructors()[0].Invoke([object[]]@($buyerId,50,30,20,[long]0))
-$claimCommand=$assembly.GetType('LivingEconomyBridge.Meitou.PorterClaimCommand',$true).GetConstructors()[0].Invoke([object[]]@($buyerId,[long]1))
+$orderCommand=$assembly.GetType('LivingEconomyBridge.Meitou.PorterOrderCommand',$true).GetConstructors()[0].Invoke([object[]]@($buyerId,50,30,20,[long]0,'counter'))
+$claimCommand=$assembly.GetType('LivingEconomyBridge.Meitou.PorterClaimCommand',$true).GetConstructors()[0].Invoke([object[]]@($buyerId,[long]1,'counter'))
 $adapter.Inputs($sceneWorld,[Meitou.Simulation.SimCommand[]]@($orderCommand,$orderCommand))
 $buyerBag=$sceneWorld.Characters.Cold($buyerId.Slot).Inventory
 $porterBag=$sceneWorld.Characters.Cold($carrierId.Slot).Inventory
@@ -239,6 +239,58 @@ Assert-True ((Count-Sku $pickupBox.Storage) -eq 20 -and $sceneWorld.Player.Money
 $sceneWorld.Characters.Place($buyerId.Slot,[Numerics.Vector3]::new(8,0,0),0)
 $adapter.Inputs($sceneWorld,[Meitou.Simulation.SimCommand[]]@($claimCommand,$claimCommand))
 Assert-True ((Count-Sku $pickupBox.Storage) -eq 0 -and (Count-Sku $buyerBag) -eq 50 -and $sceneWorld.Player.Money -eq 250 -and $fixtureMerchant.Money -eq 250) 'Pickup settlement lost stock or double charged'
+# Two actual scoped adapters in one world share the very same warehouse inventory.
+$restockLot=(Grid 20).Items[0]
+[void]$depot.Storage.Add($restockLot)
+$counterB=Add-Box 'counter-b' 7 0
+$sellerB=Add-Actor 7 $false 10
+$porterB=Add-Actor 40 $false -1
+$standB=[Meitou.Simulation.Factions.Squad]::new()
+$standB.Id=10; $standB.Faction=42; $standB.TemplateId='template-B'; $standB.Leader=$sellerB
+$standB.Shop=[Meitou.Simulation.Trading.Shop]::new()
+$sceneWorld.Squads.Add($standB)
+[uint64]$pidB=$sceneWorld.LastingIds.GetOrGive($porterB).Value
+[uint64]$sidB=$sceneWorld.LastingIds.GetOrGive($sellerB).Value
+$domainB=[LivingEconomyBridge.Meitou.ShopPorterLedger]::new($item,$pidB,30,5)
+$settingsB=$settingsType.GetConstructors()[0].Invoke([object[]]@('/Bridge-QA-Test','counter-b','warehouse',$item,$pidB,30,5,30,[single]15,$sidB,[long]5,$null,0,$null,$null,$null))
+$statusB=[Activator]::CreateInstance($statusType,$true)
+$adapterB=$adapterType.GetConstructors()[0].Invoke([object[]]@($settingsB,$domainB,$statusB,[Action[string]]{param($message)}))
+$adapterB.Ready($sceneWorld,$true)
+$typeOrder=$assembly.GetType('LivingEconomyBridge.Meitou.PorterOrderCommand',$true).GetConstructors()[0]
+$cross=$typeOrder.Invoke([object[]]@($buyerId,15,0,20,[long]1,'counter'))
+$adapterB.Inputs($sceneWorld,[Meitou.Simulation.SimCommand[]]@($cross))
+Assert-True ($domainB.Save().LastOrder -eq 0) 'A distant or neighbouring shop accepted a command not addressed to it'
+$adapter.Inputs($sceneWorld,[Meitou.Simulation.SimCommand[]]@($cross))
+Assert-True ($domain.Order(2).AtWarehouse -eq 15 -and $domainB.View($counterB.Storage,$depot.Storage).AtWarehouse -eq 5) 'Shared warehouse did not deduct the reservation from the other shop'
+$stale=$typeOrder.Invoke([object[]]@($buyerId,10,0,20,[long]0,'counter-b'))
+$adapterB.Inputs($sceneWorld,[Meitou.Simulation.SimCommand[]]@($stale))
+Assert-True ($domainB.Save().LastOrder -eq 0) 'A stale competing quote oversold the warehouse'
+$good=$typeOrder.Invoke([object[]]@($buyerId,5,0,5,[long]0,'counter-b'))
+$adapterB.Inputs($sceneWorld,[Meitou.Simulation.SimCommand[]]@($good))
+Assert-True ($domainB.Order(1).AtWarehouse -eq 5 -and $domain.View($counter.Storage,$depot.Storage).AtWarehouse -eq 0 -and
+    (Count-Sku $depot.Storage) -eq 20 -and $sceneWorld.Player.Money -eq 250) 'The two adapters overbooked the depot or charged for reserved goods'
+Write-Output 'PASS: two scoped shops share one warehouse, route commands to their own counter and reject a stale competing quote.'
 $sceneWorld.Dispose()
 $world.Dispose()
 Write-Output 'PASS: actual Meitou serial adapter moved 30 at counter and 20 via pickup, refused remote claim, charged 250 once.'
+
+# Save records are independent, but reservations must rejoin one pool before the first simulation phase.
+$stock=Grid 30; $shelf=Grid 0; $otherShelf=Grid 5; $carry=Grid 0
+$one=[LivingEconomyBridge.Meitou.ShopPorterLedger]::new($item,7,30,5,10)
+$two=[LivingEconomyBridge.Meitou.ShopPorterLedger]::new($item,8,30,5,10)
+$pool=[LivingEconomyBridge.Meitou.SharedWarehouseReservations]::new(10)
+$pool.Attach($one,$true); $pool.Attach($two,$true)
+$id1=$one.Reserve(11,14,5,$shelf,$stock)
+$id2=$two.Reserve(12,11,5,$otherShelf,$stock)
+Assert-True ($id1 -gt 0 -and $id2 -gt 0 -and $two.DesiredRefill($otherShelf,$stock) -eq 0) 'A second shop refilled using reserved stock'
+$re1=[LivingEconomyBridge.Meitou.ShopPorterLedger]::new($item,7,30,5,10)
+$re2=[LivingEconomyBridge.Meitou.ShopPorterLedger]::new($item,8,30,5,10)
+Assert-True ($re1.Restore($one.Save()) -and $re2.Restore($two.Save())) 'Could not restore the two ledgers'
+$pool=[LivingEconomyBridge.Meitou.SharedWarehouseReservations]::new(10)
+$pool.Attach($re2,$true); $pool.Attach($re1,$true)
+Assert-True ($re1.View($shelf,$stock).AtWarehouse -eq 0 -and $re2.View($otherShelf,$stock).AtWarehouse -eq 0) 'Reload duplicated reservations'
+$damagedStock=Grid 18
+Assert-True ($re1.CollectOrder($id1,7,$damagedStock,$carry,14) -eq 2 -and (Count-Sku $damagedStock) -eq 16) 'An order consumed another shop allocation after stock loss'
+$pool.Attach($re2,$false)
+Assert-True ($re1.CollectOrder($id1,7,$stock,$carry,14) -eq 0 -and $re1.View($shelf,$stock).AtWarehouse -eq 0) 'A corrupt peer order did not fail closed'
+Write-Output 'PASS: group reservations survive reload, retain the shared floor, and protect other shops after loss or unreadable state.'
