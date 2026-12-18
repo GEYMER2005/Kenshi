@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using System.Security.Cryptography;
@@ -15,14 +16,15 @@ using Meitou.Simulation.Production;
 namespace LivingEconomyBridge.Meitou;
 
 internal sealed record ShopPorterSettings(string SaveFolder, string CounterSite, string WarehouseSite, string Item,
-    ulong Porter, int Capacity, int RefillAt, int Batch, float AccessRange);
+    ulong Porter, int Capacity, int RefillAt, int Batch, float AccessRange, ulong Seller = 0, long UnitPrice = 0);
 
 internal sealed class ShopPorterStatus
 {
+    internal volatile PorterOffer? Offer;
     internal volatile string Text = "Porter is waiting for the configured QA scene.";
 }
 
-internal sealed class ScopedShopPorter(ShopPorterSettings settings, ShopPorterLedger ledger, ShopPorterStatus status, Action<string> log)
+internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, ShopPorterLedger ledger, ShopPorterStatus status, Action<string> log)
     : ITickSystem, IWorldReady, IModSaveData, IStateHashed
 {
     private bool enabled;
@@ -50,13 +52,19 @@ internal sealed class ScopedShopPorter(ShopPorterSettings settings, ShopPorterLe
                 string.IsNullOrWhiteSpace(set.Item) || !VanillaPriceScope.Contains(set.Item) ||
                 set.Capacity is <= 0 or > 1000 || set.RefillAt < 0 || set.RefillAt >= set.Capacity ||
                 set.Batch <= 0 || set.Batch > set.Capacity ||
+                (set.Seller == 0 ? set.UnitPrice != 0 : set.Seller == set.Porter || set.UnitPrice is <= 0 or > 100000) ||
                 !float.IsFinite(set.AccessRange) || set.AccessRange is <= 0 or > 200)
                 throw new InvalidDataException("Expected one explicit QA save, two storage sites and one vanilla item.");
 
             var status = new ShopPorterStatus();
-            string key = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(set)).AsSpan(0, 16));
+            var keyData = set.Seller == 0 ? JsonSerializer.SerializeToUtf8Bytes(new { set.SaveFolder, set.CounterSite,
+                set.WarehouseSite, set.Item, set.Porter, set.Capacity, set.RefillAt, set.Batch, set.AccessRange })
+                : JsonSerializer.SerializeToUtf8Bytes(set);
+            string key = Convert.ToHexString(SHA256.HashData(keyData).AsSpan(0, 16));
             context.AddConsoleCommand("leb-porter", "leb-porter",
                 "Show the physical counter and warehouse for the QA porter.", _ => status.Text);
+            if (set.Seller != 0)
+                ScopedShopPorterUi.Register(context, set, status);
             context.AddSystem("shop-porter-" + key, _ => new ScopedShopPorter(set,
                 new ShopPorterLedger(set.Item, set.Porter, set.Capacity, set.RefillAt), status, context.Log), SystemAnchor.End);
         }
@@ -68,6 +76,7 @@ internal sealed class ScopedShopPorter(ShopPorterSettings settings, ShopPorterLe
 
     public void Ready(World world, bool fromSave)
     {
+        status.Offer = null;
         enabled = fromSave && world.Start.SaveFolder is { } folder &&
             string.Equals(Path.TrimEndingDirectorySeparator(folder),
                 Path.TrimEndingDirectorySeparator(settings.SaveFolder), StringComparison.OrdinalIgnoreCase);
@@ -77,9 +86,14 @@ internal sealed class ScopedShopPorter(ShopPorterSettings settings, ShopPorterLe
 
     public void SlowWorld(World world)
     {
-        if (!enabled || corrupt || world.Tick % 300 != 0)
+        if (!enabled || corrupt || world.Tick % 300 != 0 || (Orders && !LocalOnly(world)))
             return;
 
+        if (Orders)
+        {
+            status.Offer = Seller(world) is { } seller && Stock(world, seller.Id, out var cs, out var ws)
+                ? new PorterOffer(ledger.View(cs, ws), revision, orderNote) : null;
+        }
         var carrier = world.LastingIds.Find(new LastingId(settings.Porter));
         var characters = world.Characters;
         if (carrier.IsNone || !characters.TryResolveNext(carrier, out int slot) || !characters.IsAlive(carrier) ||
@@ -97,6 +111,9 @@ internal sealed class ScopedShopPorter(ShopPorterSettings settings, ShopPorterLe
             return;
         }
 
+        if (Orders && ledger.RefillInTransit == 0 && ProcessOrder(world, carrier, slot, cargo, warehouse))
+            return;
+
         if (ledger.RefillInTransit == 0 && ledger.DesiredRefill(shelf, store) <= 0)
         {
             var v = ledger.View(shelf, store);
@@ -107,13 +124,8 @@ internal sealed class ScopedShopPorter(ShopPorterSettings settings, ShopPorterLe
         var target = ledger.RefillInTransit > 0 ? counter : warehouse;
         if (Vector3.Distance(characters.Next[slot].Position, target.Position) > settings.AccessRange)
         {
-            if (porter.AmIdle && porter.OrderQueue.Count == 0)
-            {
-                var move = TaskStart.Walk(world, slot, target.Position, porter.RunSpeed, TaskType.MoveOnFreeWill, TaskSource.Npc);
-                Publish($"Porter travel {move}; destination {target.Site}; carrying {ledger.RefillInTransit}.");
-            }
-            else
-                Publish($"Porter busy or walking; destination {target.Site}; carrying {ledger.RefillInTransit}.");
+            Walk(world, slot, target.Position);
+            Publish($"Porter travel requested; destination {target.Site}; carrying {ledger.RefillInTransit}.");
             return;
         }
 
@@ -134,6 +146,12 @@ internal sealed class ScopedShopPorter(ShopPorterSettings settings, ShopPorterLe
         Publish($"Counter {view.AtCounter}; warehouse {view.AtWarehouse}; in transit {ledger.RefillInTransit}.");
     }
 
+    private static void Walk(World world, int slot, Vector3 target)
+    {
+        if (world.Characters.Cold(slot) is { AmIdle: true } porter && porter.OrderQueue.Count == 0)
+            TaskStart.Walk(world, slot, target, porter.RunSpeed, TaskType.MoveOnFreeWill, TaskSource.Npc);
+    }
+
     private void Publish(string text)
     {
         status.Text = text;
@@ -148,12 +166,20 @@ internal sealed class ScopedShopPorter(ShopPorterSettings settings, ShopPorterLe
         world.Machines.Find(site) is { Storage: not null } active && active.Data.Accepts(item, FcsRecordType.Item)
             ? active : null;
 
-    // This first adapter only moves stock for display: there are no buyer reservations through the UI yet.
-    // The full order ledger is tested separately and intentionally is not registered as a trade-window handler.
     public void Write(Stream stream)
     {
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
-        writer.Write(corrupt ? -1 : ledger.RefillInTransit);
+        var state = ledger.Save();
+        writer.Write(corrupt ? -1 : state.RefillInTransit);
+        if (!Orders || corrupt)
+            return;
+        writer.Write(state.LastOrder);
+        writer.Write(state.Active.Length);
+        foreach (var o in state.Active)
+        {
+            writer.Write(o.Id); writer.Write(o.Customer); writer.Write(o.UnitPrice);
+            writer.Write(o.AtCounter); writer.Write(o.AtWarehouse); writer.Write(o.InTransit);
+        }
     }
 
     public void Read(Stream stream)
@@ -162,9 +188,18 @@ internal sealed class ScopedShopPorter(ShopPorterSettings settings, ShopPorterLe
         try
         {
             int inTransit = reader.ReadInt32();
-            corrupt = reader.BaseStream.ReadByte() != -1 || !ledger.Restore(new ShelfPorterState(0, [], inTransit));
+            long lastOrder = Orders ? reader.ReadInt64() : 0;
+            int n = Orders ? reader.ReadInt32() : 0;
+            if (n is < 0 or > 4096)
+                throw new InvalidDataException("Invalid order count.");
+            var rows = new ShelfOrderView[n];
+            for (int i = 0; i < n; i++)
+                rows[i] = new(reader.ReadInt64(), reader.ReadUInt64(), reader.ReadInt64(), reader.ReadInt32(),
+                    reader.ReadInt32(), reader.ReadInt32());
+            corrupt = reader.BaseStream.ReadByte() != -1 || !ledger.Restore(new ShelfPorterState(lastOrder, rows, inTransit));
+            revision = lastOrder;
         }
-        catch (EndOfStreamException)
+        catch (Exception ex) when (ex is EndOfStreamException or InvalidDataException)
         {
             corrupt = true;
         }
@@ -177,5 +212,15 @@ internal sealed class ScopedShopPorter(ShopPorterSettings settings, ShopPorterLe
     {
         hasher.Add(ledger.RefillInTransit);
         hasher.Add(corrupt ? 1 : 0);
+        if (!Orders)
+            return;
+        var state = ledger.Save();
+        hasher.Add((ulong)state.LastOrder);
+        hasher.Add(state.Active.Length);
+        foreach (var o in state.Active)
+        {
+            hasher.Add((ulong)o.Id); hasher.Add(o.Customer); hasher.Add((ulong)o.UnitPrice);
+            hasher.Add(o.AtCounter); hasher.Add(o.AtWarehouse); hasher.Add(o.InTransit);
+        }
     }
 }

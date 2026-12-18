@@ -1,0 +1,42 @@
+using System;
+using Meitou.Data.Ui;
+using Meitou.Modding;
+using Meitou.Simulation;
+
+namespace LivingEconomyBridge.Meitou;
+
+internal sealed record PorterOrderCommand(CharacterId Buyer, int Quantity, int AtCounter, int AtWarehouse, long Quote) : SimCommand;
+internal sealed record PorterOffer(ShelfAvailability Stock, long Revision, string Note);
+
+internal static class ScopedShopPorterUi
+{
+    internal static void Register(ModContext context, ShopPorterSettings settings, ShopPorterStatus status)
+    {
+        const string window = "porter-order";
+        int units = 1;
+        context.MeitouUi.AddUtilityPill(window, 35, (_, ui, area) =>
+        {
+            if (status.Offer is not null && ui.Button(window, area, "Бинты: заказ"))
+                context.Interface.OpenWindow(window);
+        });
+        context.MeitouUi.AddPanel(window, new MeitouPanelOptions("Заказ у торговца", Width: 390, Height: 192), (ctx, ui, area) =>
+        {
+            float x = area.X + 10, y = area.Y + 8;
+            var offer = status.Offer;
+            if (offer is null) { ui.Text("Магазин недоступен", x, y); return; }
+            var stock = offer.Stock;
+            ui.Text($"Сейчас: {stock.AtCounter}    Со склада: {stock.AtWarehouse}", x, y);
+            ui.Text($"Цена: {settings.UnitPrice} катов за единицу", x, y + 23);
+            if (ui.Button("less", new UiRect(x, y + 48, 34, 26), "-", disabled: units <= 1)) --units;
+            if (ui.Button("more", new UiRect(x + 95, y + 48, 34, 26), "+", disabled: units >= Math.Min(1000, stock.Total))) ++units;
+            if (ui.Button("all", new UiRect(x + 135, y + 48, 61, 26), "Все", disabled: stock.Total == 0)) units = (int)Math.Min(1000, stock.Total);
+            ui.Text(units.ToString(), x + 47, y + 55);
+            int now = Math.Min(stock.AtCounter, units);
+            ui.Text($"К выдаче: {now} сейчас, {units - now} принесёт грузчик", x, y + 85);
+            if (ui.Button("confirm", new UiRect(x, y + 110, 150, 26), "Подтвердить",
+                    disabled: units > stock.Total || ctx.Lead is not { IsPlayer: true }) && ctx.Lead is { IsPlayer: true } buyer)
+                ctx.Enqueue(new PorterOrderCommand(buyer.Id, units, stock.AtCounter, stock.AtWarehouse, offer.Revision) { Tick = ctx.Snapshot.Tick });
+            ui.Text(offer.Note, x, y + 147);
+        });
+    }
+}
