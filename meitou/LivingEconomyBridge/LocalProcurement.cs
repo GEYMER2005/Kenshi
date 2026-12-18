@@ -25,7 +25,7 @@ public enum LocalPurchaseResult
 // Resolve and execute during a serial simulation phase, using current shop and squad state.
 public static class LocalProcurement
 {
-    public static LocalPurchaseResult Buy(World world, CharacterId carrier, CharacterId merchant, string shopBuilding,
+    public static LocalPurchaseResult Buy(World world, CharacterId carrier, string shopBuilding,
         string itemRecord, int units, long quotedUnitPrice, float counterRange)
     {
         var characters = world.Characters;
@@ -35,13 +35,16 @@ public static class LocalProcurement
         if (!characters.TryResolveNext(carrier, out int buyerSlot) || !characters.IsAlive(carrier) ||
             characters.Cold(buyerSlot) is not { IsPlayer: false, InCombat: false, Inventory: { } cargo } buyer)
             return LocalPurchaseResult.CarrierUnavailable;
-        if (!characters.TryResolveNext(merchant, out int sellerSlot) || !characters.IsAlive(merchant) ||
-            characters.Cold(sellerSlot) is not { IsPlayer: false, InCombat: false } seller)
-            return LocalPurchaseResult.MerchantUnavailable;
         if (world.Squads.Find(buyer.SquadId) is not { OwnPurse: true } buyerSquad ||
-            world.Squads.Find(seller.SquadId) is not { Shop: { } shop } sellerSquad ||
-            buyerSquad.Id == sellerSquad.Id || shop.Building != shopBuilding)
+            world.Squads.All.Where(squad => squad.Shop?.Building == shopBuilding).Take(2).ToArray()
+                is not [{ Shop: { } shop } sellerSquad] ||
+            buyerSquad.Id == sellerSquad.Id)
             return LocalPurchaseResult.MissingPurseOrShop;
+        var merchant = sellerSquad.Leader;
+        if (!characters.TryResolveNext(merchant, out int sellerSlot) || !characters.IsAlive(merchant) ||
+            characters.Cold(sellerSlot) is not { IsPlayer: false, InCombat: false } seller ||
+            seller.SquadId != sellerSquad.Id)
+            return LocalPurchaseResult.MerchantUnavailable;
         if (world.RegardsEnemy(carrier, merchant) || world.RegardsEnemy(merchant, carrier))
             return LocalPurchaseResult.Hostile;
         if (Vector3.Distance(characters.Next[buyerSlot].Position, characters.Next[sellerSlot].Position) > counterRange)

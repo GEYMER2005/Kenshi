@@ -8,7 +8,7 @@ using Meitou.Simulation;
 namespace LivingEconomyBridge.Meitou;
 
 internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot, int CarrierGeneration,
-    int MerchantSlot, int MerchantGeneration, string ShopBuilding, string Item, int Units, long UnitPrice,
+    string ShopBuilding, string Item, int Units, long UnitPrice,
     float CounterRange)
 {
     internal static void Register(ModContext context)
@@ -26,8 +26,7 @@ internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot
             if (order is null || string.IsNullOrWhiteSpace(order.SaveFolder) ||
                 !Path.IsPathFullyQualified(order.SaveFolder) ||
                 !Path.GetFileName(Path.TrimEndingDirectorySeparator(order.SaveFolder)).StartsWith("Bridge-QA-", StringComparison.Ordinal) ||
-                order.CarrierSlot < 0 || order.MerchantSlot < 0 || order.CarrierSlot == order.MerchantSlot ||
-                order.CarrierGeneration < 0 || order.MerchantGeneration < 0 ||
+                order.CarrierSlot < 0 || order.CarrierGeneration < 0 ||
                 string.IsNullOrWhiteSpace(order.ShopBuilding) || string.IsNullOrWhiteSpace(order.Item) ||
                 !VanillaPriceScope.Contains(order.Item) || order.Units <= 0 || order.UnitPrice <= 0 ||
                 !float.IsFinite(order.CounterRange) || order.CounterRange <= 0)
@@ -64,8 +63,7 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
             return;
 
         var carrier = new CharacterId(order.CarrierSlot, order.CarrierGeneration);
-        var merchant = new CharacterId(order.MerchantSlot, order.MerchantGeneration);
-        var result = LocalProcurement.Buy(world, carrier, merchant, order.ShopBuilding, order.Item, order.Units,
+        var result = LocalProcurement.Buy(world, carrier, order.ShopBuilding, order.Item, order.Units,
             order.UnitPrice, order.CounterRange);
         completed = result == LocalPurchaseResult.Delivered;
         if (completed)
