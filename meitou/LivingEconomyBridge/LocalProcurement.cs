@@ -36,10 +36,11 @@ public static class LocalProcurement
 
     internal static LocalPurchaseResult Buy(World world, CharacterId carrier, string shopBuilding,
         string itemRecord, int units, long quotedUnitPrice, float counterRange, out int purchasedUnits, out int deliveryUnits,
-        int? targetCargoUnits, string? destinationSite)
+        int? targetCargoUnits, string? destinationSite, bool priceIsCeiling = false)
     {
         purchasedUnits = 0;
         deliveryUnits = 0;
+        int originalBatch = units;
         int existingCargo = 0;
         int warehouseShortfall = 0;
         var characters = world.Characters;
@@ -66,9 +67,11 @@ public static class LocalProcurement
                 existingCargo = target - MissingCargoUnits(cargo, itemRecord, target);
             }
             units = Math.Min(units, MissingCargoUnits(cargo, itemRecord, target));
+            if (destinationSite is not null)
+                units = Math.Min(units, Math.Max(0, originalBatch - existingCargo));
             if (units == 0)
             {
-                deliveryUnits = existingCargo;
+                deliveryUnits = Math.Min(originalBatch, existingCargo);
                 return LocalPurchaseResult.TargetStockMet;
             }
         }
@@ -94,20 +97,20 @@ public static class LocalProcurement
             return LocalPurchaseResult.MissingOrAmbiguousLot;
         var lot = matchingLots[0];
         long price = trading.Market(world).UnitPrice(lot, false, shop.Terms, seller.Faction);
-        if (price != quotedUnitPrice)
+        if (priceIsCeiling ? price <= 0 || price > quotedUnitPrice : price != quotedUnitPrice)
             return LocalPurchaseResult.QuoteChanged;
         long buyerFunds = buyerSquad.Money;
         long sellerFunds = sellerSquad.Money;
         if (buyerFunds / price < units)
             return LocalPurchaseResult.InsufficientFunds;
-        if (!ProcurementSettlement.TryPurchase(shop.Stock, lot, cargo, units, quotedUnitPrice, price,
+        if (!ProcurementSettlement.TryPurchase(shop.Stock, lot, cargo, units, priceIsCeiling ? price : quotedUnitPrice, price,
             ref buyerFunds, ref sellerFunds))
             return LocalPurchaseResult.SettlementRejected;
 
         buyerSquad.Money = buyerFunds;
         sellerSquad.Money = sellerFunds;
         purchasedUnits = units;
-        deliveryUnits = Math.Min(warehouseShortfall, existingCargo + units);
+        deliveryUnits = Math.Min(originalBatch, Math.Min(warehouseShortfall, existingCargo + units));
         return LocalPurchaseResult.Delivered;
     }
 

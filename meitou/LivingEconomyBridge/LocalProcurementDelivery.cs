@@ -10,6 +10,32 @@ namespace LivingEconomyBridge.Meitou;
 
 internal static class LocalProcurementDelivery
 {
+    internal static bool Coverage(World world, CharacterId carrier, string site, string item, int target, out int units)
+    {
+        units = 0;
+        var characters = world.Characters;
+        if (!characters.TryResolveNext(carrier, out int slot) || !characters.IsAlive(carrier) ||
+            characters.Cold(slot) is not { IsPlayer: false, InCombat: false } buyer ||
+            world.Buildings.Find(site) is not { Complete: true } building || building.Owner != buyer.Faction ||
+            world.Machines.Find(site) is not { Storage: { } stock } machine || !machine.Data.Accepts(item, FcsRecordType.Item))
+            return false;
+        units = target - LocalProcurement.MissingCargoUnits(stock, item, target);
+        return true;
+    }
+
+    // Only called after the serial purchase validator found a real trader and returned OutOfRange.
+    internal static void WalkToShop(World world, CharacterId carrier, string building)
+    {
+        var characters = world.Characters;
+        if (!characters.TryResolveNext(carrier, out int slot) || !characters.IsAlive(carrier) ||
+            characters.Cold(slot) is not { IsPlayer: false, InCombat: false, AmIdle: true } worker ||
+            worker.OrderQueue.Count != 0 ||
+            world.Squads.All.Where(s => s.Shop?.Building == building).Take(2).ToArray() is not [{ } seller] ||
+            !characters.TryResolveNext(seller.Leader, out int merchant) || !characters.IsAlive(seller.Leader))
+            return;
+        TaskStart.Walk(world, slot, characters.Next[merchant].Position, worker.RunSpeed, TaskType.MoveOnFreeWill, TaskSource.Npc);
+    }
+
     // Moves only inventory actually present on the designated carrier. No stock is spawned.
     internal static int Advance(World world, CharacterId carrier, string site, string item, int pending, float unloadRange,
         out string? waitReason)

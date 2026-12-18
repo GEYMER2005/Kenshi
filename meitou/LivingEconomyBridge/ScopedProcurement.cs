@@ -10,7 +10,7 @@ namespace LivingEconomyBridge.Meitou;
 
 internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot, int CarrierGeneration,
     string ShopBuilding, string Item, int Units, long UnitPrice,
-    float CounterRange, int? TargetCargoUnits = null, string? DestinationSite = null, float? UnloadRange = null)
+    float CounterRange, int? TargetCargoUnits = null, string? DestinationSite = null, float? UnloadRange = null, int? ReorderAt = null, ulong StableCarrier = 0)
 {
     internal static void Register(ModContext context)
     {
@@ -35,10 +35,16 @@ internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot
                     (string.IsNullOrWhiteSpace(order.DestinationSite) || order.TargetCargoUnits is null)) ||
                 ((order.DestinationSite is null) != (order.UnloadRange is null)) ||
                 (order.UnloadRange is float unload && (!float.IsFinite(unload) || unload <= 0)) ||
+                (order.ReorderAt is int low && (order.DestinationSite is null || order.StableCarrier == 0 ||
+                    low < 0 || low >= order.TargetCargoUnits)) ||
                 !float.IsFinite(order.CounterRange) || order.CounterRange <= 0)
                 throw new InvalidDataException("Expected a complete order for one Bridge QA save.");
 
-            var hash = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(order));
+            var hash = SHA256.HashData(order.ReorderAt is null && order.StableCarrier == 0
+                ? JsonSerializer.SerializeToUtf8Bytes(new { order.SaveFolder, order.CarrierSlot, order.CarrierGeneration,
+                    order.ShopBuilding, order.Item, order.Units, order.UnitPrice, order.CounterRange,
+                    order.TargetCargoUnits, order.DestinationSite, order.UnloadRange })
+                : JsonSerializer.SerializeToUtf8Bytes(order));
             context.AddSystem("procurement-order-" + Convert.ToHexString(hash.AsSpan(0, 16)),
                 _ => new ScopedProcurement(order, context.Log), SystemAnchor.End);
         }
@@ -54,6 +60,8 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
 {
     private bool enabled;
     private bool completed;
+    private bool replenishing;
+    private bool Recurring => order.ReorderAt is not null;
     private int inTransit;
     private LastingId carrierInTransit;
     private LocalPurchaseResult? lastResult;
@@ -61,7 +69,7 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
 
     public void Ready(World world, bool fromSave)
     {
-        enabled = fromSave && CanResumeIn(world.Start.SaveFolder);
+        enabled = fromSave && CanResumeIn(world.Start.SaveFolder) && (!Recurring || world.Settings.Server is null);
         if (enabled)
             log(completed ? "Procurement order already completed." :
                 inTransit > 0 ? $"Procurement resumed with {inTransit} units in transit." : "Procurement order armed for this QA save.");
@@ -79,7 +87,9 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         if (!enabled || completed || world.Tick % 300 != 0)
             return;
 
-        var carrier = new CharacterId(order.CarrierSlot, order.CarrierGeneration);
+        var carrier = order.StableCarrier == 0
+            ? new CharacterId(order.CarrierSlot, order.CarrierGeneration)
+            : world.LastingIds.Find(new LastingId(order.StableCarrier));
         if (inTransit > 0 && order.DestinationSite is { } site && order.UnloadRange is float range)
         {
             if (carrierInTransit.IsNone || world.LastingIds.Find(carrierInTransit) is not { IsNone: false } restoredCarrier)
@@ -91,13 +101,23 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
             if (arrived > 0)
             {
                 inTransit -= arrived;
-                completed = inTransit == 0;
-                if (completed)
+                completed = inTransit == 0 && !Recurring;
+                if (inTransit == 0)
                     carrierInTransit = default;
                 log($"Procurement unloaded at {site}: {arrived} {order.Item}; remaining {inTransit}; tick {world.Tick}.");
             }
             return;
         }
+        if (Recurring)
+        {
+            if (order.DestinationSite is not { } destination || order.TargetCargoUnits is not int target ||
+                !LocalProcurementDelivery.Coverage(world, carrier, destination, order.Item, target, out int covered))
+                return;
+            replenishing = ProcurementRestockPolicy.Active(replenishing, covered, order.ReorderAt!.Value, target);
+            if (!replenishing)
+                return;
+        }
+
         LastingId persistentCarrier = default;
         if (order.DestinationSite is not null &&
             world.Characters.TryResolveNext(carrier, out int carrierSlot) && world.Characters.IsAlive(carrier) &&
@@ -114,16 +134,18 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         }
 
         var result = LocalProcurement.Buy(world, carrier, order.ShopBuilding, order.Item, order.Units,
-            order.UnitPrice, order.CounterRange, out _, out int deliveryUnits, order.TargetCargoUnits, order.DestinationSite);
+            order.UnitPrice, order.CounterRange, out _, out int deliveryUnits, order.TargetCargoUnits, order.DestinationSite, priceIsCeiling: Recurring);
         if (deliveryUnits > 0)
         {
             inTransit = deliveryUnits;
             carrierInTransit = persistentCarrier;
         }
-        completed = inTransit == 0 &&
+        if (Recurring && result == LocalPurchaseResult.OutOfRange)
+            LocalProcurementDelivery.WalkToShop(world, carrier, order.ShopBuilding);
+        completed = !Recurring && inTransit == 0 &&
             (result == LocalPurchaseResult.TargetStockMet || result == LocalPurchaseResult.Delivered);
         if (result == LocalPurchaseResult.Delivered)
-            log($"Procurement delivered to carrier {carrier}: {order.Item} at {order.UnitPrice} cats each; tick {world.Tick}.");
+            log($"Procurement delivered to carrier {carrier}: {order.Item} at {(Recurring ? "up to " : "")}{order.UnitPrice} cats each; tick {world.Tick}.");
         else if (result == LocalPurchaseResult.TargetStockMet && inTransit > 0)
             log($"Procurement loaded from existing cargo: {inTransit} {order.Item}; carrier {carrier}; tick {world.Tick}.");
         else if (result == LocalPurchaseResult.TargetStockMet)
@@ -138,6 +160,12 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
         writer.Write(completed);
         writer.Write(inTransit);
+        if (Recurring)
+        {
+            writer.Write(carrierInTransit.Value);
+            writer.Write(replenishing ? (byte)1 : (byte)0);
+            return;
+        }
         if (!carrierInTransit.IsNone)
             writer.Write(carrierInTransit.Value);
     }
@@ -152,19 +180,25 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         int identityLength = stream.ReadAtLeast(identity, identity.Length, throwOnEndOfStream: false);
         carrierInTransit = identityLength == identity.Length
             ? new LastingId(BinaryPrimitives.ReadUInt64LittleEndian(identity)) : default;
-        if (state is < 0 or > 1 || (length != 0 && length != count.Length) ||
+        int refillState = Recurring ? stream.ReadByte() : 0;
+        if ((Recurring && (identityLength != identity.Length || refillState is < 0 or > 1 ||
+            (inTransit > 0) != !carrierInTransit.IsNone ||
+            (inTransit > 0 && (refillState != 1 || carrierInTransit.Value != order.StableCarrier)) || stream.ReadByte() != -1)) ||
+            state is < 0 or > 1 || (length != 0 && length != count.Length) ||
             (identityLength != 0 && identityLength != identity.Length) ||
             inTransit < 0 || inTransit > order.Units || (state == 1 && inTransit != 0) ||
             (inTransit > 0 && (carrierInTransit.IsNone || order.DestinationSite is null || order.UnloadRange is null)) ||
-            (identityLength != 0 && inTransit == 0))
+            (!Recurring && identityLength != 0 && inTransit == 0))
         {
             completed = true;
+            replenishing = false;
             inTransit = 0;
             carrierInTransit = default;
             log("Procurement order disabled: invalid saved delivery state.");
             return;
         }
         completed = state == 1;
+        replenishing = refillState == 1;
     }
 
     public void Hash(ref StateHasher hasher)
@@ -172,5 +206,6 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         hasher.Add(completed ? 1 : 0);
         hasher.Add(inTransit);
         hasher.Add(carrierInTransit.Value);
+        if (Recurring) hasher.Add(replenishing ? 1 : 0);
     }
 }

@@ -15,7 +15,7 @@ using Meitou.Simulation.Production;
 namespace LivingEconomyBridge.Meitou;
 
 internal sealed record ShopPorterSettings(string SaveFolder, string CounterSite, string WarehouseSite, string Item,
-    ulong Porter, int Capacity, int RefillAt, int Batch, float AccessRange, ulong Seller = 0, long UnitPrice = 0, string? PickupSite = null, int WarehouseReserve = 0);
+    ulong Porter, int Capacity, int RefillAt, int Batch, float AccessRange, ulong Seller = 0, long UnitPrice = 0, string? PickupSite = null, int WarehouseReserve = 0, string? NativeShopBuilding = null, string? NativeShopTemplate = null, int? NativeShopFaction = null);
 
 internal sealed class ShopPorterStatus
 {
@@ -58,12 +58,22 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
                 !float.IsFinite(set.AccessRange) || set.AccessRange is <= 0 or > 200)
                 throw new InvalidDataException("Expected one explicit QA save, two storage sites and one vanilla item.");
 
+            bool native = set.NativeShopBuilding is not null || set.NativeShopTemplate is not null || set.NativeShopFaction is not null;
+            if (native && (set.Seller == 0 || string.IsNullOrWhiteSpace(set.NativeShopBuilding) ||
+                string.IsNullOrWhiteSpace(set.NativeShopTemplate) || set.NativeShopFaction is null or < 0))
+                throw new InvalidDataException("A native restock guard needs an explicit shop building, template and faction.");
+            if (native)
+                ScopedNativeRestock.Register(context, new NativeShopScope(set.SaveFolder,
+                    set.NativeShopBuilding!, set.NativeShopTemplate!, set.NativeShopFaction!.Value));
+
             var status = new ShopPorterStatus();
             var keyData = set.WarehouseReserve == 0 && set.Seller == 0 ? JsonSerializer.SerializeToUtf8Bytes(new { set.SaveFolder, set.CounterSite,
                 set.WarehouseSite, set.Item, set.Porter, set.Capacity, set.RefillAt, set.Batch, set.AccessRange })
                 : set.WarehouseReserve == 0 && set.PickupSite is null ? JsonSerializer.SerializeToUtf8Bytes(new { set.SaveFolder, set.CounterSite,
                     set.WarehouseSite, set.Item, set.Porter, set.Capacity, set.RefillAt, set.Batch, set.AccessRange,
-                    set.Seller, set.UnitPrice }) : JsonSerializer.SerializeToUtf8Bytes(set);
+                    set.Seller, set.UnitPrice }) : JsonSerializer.SerializeToUtf8Bytes(new { set.SaveFolder, set.CounterSite,
+                    set.WarehouseSite, set.Item, set.Porter, set.Capacity, set.RefillAt, set.Batch, set.AccessRange,
+                    set.Seller, set.UnitPrice, set.PickupSite, set.WarehouseReserve });
             string key = Convert.ToHexString(SHA256.HashData(keyData).AsSpan(0, 16));
             context.AddConsoleCommand("leb-porter", "leb-porter",
                 "Show the physical counter and warehouse for the QA porter.", _ => status.Text);
@@ -72,7 +82,7 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
             context.AddSystem("shop-porter-" + key, _ => new ScopedShopPorter(set,
                 new ShopPorterLedger(set.Item, set.Porter, set.Capacity, set.RefillAt, set.WarehouseReserve), status, context.Log), SystemAnchor.End);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or NotSupportedException)
         {
             context.Log($"QA shop porter ignored: {ex.Message}");
         }

@@ -24,7 +24,10 @@ internal sealed partial class ScopedShopPorter
         var chars = world.Characters;
         return chars.TryResolveNext(id, out int slot) && chars.IsAlive(id) &&
             chars.Cold(slot) is { IsPlayer: false, InCombat: false } seller &&
-            world.Squads.Find(seller.SquadId) is { Shop: not null } squad && squad.Leader == id &&
+            world.Squads.Find(seller.SquadId) is { Shop: { } shop } squad && squad.Leader == id &&
+            (settings.NativeShopBuilding is null || (shop.Building == settings.NativeShopBuilding &&
+                squad.HomeBuilding?.Key == settings.NativeShopBuilding && squad.TemplateId == settings.NativeShopTemplate &&
+                squad.Faction == settings.NativeShopFaction)) &&
             world.Buildings.Find(settings.CounterSite)?.Owner == seller.Faction
                 ? (id, squad) : null;
     }

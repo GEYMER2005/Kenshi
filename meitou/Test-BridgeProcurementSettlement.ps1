@@ -73,7 +73,7 @@ $orderType = $assembly.GetType('LivingEconomyBridge.Meitou.ScopedProcurementOrde
 $systemType = $assembly.GetType('LivingEconomyBridge.Meitou.ScopedProcurement', $true)
 $order = $orderType.GetConstructors()[0].Invoke(@(
     'C:/QA/Bridge-QA-Test', 0, 0, 'test-shop', '1515-gamedata.base', 3, [long]20,
-    [float]60, 3, 'test-storage', [float]5
+    [float]60, 3, 'test-storage', [float]5, $null, [uint64]0
 ))
 $logger = [Action[string]]{ param($line) }
 $system = $systemType.GetConstructors()[0].Invoke(@($order, $logger))
@@ -110,3 +110,31 @@ foreach ($test in $testCases) {
     }
 }
 Write-Output 'Verified: in-transit quantity round-trips; completed legacy and invalid saves cannot start another purchase.'
+
+if ([LivingEconomyBridge.Meitou.ProcurementRestockPolicy]::Active($false, 6, 5, 20) -or
+    ![LivingEconomyBridge.Meitou.ProcurementRestockPolicy]::Active($false, 5, 5, 20) -or
+    ![LivingEconomyBridge.Meitou.ProcurementRestockPolicy]::Active($true, 6, 5, 20) -or
+    [LivingEconomyBridge.Meitou.ProcurementRestockPolicy]::Active($true, 20, 5, 20)) {
+    throw 'Warehouse replenishment oscillates or stops before reaching the target.'
+}
+$automatic = $orderType.GetConstructors()[0].Invoke([object[]]@(
+    'C:/QA/Bridge-QA-Test', 0, 0, 'test-shop', '1515-gamedata.base', 3, [long]20,
+    [float]60, 20, 'test-storage', [float]5, 5, [uint64]37
+))
+$system = $systemType.GetConstructors()[0].Invoke(@($automatic, $logger))
+foreach ($test in @(
+    @{ Bytes = [byte[]](0, 2, 0, 0, 0, 37, 0, 0, 0, 0, 0, 0, 0, 1); Valid = $true },
+    @{ Bytes = [byte[]](0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1); Valid = $true },
+    @{ Bytes = [byte[]](0, 2, 0, 0, 0, 21, 0, 0, 0, 0, 0, 0, 0, 1); Valid = $false },
+    @{ Bytes = [byte[]](0, 2, 0, 0, 0, 37, 0, 0, 0, 0, 0, 0, 0, 0); Valid = $false }
+)) {
+    $in = [IO.MemoryStream]::new($test.Bytes)
+    $out = [IO.MemoryStream]::new()
+    $system.Read($in)
+    $system.Write($out)
+    $expected=if($test.Valid){ $test.Bytes -join ',' } else { '1,0,0,0,0,0,0,0,0,0,0,0,0,0' }
+    if (($out.ToArray() -join ',') -ne $expected) {
+        throw 'Recurring procurement state failed a valid or invalid save round-trip.'
+    }
+}
+Write-Output 'Verified: the low watermark starts one replenishment cycle, the high watermark closes it, and reload retains the same carrier and open cycle.'

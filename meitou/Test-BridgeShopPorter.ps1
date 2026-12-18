@@ -78,7 +78,7 @@ $assembly=[LivingEconomyBridge.Meitou.ShopPorterLedger].Assembly
 $settingsType=$assembly.GetType('LivingEconomyBridge.Meitou.ShopPorterSettings',$true)
 $adapterType=$assembly.GetType('LivingEconomyBridge.Meitou.ScopedShopPorter',$true)
 $statusType=$assembly.GetType('LivingEconomyBridge.Meitou.ShopPorterStatus',$true)
-$settings=$settingsType.GetConstructors()[0].Invoke([object[]]@('/Bridge-QA-Test','counter','warehouse',$item,[uint64]7,30,5,20,[single]40,[uint64]13,[long]5,'pickup',0))
+$settings=$settingsType.GetConstructors()[0].Invoke([object[]]@('/Bridge-QA-Test','counter','warehouse',$item,[uint64]7,30,5,20,[single]40,[uint64]13,[long]5,'pickup',0,$null,$null,$null))
 $status=[Activator]::CreateInstance($statusType,$true)
 $adapter=$adapterType.GetConstructors()[0].Invoke([object[]]@($settings,$parked,$status,[Action[string]]{param($message)}))
 $stream=[IO.MemoryStream]::new()
@@ -137,3 +137,108 @@ $refillReserve=[LivingEconomyBridge.Meitou.ShopPorterLedger]::new($item,7,30,5,1
 $cargo=Grid 0
 Assert-True ($refillReserve.CollectRefill(7,$shelf,$warehouse,$cargo,25) -eq 14 -and (Count-Sku $warehouse) -eq 10) 'Refill consumed town reserve'
 Write-Output 'PASS: warehouse floor survives order reservations, late stock loss and shelf refill.'
+
+# Check the actual Harmony patch against the pinned engine method, not just string matching.
+[void][Reflection.Assembly]::LoadFrom((Join-Path $ClientDirectory '0Harmony.dll'))
+$scope=[LivingEconomyBridge.Meitou.NativeShopScope]::new('/Bridge-QA-Test','home-A','template-A',42)
+Assert-True ($scope.Matches('/Bridge-QA-Test',$true,'home-A','home-A','template-A',42)) 'Exact managed shop rejected'
+Assert-True (!$scope.Matches('/Bridge-QA-Other',$true,'home-A','home-A','template-A',42)) 'Wrong save affected'
+Assert-True (!$scope.Matches('/Bridge-QA-Test',$false,'home-A','home-A','template-A',42)) 'Server affected'
+Assert-True (!$scope.Matches('/Bridge-QA-Test',$true,'home-B','home-A','template-A',42)) 'Wrong shop affected'
+Assert-True (!$scope.Matches('/Bridge-QA-Test',$true,'home-A','home-B','template-A',42)) 'Wrong home affected'
+Assert-True (!$scope.Matches('/Bridge-QA-Test',$true,'home-A','home-A','template-B',42)) 'Wrong trader template affected'
+Assert-True (!$scope.Matches('/Bridge-QA-Test',$true,'home-A','home-A','template-A',43)) 'Replacement faction affected'
+
+$guard=$assembly.GetType('LivingEconomyBridge.Meitou.ScopedNativeRestock',$true)
+$flags=[Reflection.BindingFlags]'Static,NonPublic'
+$method=$guard.GetMethod('Target',$flags).Invoke($null,$null)
+$patch=[HarmonyLib.Harmony]::new('living-economy-bridge.qa-porters')
+[void]$guard.GetMethod('Install',$flags).Invoke($null,[object[]]@($patch,$scope))
+Assert-True ([HarmonyLib.Harmony]::GetPatchInfo($method).Owners.Contains($patch.Id)) 'Managed refill guard not installed'
+$walk=[Meitou.Simulation.OpenGroundWalkability]::new([Func[single,single,single]]{param($x,$z) [single]0})
+$world=[Meitou.Simulation.World]::new([Meitou.Simulation.WorldSettings]::new(),$walk,$null,$null)
+$scene=[Meitou.Simulation.WorldStart]::new([Meitou.Simulation.WorldStartKind]::Load,'/Bridge-QA-Test')
+$world.TellReady($scene)
+$squad=[Meitou.Simulation.Factions.Squad]::new()
+$squad.Id=7; $squad.TemplateId='template-A'; $squad.Faction=42; $squad.Money=123
+$squad.HomeBuilding=[Meitou.Data.World.TownBuilding]::new('home-A','Fixture','fixture-record',[Numerics.Vector3]::Zero,0,$false,$false,[Meitou.Data.World.HomeSpot[]]@())
+$shop=[Meitou.Simulation.Trading.Shop]::new()
+$shop.Building='home-A'
+$template=[Meitou.Data.Gameplay.SquadTemplate]::new()
+# The engine would need live trade data to execute Refill. A matching prefix must prevent it entirely.
+$engine=[Runtime.CompilerServices.RuntimeHelpers]::GetUninitializedObject([Meitou.Simulation.Trading.TradeSystem])
+[void]$method.Invoke($engine,[object[]]@($world,$squad,$shop,$template))
+Assert-True ($shop.Fills -eq 0 -and $shop.Stock.Items.Count -eq 0 -and $squad.Money -eq 123) 'First fill created stock or money'
+$shop.Fills=1; $shop.NextRestockTick=31
+$itemLot=(Grid 3).Items[0]
+Assert-True ($shop.Stock.Add($itemLot)) 'Could not add pre-existing inventory to test shop'
+[void]$method.Invoke($engine,[object[]]@($world,$squad,$shop,$template))
+Assert-True ($shop.Fills -eq 1 -and $shop.NextRestockTick -eq 31 -and (Count-Sku $shop.Stock) -eq 3 -and $squad.Money -eq 123) 'Restock replaced physical goods or money'
+$patch.Unpatch($method,[HarmonyLib.HarmonyPatchType]::Prefix,$patch.Id)
+Write-Output 'PASS: scoped native refill prefix prevents first and later fills without clearing stock or affecting other saves/shops.'
+
+# Drive the actual serial order, porter and pickup commands in a minimal Meitou world.
+# Test placement only: this validates distance gates and stock moves, not pathfinding.
+$sceneWorld=[Meitou.Simulation.World]::new([Meitou.Simulation.WorldSettings]::new(),$walk,$null,$null)
+$sceneWorld.TellReady($scene)
+$data=[Meitou.Data.Gameplay.Construction.MachineData]::new()
+$data.Id='fixture-machine'; $data.Name='Fixture medicine box'
+$registerMachine=$sceneWorld.Machines.GetType().GetMethod('Add',[Reflection.BindingFlags]'Instance,NonPublic')
+function Add-Box([string]$id,[single]$x,[int]$stock) {
+    $pos=[Numerics.Vector3]::new($x,0,0)
+    $site=[Meitou.Simulation.Construction.BuildSite]::new()
+    $site.Id=$id; $site.Record='fixture-machine'; $site.Name='fixture'; $site.Position=$pos
+    $site.Owner=42; $site.Complete=$true
+    $sceneWorld.Buildings.Add($site)
+    $m=[Meitou.Simulation.Production.Machine]::new()
+    $m.Site=$id; $m.Data=$data; $m.Position=$pos; $m.Storage=Grid $stock
+    [void]$registerMachine.Invoke($sceneWorld.Machines,[object[]]@($m))
+    return $m
+}
+function Add-Actor([single]$x,[bool]$player,[int]$squadId) {
+    $hot=[Meitou.Simulation.CharacterHot]::new()
+    $hot.Position=[Numerics.Vector3]::new($x,0,0)
+    $cold=[Meitou.Simulation.CharacterCold]::new()
+    $cold.Name="Fixture at $x"; $cold.IsPlayer=$player
+    $cold.Faction=42
+    $cold.SquadId=$squadId; $cold.Inventory=Grid 0
+    return $sceneWorld.Characters.Spawn($hot,$cold,0)
+}
+$counter=Add-Box 'counter' 0 30
+$depot=Add-Box 'warehouse' 40 20
+$pickupBox=Add-Box 'pickup' 8 0
+$buyerId=Add-Actor 0 $true -1
+$sellerId=Add-Actor 0 $false 9
+$carrierId=Add-Actor 40 $false -1
+$fixtureMerchant=[Meitou.Simulation.Factions.Squad]::new()
+$fixtureMerchant.Id=9; $fixtureMerchant.Faction=42; $fixtureMerchant.Leader=$sellerId; $fixtureMerchant.TemplateId='template-A'
+$fixtureMerchant.Shop=[Meitou.Simulation.Trading.Shop]::new()
+$sceneWorld.Squads.Add($fixtureMerchant)
+$sceneWorld.Player.Money=500
+[uint64]$sellerPersistent=$sceneWorld.LastingIds.GetOrGive($sellerId).Value
+[uint64]$porterPersistent=$sceneWorld.LastingIds.GetOrGive($carrierId).Value
+$domain=[LivingEconomyBridge.Meitou.ShopPorterLedger]::new($item,$porterPersistent,30,5)
+$settings=$settingsType.GetConstructors()[0].Invoke([object[]]@('/Bridge-QA-Test','counter','warehouse',$item,$porterPersistent,30,5,30,[single]15,$sellerPersistent,[long]5,'pickup',0,$null,$null,$null))
+$status=[Activator]::CreateInstance($statusType,$true)
+$adapter=$adapterType.GetConstructors()[0].Invoke([object[]]@($settings,$domain,$status,[Action[string]]{param($message) Write-Host $message}))
+$adapter.Ready($sceneWorld,$true)
+$orderCommand=$assembly.GetType('LivingEconomyBridge.Meitou.PorterOrderCommand',$true).GetConstructors()[0].Invoke([object[]]@($buyerId,50,30,20,[long]0))
+$claimCommand=$assembly.GetType('LivingEconomyBridge.Meitou.PorterClaimCommand',$true).GetConstructors()[0].Invoke([object[]]@($buyerId,[long]1))
+$adapter.Inputs($sceneWorld,[Meitou.Simulation.SimCommand[]]@($orderCommand,$orderCommand))
+$buyerBag=$sceneWorld.Characters.Cold($buyerId.Slot).Inventory
+$porterBag=$sceneWorld.Characters.Cold($carrierId.Slot).Inventory
+Assert-True ((Count-Sku $buyerBag) -eq 30 -and $sceneWorld.Player.Money -eq 350 -and $fixtureMerchant.Money -eq 150) 'First handoff was not physical or the command was double charged'
+$sceneWorld.Characters.Place($buyerId.Slot,[Numerics.Vector3]::new(500,0,0),0)
+$adapter.SlowWorld($sceneWorld)
+Assert-True ((Count-Sku $depot.Storage) -eq 0 -and (Count-Sku $porterBag) -eq 20 -and $sceneWorld.Player.Money -eq 350) 'Away buyer prevented warehouse pickup or was charged remotely'
+$sceneWorld.Characters.Place($carrierId.Slot,[Numerics.Vector3]::new(8,0,0),0)
+$adapter.SlowWorld($sceneWorld)
+Assert-True ((Count-Sku $pickupBox.Storage) -eq 20 -and (Count-Sku $porterBag) -eq 0 -and $sceneWorld.Player.Money -eq 350) 'No physical unloaded shipment in pickup box'
+$adapter.Inputs($sceneWorld,[Meitou.Simulation.SimCommand[]]@($claimCommand))
+Assert-True ((Count-Sku $pickupBox.Storage) -eq 20 -and $sceneWorld.Player.Money -eq 350) 'Distant player claimed order remotely'
+$sceneWorld.Characters.Place($buyerId.Slot,[Numerics.Vector3]::new(8,0,0),0)
+$adapter.Inputs($sceneWorld,[Meitou.Simulation.SimCommand[]]@($claimCommand,$claimCommand))
+Assert-True ((Count-Sku $pickupBox.Storage) -eq 0 -and (Count-Sku $buyerBag) -eq 50 -and $sceneWorld.Player.Money -eq 250 -and $fixtureMerchant.Money -eq 250) 'Pickup settlement lost stock or double charged'
+$sceneWorld.Dispose()
+$world.Dispose()
+Write-Output 'PASS: actual Meitou serial adapter moved 30 at counter and 20 via pickup, refused remote claim, charged 250 once.'
