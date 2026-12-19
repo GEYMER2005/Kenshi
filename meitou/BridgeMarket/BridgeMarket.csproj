@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>BridgeMarket</AssemblyName>
+    <Version>0.2.0-alpha.1</Version>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="DemandModel.cs;DemandBook.cs;MarketRules.cs;MarketMod.cs" />
+    <Compile Include="../LivingEconomyBridge/StockPricing.cs" Link="LegacyBridgeStockPricing.cs" />
+    <None Update="meitou.json" CopyToOutputDirectory="PreserveNewest" />
+    <Reference Include="MeitouClient" HintPath="$(MeitouClientDirectory)/MeitouClient.dll" Private="false" />
+    <Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll" Private="false" />
+    <Reference Include="Meitou.Simulation" HintPath="$(MeitouClientDirectory)/Meitou.Simulation.dll" Private="false" />
+    <Reference Include="Meitou.Data" HintPath="$(MeitouClientDirectory)/Meitou.Data.dll" Private="false" />
+  </ItemGroup>
+  <Target Name="VerifyClientReference" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(MeitouClientDirectory)/MeitouClient.dll')"
+           Text="Set MeitouClientDirectory to the official Meitou 0.36.0 client directory." />
+    <Error Condition="!Exists('$(MeitouClientDirectory)/MeitouClient.runtimeconfig.json')"
+           Text="The client directory has no release runtime configuration." />
+  </Target>
+</Project>
