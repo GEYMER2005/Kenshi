@@ -151,3 +151,7 @@ PASS QA-пара: старая сборка воспроизводит стек 
 ### Verify a three-item NPC purchase and offscreen caravan movement
 
 PASS покупка 3: 11→8 / 0→3 / 200→110 / 3444→3534, окно магазина закрыто. PASS нативная дорога: 3 единицы, 110 cats, 37,50 единиц движения вне зоны, якорь совпадает с сырыми координатами лидера. Оригинальный сейв не менялся по хэшу.
+
+### Record the persisted three-item caravan mid-route checkpoint
+
+Промежуточный физический QA-слот `Bridge-QA-Route3Mid` записан в движке. Нативный FCS-ридер подтвердил ровно 3 товара `12617-nodes_otto.mod`, цель Admag, тег `bought-three`, владельца `living-economy-bridge` и позицию на маршруте. В живых контрольных точках деньги 110.
