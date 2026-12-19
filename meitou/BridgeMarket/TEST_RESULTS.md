@@ -175,3 +175,7 @@ PASS q036.6 из архива, 1 мод/0 ошибок: tick 600 начало х
 ### Record the no-observation cold refusal and native zone test gap
 
 PASS отдельно запущенная холодная Squin-копия без наблюдения: `Bridge-QA-OfflineCold`, buyer 15150601658964115458, груз 0, кошелёк 200, склад Admag 1 по FCS, оригинальный хэш неизменен. PASS 45 авто: 33 прежних плюс 12 новой политики. Не засчитана покупка в положительном игровом прогоне.
+
+### Identify true zone unload and add gated supplier approach
+
+PASS нативная диагностика загрузки склада: tick300 12.35 active/loaded/requested=true, после observer-only tp на tick1500 false/false/false, Machine.Storage всё ещё 1; tick4500 тот же склад доказательно неактивен, с другой стороны настоящий продавец доступен. Исправленная полная покупка ещё проверяется.

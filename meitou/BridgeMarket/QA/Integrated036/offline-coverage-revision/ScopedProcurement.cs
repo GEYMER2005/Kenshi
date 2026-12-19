@@ -4,6 +4,8 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Meitou.Modding;
+using Meitou.Data.World;
+using System.Linq;
 using Meitou.Simulation;
 
 namespace LivingEconomyBridge.Meitou;
@@ -131,7 +133,8 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
             }
 
             var depot = world.Machines.Find(site);
-            if (route is not null && depot is null)
+            if (route is not null && (depot is null || offline is not null &&
+                world.Buildings.Find(site) is {} physicalSite && !DepotZoneActive(world,physicalSite.Zone)))
             {
                 if (slow) DeliveryNote(world, site, route.Loaded(world, restoredCarrier, carrierInTransit, order.Item, depotLoaded: false));
                 return;
@@ -201,6 +204,12 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         if (Recurring)
         {
             if(order.DestinationSite is not {} destination || order.TargetCargoUnits is not int target)return;
+            if(offline is not null &&
+               (world.Buildings.Find(destination) is not {} actualDepot || !DepotZoneActive(world,actualDepot.Zone)))
+            {
+                TryOfflinePurchase(world,carrier,destination);
+                return;
+            }
             if(!LocalProcurementDelivery.Coverage(world,carrier,destination,order.Item,target,out int covered))
             {
                 if(offline is not null)TryOfflinePurchase(world,carrier,destination);
@@ -275,7 +284,16 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         lastResult = result;
     }
 
+    private static bool DepotZoneActive(World world,ZoneCoordinate zone) =>
+        world.ActiveZones?.Contains(zone)==true && world.LoadedZones?.Contains(zone)==true;
+
+    private static bool DepotZoneUnloaded(World world,ZoneCoordinate zone) =>
+        world.ActiveZones?.Contains(zone)==false && world.LoadedZones?.Contains(zone)==false &&
+        world.RequestedZones?.Contains(zone)==false;
+
     private int lastOfflineObserved=-1;
+    private bool offlineSupplierClaim;
+    private ZoneCoordinate? offlineDepotZone;
 
     private void ObserveOfflineDepot(World world)
     {
@@ -289,13 +307,15 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         if(world.Buildings.Find(destination) is {} seen &&
             (!seen.Complete || !seen.TownBuilt || seen.Owner!=approach.Faction))
         {offline.Invalidate(world.Tick);return;}
-        if(machine is null)return; // Missing is not zero, and must not extend authorization.
+        if(machine is null || world.Buildings.Find(destination) is not {} known || !DepotZoneActive(world,known.Zone))return;
+        // A retained registry object outside an active zone is not a new physical observation.
         if(world.Buildings.Find(destination) is not {Complete:true,TownBuilt:true} building ||
            building.Owner!=approach.Faction || machine.Storage is not {} warehouse ||
            !machine.Data.IsStorage || machine.Data.IsProducer ||
            !machine.Data.Accepts(order.Item,global::Meitou.Data.Fcs.FcsRecordType.Item))
         {offline.Invalidate(world.Tick);return;}
         int covered=(int)Math.Min(int.MaxValue,NativeFreightRoute.Units(warehouse,order.Item));
+        offlineDepotZone=building.Zone;
         offline.Observe(world.Tick,covered,0);
         if(lastOfflineObserved!=covered)
         {
@@ -307,21 +327,25 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
     private void TryOfflinePurchase(World world,CharacterId carrier,string destination)
     {
         if(offline is null || route is null || order.OffscreenApproach is not {} approach ||
+           offlineDepotZone is not {} zone || !DepotZoneUnloaded(world,zone) ||
            world.Settings.Server is not null || world.Players.Seats.Count!=1 ||
            !string.Equals(world.Start.SaveFolder,order.SaveFolder,
                OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal))
             return;
-        // A live but invalid machine is not an unloaded warehouse. A known changed owner is disqualifying.
-        if(world.Machines.Find(destination) is not null ||
-           world.Buildings.Find(destination) is {} site && (!site.Complete || site.Owner!=approach.Faction))
+        // A known changed owner, building or zone is disqualifying even if a cached machine remains.
+        if(world.Buildings.Find(destination) is {} site && (!site.Complete || !site.TownBuilt || site.Owner!=approach.Faction || site.Zone!=zone))
         {
             offline.Invalidate(world.Tick);
             return;
         }
         var stable=new LastingId(order.StableCarrier);
         int budget=offline.Quote(world.Tick,0);
-        if(budget<=0 ||
-           !world.Characters.TryResolveNext(carrier,out int slot) || !world.Characters.IsAlive(carrier) ||
+        if(budget<=0)
+        {
+            if(offlineSupplierClaim || route.HasRoute(world)){route.Release(world);offlineSupplierClaim=false;}
+            return;
+        }
+        if(!world.Characters.TryResolveNext(carrier,out int slot) || !world.Characters.IsAlive(carrier) ||
            world.Characters.Cold(slot) is not {IsPlayer:false,InCombat:false,Inventory:{} bag} buyer ||
            buyer.LastingId!=stable || buyer.Faction!=approach.Faction ||
            !route.CanAuthorizeLoadedCarrier(world,carrier,stable))return;
@@ -331,6 +355,7 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         {
             DeliveryNote(world,destination,route.Loaded(world,carrier,stable,order.Item,depotLoaded:false));
             if(!route.HasRoute(world) || !offline.TryConsume(world.Tick,0,acceptedExisting))return;
+            offlineSupplierClaim=false;
             replenishing=true;inTransit=acceptedExisting;carrierInTransit=stable;
             log($"Procurement dispatched {acceptedExisting} existing physical units on offline authorization; new debit=0; tick {world.Tick}.");
             return;
@@ -346,13 +371,18 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         // Never reinterpret the observation as inventory or credit it to the remote warehouse.
         var result=LocalProcurement.Buy(world,carrier,shop,order.Item,budget,cap,order.CounterRange,
             out int purchased,out _,budget,null,priceIsCeiling:order.SupplierRadius is null);
-        if(result==LocalPurchaseResult.OutOfRange)LocalProcurementDelivery.WalkToShop(world,carrier,shop);
+        if(result==LocalPurchaseResult.OutOfRange && route.ClaimLoadedCarrierForPurchase(world,carrier,stable))
+        {
+            offlineSupplierClaim=true;
+            LocalProcurementDelivery.WalkToShop(world,carrier,shop,dedicatedFreight:true);
+        }
         if(result!=LocalPurchaseResult.Delivered || purchased<=0)
         {
             if(result!=lastResult)log($"Procurement offline checkout deferred: {result}; tick {world.Tick}.");
             lastResult=result;
             return;
         }
+        offlineSupplierClaim=false;
         bool exact=offline.TryConsume(world.Tick,before,purchased);
         if(!exact)offline.Invalidate(world.Tick);
         // Payment already occurred: retain the shipment even if its authorization must be quarantined.

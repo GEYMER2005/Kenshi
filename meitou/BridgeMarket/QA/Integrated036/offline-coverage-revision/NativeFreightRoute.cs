@@ -166,6 +166,18 @@ internal sealed class NativeFreightRoute(FreightApproach destination, string rou
         return Tagged(world) is not {} other || other.Id==p.Id;
     }
 
+    internal bool ClaimLoadedCarrierForPurchase(World world, CharacterId id, LastingId stable)
+    {
+        if(!CanAuthorizeLoadedCarrier(world,id,stable) ||
+           !world.Characters.TryResolveNext(id,out int slot) || world.Characters.Cold(slot) is not {} a ||
+           world.Squads.Find(a.SquadId) is not {} squad || world.Platoons.Find(squad.PlatoonId) is not {} platoon)
+            return false;
+        if(!platoon.Held && !PopulationSystem.HoldPlatoon(world,platoon.Id,Owner,true))return false;
+        platoon.ModTags[Owner]=routeTag;
+        lastId=platoon.Id;
+        return OwnsLoadedCarrier(world,id);
+    }
+
     internal bool OwnsLoadedCarrier(World world, CharacterId id) =>
         Tagged(world) is { State: PlatoonState.Loaded, Held: true, HoldOwner: Owner } p &&
         Candidate(world, p) && world.Squads.Find(p.SquadId) is { } squad &&
