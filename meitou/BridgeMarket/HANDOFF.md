@@ -90,3 +90,7 @@ QA-архив `LivingEconomyBridge-0.1.3-alpha.30.q036.3-QA.zip`, SHA-256 `174F2
 ### Verify and record the clean q036.4 QA archive
 
 QA ZIP `LivingEconomyBridge-0.1.3-alpha.30.q036.4-QA.zip`, SHA-256 `4AD38B4451525050C407A4DC5D9D0AB0388129FCF9A5CFB90E70D12E8149FFB6`, DLL `A06E6FF2BAAE7EEB174258C72BF5B18F3613430FD47C4807E110D03C2F9AB432`. Внутри только свой DLL, пустой FCS-шаблон, манифест и инструкция. Копии сейвов и игровые ресурсы не выкладывались.
+
+### Verify cold medicine persistence and exact basket preflight
+
+Холодный QA использует тот же проверенный код q036.4 и точный `native-depot-load.json`, отдельный диагностический класс не включён в архив. Новый оверлей корзины ещё не публикуется как отдельный бинарник.
