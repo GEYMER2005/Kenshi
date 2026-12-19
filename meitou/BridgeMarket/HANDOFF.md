@@ -110,3 +110,7 @@ QA ZIP `LivingEconomyBridge-0.1.3-alpha.30.q036.6-QA.zip`, SHA-256 `065E6F6345E4
 ### Stage conservative offline depot procurement and expiry tests
 
 Исходники кандидата в `QA/Integrated036/offline-coverage-revision`. Не включать в обычные сейвы, пока не пройдёт игровой контроль. Ожидаемые отрицательные случаи: незнакомый/испорченный склад, чужой владелец, нет свежего наблюдения, уже оплачен груз.
+
+### Publish q036.8 QA outcomes for offscreen procurement and compatibility
+
+QA ZIP `LivingEconomyBridge-0.1.3-alpha.30.q036.8-QA.zip`, SHA-256 `079AA7AAAD54D3A19800E9C4B06E636A843C3B9523836FC9B36D2310ED4C0631`, DLL `40418D09FC020BFFBEB0E9FC096C02999224CE4C1615F9028F9F3E62DB64EBD3`. Новые правила выключены по умолчанию. Есть [инструкция параметров](OFFLINE-COVERAGE-RU.md).
