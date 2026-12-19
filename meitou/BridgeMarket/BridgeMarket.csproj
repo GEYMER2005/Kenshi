@@ -8,7 +8,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="DemandModel.cs;DemandBook.cs;MarketRules.cs;MarketMod.cs;PhysicalStockProbe.cs;ScopedNativeRestock.cs" />
+    <Compile Include="DemandModel.cs;DemandBook.cs;MarketRules.cs;MarketMod.cs;PhysicalStockProbe.cs;ScopedNativeRestock.cs;ScopedDepotRestore.cs" />
     <Compile Include="../LivingEconomyBridge/StockPricing.cs" Link="LegacyBridgeStockPricing.cs" />
     <None Update="meitou.json" CopyToOutputDirectory="PreserveNewest" />
     <Reference Include="0Harmony" HintPath="$(MeitouClientDirectory)/0Harmony.dll" Private="false" />
