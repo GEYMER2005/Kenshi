@@ -14,6 +14,25 @@ internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot
     string ShopBuilding, string Item, int Units, long UnitPrice,
     float CounterRange, int? TargetCargoUnits = null, string? DestinationSite = null, float? UnloadRange = null, int? ReorderAt = null, ulong StableCarrier = 0, FreightApproach? OffscreenApproach = null, bool DispatchLoadedCargo = false, float? SupplierRadius = null, int? OfflineCoverageTicks = null)
 {
+    internal static string KeyFor(ScopedProcurementOrder order)
+    {
+            var hash = SHA256.HashData(order.ReorderAt is null && order.StableCarrier == 0
+                ? JsonSerializer.SerializeToUtf8Bytes(new { order.SaveFolder, order.CarrierSlot, order.CarrierGeneration,
+                    order.ShopBuilding, order.Item, order.Units, order.UnitPrice, order.CounterRange,
+                    order.TargetCargoUnits, order.DestinationSite, order.UnloadRange })
+                : order.OffscreenApproach is null && order.SupplierRadius is null ? JsonSerializer.SerializeToUtf8Bytes(new { order.SaveFolder, order.CarrierSlot,
+                    order.CarrierGeneration, order.ShopBuilding, order.Item, order.Units, order.UnitPrice, order.CounterRange,
+                    order.TargetCargoUnits, order.DestinationSite, order.UnloadRange, order.ReorderAt, order.StableCarrier })
+                : order.OfflineCoverageTicks is null
+                    // Preserve q036.6 wire order when this new feature is not configured.
+                    ? JsonSerializer.SerializeToUtf8Bytes(new { order.SaveFolder, order.CarrierSlot, order.CarrierGeneration,
+                        order.ShopBuilding, order.Item, order.Units, order.UnitPrice, order.CounterRange,
+                        order.TargetCargoUnits, order.DestinationSite, order.UnloadRange, order.ReorderAt, order.StableCarrier,
+                        order.OffscreenApproach, order.DispatchLoadedCargo, order.SupplierRadius })
+                    : JsonSerializer.SerializeToUtf8Bytes(order));
+            return  "procurement-order-" + Convert.ToHexString(hash.AsSpan(0, 16));
+    }
+
     internal static void Register(ModContext context)
     {
         string path = Path.Combine(context.Folder, "procurement-order.json");
@@ -47,15 +66,7 @@ internal sealed record ScopedProcurementOrder(string SaveFolder, int CarrierSlot
                 !float.IsFinite(order.CounterRange) || order.CounterRange <= 0)
                 throw new InvalidDataException("Expected a complete order for one Bridge QA save.");
 
-            var hash = SHA256.HashData(order.ReorderAt is null && order.StableCarrier == 0
-                ? JsonSerializer.SerializeToUtf8Bytes(new { order.SaveFolder, order.CarrierSlot, order.CarrierGeneration,
-                    order.ShopBuilding, order.Item, order.Units, order.UnitPrice, order.CounterRange,
-                    order.TargetCargoUnits, order.DestinationSite, order.UnloadRange })
-                : order.OffscreenApproach is null && order.SupplierRadius is null ? JsonSerializer.SerializeToUtf8Bytes(new { order.SaveFolder, order.CarrierSlot,
-                    order.CarrierGeneration, order.ShopBuilding, order.Item, order.Units, order.UnitPrice, order.CounterRange,
-                    order.TargetCargoUnits, order.DestinationSite, order.UnloadRange, order.ReorderAt, order.StableCarrier })
-                : JsonSerializer.SerializeToUtf8Bytes(order));
-            string key = "procurement-order-" + Convert.ToHexString(hash.AsSpan(0, 16));
+            string key = KeyFor(order);
             if (order.OffscreenApproach is not null)
                 context.AddSystem("anchor-"+key["procurement-order-".Length..],
                     _ => new FreightFormation036(order, key, context.Log), SystemAnchor.End);
