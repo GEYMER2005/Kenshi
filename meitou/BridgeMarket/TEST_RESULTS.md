@@ -155,3 +155,7 @@ PASS покупка 3: 11→8 / 0→3 / 200→110 / 3444→3534, окно маг
 ### Record the persisted three-item caravan mid-route checkpoint
 
 Промежуточный физический QA-слот `Bridge-QA-Route3Mid` записан в движке. Нативный FCS-ридер подтвердил ровно 3 товара `12617-nodes_otto.mod`, цель Admag, тег `bought-three`, владельца `living-economy-bridge` и позицию на маршруте. В живых контрольных точках деньги 110.
+
+### Verify Admag arrival and the first physical unload of three ordered goods
+
+PASS маршрут до Admag и первая физическая выгрузка одного из трёх уже купленных товаров. Тот же стабильный NPC, владелец склада 23, ящик `1-zone12.35-INGAME`. Измеренная дистанция последней мили при выдаче 34,11. Новый слот `Bridge-QA-Route3Part` записан штатно.
