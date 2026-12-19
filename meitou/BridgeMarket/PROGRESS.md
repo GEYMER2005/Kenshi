@@ -133,3 +133,7 @@ Windows-подготовка завершена: закупочная тесто
 ### Verify a three-item NPC purchase and offscreen caravan movement
 
 Тот же стабильный NPC получил три товара с физических полок магазина и сохранил весь груз при переходе в выгруженное состояние.
+
+### Verify three-item cold unload in Admag and replay without duplication
+
+Сквозной трёхединичный QA-маршрут, две разгрузки и отдельное воспроизведение конечного сейва подтверждены в настоящем игровом процессе.

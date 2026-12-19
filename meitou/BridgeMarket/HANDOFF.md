@@ -98,3 +98,7 @@ QA ZIP `LivingEconomyBridge-0.1.3-alpha.30.q036.4-QA.zip`, SHA-256 `4AD38B445152
 ### Isolate malformed native restock configuration during initialization
 
 QA ZIP `LivingEconomyBridge-0.1.3-alpha.30.q036.5-QA.zip`, SHA-256 `C703D117D09C2C302AC397E187040CFEAB6DD98478B3F77102326F5D448B59D0`, DLL `D626DCDB5149F26FC1B085E0E68BCC9B6F23E0C8343C5555C6B886BC2347CBD4`. Неверный файл означает, что нативное пополнение в этом профиле не заблокировано; остальные модули запускаются по своей конфигурации.
+
+### Verify three-item cold unload in Admag and replay without duplication
+
+q036.5 остаётся QA-архивом. Результат тройного рейса в `QA/Integrated036/three-unit-revision` и журнале тестов. Роуминг и физический товар настоящие; тестовым были назначение маршрута/склада, размер фаз и наблюдатель. Сейвы, ресурсы игры и данные с других ПК не опубликованы.

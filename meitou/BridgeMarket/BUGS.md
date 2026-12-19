@@ -50,3 +50,7 @@
 ### Isolate malformed native restock configuration during initialization
 
 `System.IO.InvalidDataException` не наследует `IOException`, поэтому старый фильтр исключений её не ловил. Добавлен отдельный тип в локальный фильтр `ScopedNativeRestock.TryRegister`; широкий перехват инициализации не добавлялся.
+
+### Verify three-item cold unload in Admag and replay without duplication
+
+Ручной QA-контур показал, что владелец маршрута должен совпадать с манифестом; его несовпадение не считается потерей товара. В штатной сборке имя владельца остаётся `living-economy-bridge`.
