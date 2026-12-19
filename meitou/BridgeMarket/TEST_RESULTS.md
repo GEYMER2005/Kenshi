@@ -143,3 +143,7 @@ PASS готовый ZIP q036.4: сборка без предупреждений
 ### Verify cold medicine persistence and exact basket preflight
 
 PASS два предмета в nativе FCS-файле и после отдельной холодной загрузки с opt-in; оригинал не менялся. PASS 6 закупочных регрессий после общего механизма предварительной проверки; трёхединичный живой тест ещё проводится.
+
+### Isolate malformed native restock configuration during initialization
+
+PASS QA-пара: старая сборка воспроизводит стек и 1 проблему; исправленная сборка на неверной строке загружается с 0 проблем, `DEPOT_LOAD repaired exact saved stock … units=2`. Типовой корректный формат проверен ранее на двух магазинах.

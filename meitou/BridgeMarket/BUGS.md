@@ -46,3 +46,7 @@
 ### Verify cold medicine persistence and exact basket preflight
 
 Нативная игра без scoped-restore не выставила управляемый NPC-ящик в `Machine.Storage` за контрольный прогон, хотя обе позиции были сохранены. Это не потеря предметов при записи. Подтверждённое решение требует точного сохранения и проверок здания, владельца и записанного инвентаря.
+
+### Isolate malformed native restock configuration during initialization
+
+`System.IO.InvalidDataException` не наследует `IOException`, поэтому старый фильтр исключений её не ловил. Добавлен отдельный тип в локальный фильтр `ScopedNativeRestock.TryRegister`; широкий перехват инициализации не добавлялся.

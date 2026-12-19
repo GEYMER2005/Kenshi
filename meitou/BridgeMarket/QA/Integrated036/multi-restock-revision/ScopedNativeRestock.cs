@@ -45,7 +45,7 @@ internal static class ScopedNativeRestock
             Install(context.Harmony,scopes);
             context.Log($"NATIVE_RESTOCK_SCOPE registered; {scopes.Length} exact solo shop scope(s).");
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or
             InvalidOperationException or NotSupportedException or HarmonyException)
         {
             context.LogError("NATIVE_RESTOCK_SCOPE not installed; no managed supply enabled: "+e.Message);

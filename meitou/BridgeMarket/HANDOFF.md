@@ -94,3 +94,7 @@ QA ZIP `LivingEconomyBridge-0.1.3-alpha.30.q036.4-QA.zip`, SHA-256 `4AD38B445152
 ### Verify cold medicine persistence and exact basket preflight
 
 Холодный QA использует тот же проверенный код q036.4 и точный `native-depot-load.json`, отдельный диагностический класс не включён в архив. Новый оверлей корзины ещё не публикуется как отдельный бинарник.
+
+### Isolate malformed native restock configuration during initialization
+
+QA ZIP `LivingEconomyBridge-0.1.3-alpha.30.q036.5-QA.zip`, SHA-256 `C703D117D09C2C302AC397E187040CFEAB6DD98478B3F77102326F5D448B59D0`, DLL `D626DCDB5149F26FC1B085E0E68BCC9B6F23E0C8343C5555C6B886BC2347CBD4`. Неверный файл означает, что нативное пополнение в этом профиле не заблокировано; остальные модули запускаются по своей конфигурации.

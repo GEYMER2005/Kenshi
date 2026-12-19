@@ -125,3 +125,7 @@ Windows-подготовка завершена: закупочная тесто
 ### Verify cold medicine persistence and exact basket preflight
 
 Холодная загрузка вернула тот же ящик `3-zone18.35-INGAME`, количество 2, отдельные заряды 1,1. Фактическое содержимое проверено из дискового сейва и в игре.
+
+### Isolate malformed native restock configuration during initialization
+
+Сопоставлены одинаковые ошибочные входные данные: q036.4 — InvalidDataException и незавершённая инициализация; q036.5 — отключено только правило нативного пополнения, живой склад восстановил две аптечки.
