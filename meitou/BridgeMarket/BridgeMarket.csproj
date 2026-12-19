@@ -2,13 +2,13 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <AssemblyName>BridgeMarket</AssemblyName>
-    <Version>0.2.0-alpha.1</Version>
+    <Version>0.2.0-alpha.2</Version>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="DemandModel.cs;DemandBook.cs;MarketRules.cs;MarketMod.cs" />
+    <Compile Include="DemandModel.cs;DemandBook.cs;MarketRules.cs;MarketMod.cs;PhysicalStockProbe.cs" />
     <Compile Include="../LivingEconomyBridge/StockPricing.cs" Link="LegacyBridgeStockPricing.cs" />
     <None Update="meitou.json" CopyToOutputDirectory="PreserveNewest" />
     <Reference Include="MeitouClient" HintPath="$(MeitouClientDirectory)/MeitouClient.dll" Private="false" />
