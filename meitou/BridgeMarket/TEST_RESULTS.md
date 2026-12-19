@@ -191,3 +191,7 @@ PASS два точных теста ключа: совпадение с наст
 ### Verify full unload of the offline-purchased shipment in Admag
 
 PASS q036.7: off-screen прибытие tick 53400 без зачисления; живой шаг к складу tick 55500; выгрузки tick 55665/55680. Нативный FCS сохранённого результата: товар 3 в складе Admag, товар 0 и 140 cats у NPC, продавец 3594. Исходный сейв не менялся.
+
+### Verify cleanup of unpaid supplier leases on return and cold reload
+
+PASS два запуска q036.8: возврат к зоне без оплаты (lease создан tick3000, снят tick3300), холодная загрузка снимка до снятия (lease снят tick0, нативная запись hold/tag пустая, груз 0, кошелёк 200). Исходный сейв не менялся.
