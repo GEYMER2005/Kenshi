@@ -78,3 +78,7 @@
 ### q036.3: потери груза и конфликт ролей
 
 QA-архив `LivingEconomyBridge-0.1.3-alpha.30.q036.3-QA.zip`, SHA-256 `174F2B0871396EE51FEF9E7FA7A37328368B5D93E64BAAF361A8FAB9863BF176`, DLL `FA4ACEBD17E16899C2D0ECB98B60E6B9DFD95942CD1B247277F68448822C62EB`. Один DLL, пустой шаблон FCS, манифест и инструкция. Без активации конфигов ничего не вмешивается. Отрицательный стенд не собирается в архив.
+
+### Preserve individual medicine kits during counted transfers
+
+Правка переноса в `QA/Integrated036/transfer-revision`. Архив с этой правкой ещё не принят как QA-выдача: нужен запуск архива. Двойной ограничитель проверяется отдельно.
