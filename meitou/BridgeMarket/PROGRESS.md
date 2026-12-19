@@ -129,3 +129,7 @@ Windows-подготовка завершена: закупочная тесто
 ### Isolate malformed native restock configuration during initialization
 
 Сопоставлены одинаковые ошибочные входные данные: q036.4 — InvalidDataException и незавершённая инициализация; q036.5 — отключено только правило нативного пополнения, живой склад восстановил две аптечки.
+
+### Verify a three-item NPC purchase and offscreen caravan movement
+
+Тот же стабильный NPC получил три товара с физических полок магазина и сохранил весь груз при переходе в выгруженное состояние.

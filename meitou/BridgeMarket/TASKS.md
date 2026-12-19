@@ -65,3 +65,7 @@
 ### Isolate malformed native restock configuration during initialization
 
 Перехват неверного формата native-restock-scope.txt исправлен и подтверждён парным игровым тестом до/после, отдельная механика склада продолжает работу.
+
+### Verify a three-item NPC purchase and offscreen caravan movement
+
+Трёхединичный рейс: покупка и движение вне загруженной зоны подтверждены. Осталось подтвердить первую разгрузку, холодный перезапуск, наличие остатка и финальную разгрузку.

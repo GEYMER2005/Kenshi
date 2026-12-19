@@ -147,3 +147,7 @@ PASS два предмета в nativе FCS-файле и после отдел�
 ### Isolate malformed native restock configuration during initialization
 
 PASS QA-пара: старая сборка воспроизводит стек и 1 проблему; исправленная сборка на неверной строке загружается с 0 проблем, `DEPOT_LOAD repaired exact saved stock … units=2`. Типовой корректный формат проверен ранее на двух магазинах.
+
+### Verify a three-item NPC purchase and offscreen caravan movement
+
+PASS покупка 3: 11→8 / 0→3 / 200→110 / 3444→3534, окно магазина закрыто. PASS нативная дорога: 3 единицы, 110 cats, 37,50 единиц движения вне зоны, якорь совпадает с сырыми координатами лидера. Оригинальный сейв не менялся по хэшу.
