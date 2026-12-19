@@ -8,6 +8,7 @@ using System.Text.Json;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Modding;
 using Meitou.Simulation;
+using Meitou.Simulation.Player;
 
 namespace LivingEconomyBridge.Meitou;
 
@@ -114,38 +115,48 @@ internal sealed class ScopedAutoHaul(AutoHaulRule[] rules, Action<string> log) :
         }
     }
 
+    private readonly System.Collections.Generic.Dictionary<ulong,string> gates=new();
+    private bool Refuse(AutoHaulRule rule,string reason)
+    {
+        if(!gates.TryGetValue(rule.Worker,out var prior) || prior!=reason){gates[rule.Worker]=reason;log($"QA_FARM_GATE worker={rule.Worker} {reason}");}
+        return false;
+    }
+
     private bool TryQueue(World world, AutoHaulRule rule)
     {
-        var worker = world.LastingIds.Find(new LastingId(rule.Worker));
-        if(worker.IsNone || !world.Characters.IsAlive(worker))return false;
-        if (!world.Characters.TryResolveNext(worker, out int slot) ||
-            world.Characters.Cold(slot) is not { IsPlayer: true, CombatRunning: false, Running: null } character ||
-            character.Jobs.Count != 0 || character.OrderQueue.Count != 0 ||
-            world.Machines.Find(rule.Site) is not { Data.Operable: true, HasEmptyInputs: true } machine ||
-            !machine.Data.IsAutomatic && machine.Farm is null)
-            return false;
-
-        string? source = null;
-        if (rule.SupplyItem is { } item)
+        var worker=world.LastingIds.Find(new LastingId(rule.Worker));
+        if(worker.IsNone || !world.Characters.IsAlive(worker) ||
+           !world.Characters.TryResolveNext(worker,out int slot) ||
+           world.Characters.Cold(slot) is not {IsPlayer:true} character)
+            return Refuse(rule,"stable worker is not available");
+        if(character.CombatRunning || character.InCombat || character.Fleeing ||
+           character.Jobs.Count!=0 && (character.Orders & CharacterOrders.Jobs)!=0 ||
+           character.OrderQueue.Count!=0 || character.Running is not null && !character.AmIdle)
+            return Refuse(rule,$"worker busy combat={character.CombatRunning} inCombat={character.InCombat} jobs={character.Jobs.Count} jobsOn={(character.Orders & CharacterOrders.Jobs)!=0} queued={character.OrderQueue.Count} running={character.Running is not null} idle={character.AmIdle}");
+        if(world.Machines.Find(rule.Site) is not {Data.Operable:true} machine ||
+           !machine.Data.IsAutomatic && machine.Farm is null)
+           return Refuse(rule,"target is not a supported loaded machine");
+        bool empty=machine.Farm is not null && rule.SupplyItem is {} cropInput
+            ? machine.Inputs.Any(x=>x.Takes(cropInput) && x.Count==0 && x.Level<=0.001f && x.Recipe.Capacity>x.StrayCount)
+            : machine.HasEmptyInputs;
+        if(!empty)return Refuse(rule,"no empty input for this rule");
+        string? source=null;
+        if(rule.SupplyItem is {} item)
         {
-            source = FindSupply(world, machine, character.Faction, item);
-            if (source is null)
-                return false;
+            source=FindSupply(world,machine,character.Faction,item);
+            if(source is null)return Refuse(rule,"no completed owned source with a real eligible stock");
         }
-
-        var row = machine.Data.IsAutomatic ? TaskType.OperateAutomaticMachinery : TaskType.OperateMachinery;
-        if (!world.CanOrder(row, worker, site: rule.Site).Can)
-            return false;
-
-        var result = world.GiveOrder(worker, row, site: rule.Site, queued: true);
-        log($"Automatic haul order: worker {worker}; machine {rule.Site}; result {result}; eligible source {source ?? "not checked"}; tick {world.Tick}.");
-        return true;
+        var row=machine.Data.IsAutomatic?TaskType.OperateAutomaticMachinery:TaskType.OperateMachinery;
+        var result=world.GiveOrder(worker,row,site:rule.Site,queued:true);
+        log($"Automatic haul order: worker {worker}; machine {rule.Site}; accepted={result.CanRun || result.Posted}; posted={result.Posted}; verdict={result.Verdict}; eligible source {source??"not checked"}; tick {world.Tick}.");
+        return result.CanRun || result.Posted;
     }
 
     private static string? FindSupply(World world, Machine destination, int owner, string item)
     {
         if (world.Buildings.Find(destination.Site) is not { Complete: true } target || target.Owner != owner ||
-            !destination.Inputs.Any(input => input.Takes(item) && input.Count == 0 && input.FillRoom > 0))
+            !destination.Inputs.Any(input => input.Takes(item) && input.Count == 0 &&
+               (destination.Farm is not null ? input.Recipe.Capacity > input.StrayCount : input.FillRoom > 0)))
             return null;
 
         string? best = null;
