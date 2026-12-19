@@ -29,6 +29,29 @@ internal static class ScopedNativeRestock
     static NativeShopScope? active;
     internal static int Skipped {get; private set;}
 
+    internal static void TryRegister(ModContext context, string inputFolder)
+    {
+        string config=Path.Combine(inputFolder,"native-restock-scope.txt");
+        if (!File.Exists(config)) return;
+        try
+        {
+            if (new FileInfo(config).Length>4096) throw new InvalidDataException("Scope file too large.");
+            var lines=File.ReadAllLines(config);
+            if (lines.Length!=4 || Array.Exists(lines,l=>l.Length==0 || l!=l.Trim() || Array.Exists(l.ToCharArray(),char.IsControl))
+                || !int.TryParse(lines[3],System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int faction)
+                || faction<=0 || NativeShopScope.Normalize(lines[0]) is not {} full)
+                throw new InvalidDataException("Expected full save path, building, template and positive runtime faction, one per line.");
+            Install(context.Harmony,new(full,lines[1],lines[2],faction));
+            context.Log("NATIVE_RESTOCK_SCOPE registered; only the configured solo shop can match.");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or
+            InvalidOperationException or NotSupportedException or HarmonyException)
+        {
+            context.LogError("NATIVE_RESTOCK_SCOPE not installed; no managed supply enabled: "+e.Message);
+        }
+    }
+
+
     internal static void Install(Harmony harmony, NativeShopScope scope)
     {
         if (active is not null) throw new InvalidOperationException("Native refill scope already installed.");
@@ -50,3 +73,5 @@ internal static class ScopedNativeRestock
         return false;
     }
 }
+
+

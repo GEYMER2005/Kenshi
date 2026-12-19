@@ -37,6 +37,7 @@ public sealed class MarketMod : IMod
         if (File.Exists(Path.Combine(input, "observe-trades")))
             context.AddSystem("observe-trades", _ => new MarketObserver(context.Log, rules), SystemAnchor.End);
         PhysicalStockProbe.TryRegister(context, input);
+        ScopedNativeRestock.TryRegister(context, context.Folder);
         context.Log(FormattableString.Invariant($"REGISTERED mode=observe-only model={rules is not null} items={rules?.TradeCount ?? 0} game=0.36.0"));
     }
 
