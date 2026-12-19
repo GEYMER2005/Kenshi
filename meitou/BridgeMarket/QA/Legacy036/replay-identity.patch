@@ -1,0 +1,15 @@
+diff --git a/meitou/LivingEconomyBridge/ScopedProcurement.cs b/meitou/LivingEconomyBridge/ScopedProcurement.cs
+--- a/meitou/LivingEconomyBridge/ScopedProcurement.cs
++++ b/meitou/LivingEconomyBridge/ScopedProcurement.cs
+@@ -292,8 +292,9 @@
+             state is < 0 or > 1 || (length != 0 && length != count.Length) ||
+             (identityLength != 0 && identityLength != identity.Length) ||
+             inTransit < 0 || inTransit > order.Units || (state == 1 && inTransit != 0) ||
+-            (inTransit > 0 && (carrierInTransit.IsNone || order.DestinationSite is null || order.UnloadRange is null)) ||
+-            (!Recurring && identityLength != 0 && inTransit == 0))
++            (inTransit > 0 && (carrierInTransit.IsNone || order.DestinationSite is null || order.UnloadRange is null ||
++                (order.StableCarrier != 0 && carrierInTransit.Value != order.StableCarrier))) ||
++            (!Recurring && ((identityLength != 0 && inTransit == 0) || stream.ReadByte() != -1)))
+         {
+             completed = true;
+             replenishing = false;
