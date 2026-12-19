@@ -187,3 +187,7 @@ PASS покупка после выгрузки зоны: `Procurement purchased
 ### Keep q036.6 order sidecar keys byte compatible when offline mode is disabled
 
 PASS два точных теста ключа: совпадение с настоящим файлом q036.6 и отдельный ключ при opt-in. PASS 45 авто до совместимого изменения; тест ключа выполнен на финальном q036.8. Игровое подтверждение старого файла поставлено в очередь за текущим проездом.
+
+### Verify full unload of the offline-purchased shipment in Admag
+
+PASS q036.7: off-screen прибытие tick 53400 без зачисления; живой шаг к складу tick 55500; выгрузки tick 55665/55680. Нативный FCS сохранённого результата: товар 3 в складе Admag, товар 0 и 140 cats у NPC, продавец 3594. Исходный сейв не менялся.
