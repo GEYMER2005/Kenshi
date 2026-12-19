@@ -179,3 +179,7 @@ PASS отдельно запущенная холодная Squin-копия б�
 ### Identify true zone unload and add gated supplier approach
 
 PASS нативная диагностика загрузки склада: tick300 12.35 active/loaded/requested=true, после observer-only tp на tick1500 false/false/false, Machine.Storage всё ещё 1; tick4500 тот же склад доказательно неактивен, с другой стороны настоящий продавец доступен. Исправленная полная покупка ещё проверяется.
+
+### Verify paid native checkout for an unloaded Admag depot
+
+PASS покупка после выгрузки зоны: `Procurement purchased 2 physical units … spent=True` tick 5400. Нативный FCS покупателя подтверждает `cargo=2`, `money=140`, тег собственного маршрута. Тот же продавец `money=3594` после `3534`; склад Admag остаётся 1. Повторный запуск уже сообщает о восстановлении 2 единиц в пути, без новой покупки.
