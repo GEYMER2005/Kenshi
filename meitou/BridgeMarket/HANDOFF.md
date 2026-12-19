@@ -82,3 +82,7 @@ QA-архив `LivingEconomyBridge-0.1.3-alpha.30.q036.3-QA.zip`, SHA-256 `174F2
 ### Preserve individual medicine kits during counted transfers
 
 Правка переноса в `QA/Integrated036/transfer-revision`. Архив с этой правкой ещё не принят как QA-выдача: нужен запуск архива. Двойной ограничитель проверяется отдельно.
+
+### Verify two exact restock scopes against a moved-save control
+
+Объединённые C# изменения расположены в `QA/Integrated036/transfer-revision` и `QA/Integrated036/multi-restock-revision`. Игровой стенд только для копии; не встраивать его в обычную сборку. Глобальный отказ от появления товаров не включён.
