@@ -83,3 +83,7 @@ q036.5 исправляет локальный сбой разбора файл�
 ### Fix dedicated caravan last-mile walking and verify q036.6 archive
 
 q036.6: финальный подход назначенного перевозчика больше не застревает в штатном Goal/GoTo. Прочие NPC и активные команды не перехватываются.
+
+### Stage conservative offline depot procurement and expiry tests
+
+Кандидат q036.7 добавляет явно включаемый `OfflineCoverageTicks` для конкретного маршрута. Товар и деньги остаются нативными; при полном реальном складе оплаченный остаток остаётся у NPC.

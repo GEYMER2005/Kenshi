@@ -1,0 +1,25 @@
+using System;
+using System.IO;
+using LivingEconomyBridge.Meitou;
+var a = new OfflinePurchaseAuthorization(10,4,4,20);
+void C(bool pass,string name){if(!pass)throw new Exception(name); Console.WriteLine("PASS "+name);}
+C(a.Quote(10,0)==0,"missing");
+a.Observe(10,2,1);
+C(a.Quote(10,0)==4 && a.Quote(10,2)==2,"cap and carried units");
+C(a.Quote(9,0)==0 && a.Quote(31,0)==0 && a.Quote(30,0)==4,"rollback and expiry");
+C(!a.TryConsume(10,2,3) && a.Quote(10,2)==2,"invalid checkout leaves authorization");
+C(a.TryConsume(10,2,1) && a.Quote(10,0)==0,"one successful partial checkout closes batch");
+a.Observe(10,0,0);
+C(a.Quote(10,0)==0,"same observation cannot renew");
+a.Observe(11,0,0);
+using var state=new MemoryStream(); a.Write(state); state.Position=0;
+var b = new OfflinePurchaseAuthorization(10,4,4,20);
+C(b.Read(state) && b.Quote(11,0)==0,"cold epoch never carries authorization");
+b.Observe(11,0,0);
+C(b.Quote(11,0)==0,"persisted observation cannot renew");
+b.Observe(12,2,3); C(b.Quote(12,0)==0,"inbound reduces eligibility");
+b.Observe(13,0,0);
+C(!b.Read(new MemoryStream(new byte[]{1,2,3})) && b.Quote(13,0)==0,"malformed quarantines token");
+b.Observe(14,0,0); b.Invalidate(14);
+C(b.Quote(14,0)==0,"invalidated");
+b.Observe(long.MaxValue,4,0); C(b.Quote(long.MaxValue,long.MaxValue)==0 && b.Quote(long.MaxValue,0)==4,"wide integers");

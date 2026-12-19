@@ -106,3 +106,7 @@ q036.5 остаётся QA-архивом. Результат тройного �
 ### Fix dedicated caravan last-mile walking and verify q036.6 archive
 
 QA ZIP `LivingEconomyBridge-0.1.3-alpha.30.q036.6-QA.zip`, SHA-256 `065E6F6345E426B11C904209FD15826A1C6296F43F1EC64CC8A60DAD2F6684C3`, DLL `EEA5EE0471CB35532AD4F1DAAF2E7AA09948E0EDF1FD13889B30C1200AEBA585`. Бумажная конфигурация теста: точный QA-сейв, точный житель и склад, DispatchLoadedCargo, радиус 45; боевая сборка и сейвы не менялись.
+
+### Stage conservative offline depot procurement and expiry tests
+
+Исходники кандидата в `QA/Integrated036/offline-coverage-revision`. Не включать в обычные сейвы, пока не пройдёт игровой контроль. Ожидаемые отрицательные случаи: незнакомый/испорченный склад, чужой владелец, нет свежего наблюдения, уже оплачен груз.
