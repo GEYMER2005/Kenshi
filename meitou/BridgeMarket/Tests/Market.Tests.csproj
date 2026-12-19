@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../DemandModel.cs" Link="DemandModel.cs" />
+    <Compile Include="../DemandBook.cs" Link="DemandBook.cs" />
+    <Compile Include="../MarketRules.cs" Link="MarketRules.cs" />
+  </ItemGroup>
+</Project>
