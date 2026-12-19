@@ -102,3 +102,7 @@ QA ZIP `LivingEconomyBridge-0.1.3-alpha.30.q036.5-QA.zip`, SHA-256 `C703D117D09C
 ### Verify three-item cold unload in Admag and replay without duplication
 
 q036.5 остаётся QA-архивом. Результат тройного рейса в `QA/Integrated036/three-unit-revision` и журнале тестов. Роуминг и физический товар настоящие; тестовым были назначение маршрута/склада, размер фаз и наблюдатель. Сейвы, ресурсы игры и данные с других ПК не опубликованы.
+
+### Fix dedicated caravan last-mile walking and verify q036.6 archive
+
+QA ZIP `LivingEconomyBridge-0.1.3-alpha.30.q036.6-QA.zip`, SHA-256 `065E6F6345E426B11C904209FD15826A1C6296F43F1EC64CC8A60DAD2F6684C3`, DLL `EEA5EE0471CB35532AD4F1DAAF2E7AA09948E0EDF1FD13889B30C1200AEBA585`. Бумажная конфигурация теста: точный QA-сейв, точный житель и склад, DispatchLoadedCargo, радиус 45; боевая сборка и сейвы не менялись.

@@ -137,3 +137,7 @@ Windows-подготовка завершена: закупочная тесто
 ### Verify three-item cold unload in Admag and replay without duplication
 
 Сквозной трёхединичный QA-маршрут, две разгрузки и отдельное воспроизведение конечного сейва подтверждены в настоящем игровом процессе.
+
+### Fix dedicated caravan last-mile walking and verify q036.6 archive
+
+Сборка из архива, без стендовой DLL: разрешённый NPC сам подошёл к складу и выгрузил оставшиеся две единицы.
