@@ -1,0 +1,20 @@
+using LivingEconomyBridge.Trading;
+var o=new WanderingOffer(Guid.NewGuid(),"53576-Faction Caravans.mod",21,"water:q",8,15,true,true,true,true,true,false);
+var n=new WarehousePurchaseNeed("store","water:q",9,10,7,48,9,true);
+void C(bool p,string name){if(!p)throw new Exception(name);Console.WriteLine("PASS "+name);}
+bool Rejected(WanderingOffer a,WarehousePurchaseNeed b)=>!WanderingPurchasePolicy.TryPlan(a,b,out _);
+C(WanderingPurchasePolicy.TryPlan(o,n,out var i)&&i.Units==6&&i.MaximumPayment==48&&i.Visit==o.Visit,"budget caps non-mutating intent");
+C(WanderingPurchasePolicy.TryPlan(o with{PhysicalUnits=1},n,out i)&&i.Units==1,"native offered stock cap");
+C(WanderingPurchasePolicy.TryPlan(o,n with{Deficit=3,Fits=6,Funds=200},out i)&&i.Units==3,"confirmed deficit cap");
+C(WanderingPurchasePolicy.TryPlan(o,n with{Fits=2,Funds=200},out i)&&i.Units==2,"space cap");
+C(Rejected(o with{Template="Caravan Shek"},n),"name alone does not establish FCS template");
+C(Rejected(o with{LeadAlive=false},n)&&Rejected(o with{NativeSpawned=false},n),"no fake or absent vendor");
+C(Rejected(o with{TradeAllowed=false},n)&&Rejected(o with{MobileShop=false},n),"native refusal and fixed shops are excluded");
+C(Rejected(o with{StockVerified=false},n),"pack contents and projection do not prove approved source stock");
+C(Rejected(o with{IsOurPaidFreight=true},n),"paid freight cannot be bought a second time");
+C(Rejected(o,n with{StockkeeperVerifiedNow=false}),"no new payment intent from stale count");
+C(Rejected(o with{UnitPrice=10},n),"unapproved price refused");
+C(Rejected(o,n with{Variant="water:different"}),"exact variant required");
+C(Rejected(o,n with{Deficit=0}),"surplus does not start buy");
+C(Rejected(o with{Visit=Guid.Empty},n),"visit identity required");
+Console.WriteLine("14 tests passed");
