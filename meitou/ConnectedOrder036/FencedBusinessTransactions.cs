@@ -45,13 +45,8 @@ internal sealed class FencedBusinessTransactions : IModSaveData
     internal bool Accept(World world,BusinessCustodyEnvelope.Row queued,WarehouseConsentBridge.Acknowledgement confirmed,
             bool independentlyVerifiedCurrentNativeQuote)
     {
-       if(!Serial(world)||!independentlyVerifiedCurrentNativeQuote||queued is not {Phase:BusinessCustodyEnvelope.Stage.Accepted,Physical:null}||
-          confirmed.Issued.Nonce!=queued.Consent||confirmed.Issued.Request.Order!=queued.Offer.Order||
-          confirmed.Issued.Request.Window.Lineage!=scope.Lineage||confirmed.Issued.Request.Window.Counter!=queued.Offer.Counter||
-          confirmed.Issued.Request.Window.Business!=queued.Offer.Business||confirmed.Issued.Request.Window.NativeBuyer!=scope.Buyer||
-          confirmed.Issued.Request.Window.NativeSeller!=queued.Offer.Seller||
-          confirmed.Issued.Request.Units!=queued.Offer.Units||confirmed.Issued.Request.UnitPrice!=queued.Offer.UnitPrice||
-          confirmed.AcceptedAt!=world.Tick||ReadBound(world) is not {} current||
+       if(!Serial(world)||!independentlyVerifiedCurrentNativeQuote||
+          !ExactBusinessConsent.Matches(scope,queued,confirmed,world.Tick)||ReadBound(world) is not {} current||
           !BusinessCustodyEnvelope.CanAffordAdditional(scope,current,queued,world.Player.Money)||
           BusinessCustodyEnvelope.Next(scope,current,current.Revision,queued) is not {} next||Seal(next) is not {} staged)return false;
        // Acceptance consumes a UI authorization but is not a native stock or wallet mutation.
