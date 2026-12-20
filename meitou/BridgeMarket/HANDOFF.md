@@ -178,3 +178,7 @@ q036.13 сохранён в `QA/Integrated036/candidates/q036.13/`. Для пе�
 ### QA: фактическая передача кладовщика и источники караванов
 
 `QA/Integrated036/wandering-trader` — простой контроль допуска, не импорт Workshop. `native-trade/custody/StockkeeperMovementFixture.cs` и `JointExamples.cs` — реальные и автономные доказательства отдельно. Нельзя объявлять совместимость или использование нативных карманов игрока готовыми.
+
+### QA: складская позиция в родной сетке и передача у склада
+
+Начать с `native-trade/warehouse-only/WarehouseOnlyCellQa.cs` (один неинтерактивный значок). Для склада `native-trade/custody/qa-bounded` — реализация контролируемого QA. `wandering-trader/scout` — пассивная проверка, результат отсутствия живого продавца не доказывает несовместимость.

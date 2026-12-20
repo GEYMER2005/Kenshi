@@ -34,3 +34,47 @@ internal static class WanderingPurchasePolicy
         return true;
     }
 }
+internal sealed class WarehouseVisitLease
+{
+    readonly string warehouse;
+    readonly object gate=new();
+    WanderingPurchaseIntent? pending;
+    long minRevision;
+    internal WarehouseVisitLease(string warehouse,long initialRevision)
+    {
+        if(string.IsNullOrWhiteSpace(warehouse)||initialRevision<0)throw new ArgumentException("Verify warehouse and revision");
+        this.warehouse=warehouse;minRevision=initialRevision;
+    }
+    internal bool TryBegin(WanderingOffer offer,WarehousePurchaseNeed need,out WanderingPurchaseIntent intent)
+    {
+        intent=default;
+        lock(gate)
+        {
+            if(pending is not null||need.Revision!=minRevision||!StringComparer.Ordinal.Equals(need.Warehouse,warehouse)||
+               !WanderingPurchasePolicy.TryPlan(offer,need,out intent))return false;
+            pending=intent;return true;
+        }
+    }
+    internal bool CanStillAccept(WanderingPurchaseIntent expected,WanderingOffer fresh,WarehousePurchaseNeed freshNeed)
+    {
+        lock(gate)
+            return pending==expected && freshNeed.Revision==minRevision &&
+                WanderingPurchasePolicy.TryPlan(fresh,freshNeed,out var candidate) &&
+                candidate.Visit==expected.Visit && candidate.Vendor==expected.Vendor && candidate.Variant==expected.Variant &&
+                candidate.Warehouse==expected.Warehouse && candidate.WarehouseRevision==expected.WarehouseRevision &&
+                candidate.UnitPrice==expected.UnitPrice && candidate.Units>=expected.Units;
+    }
+    // The adapter must serially prove the actual transfer/payment and persist this event with the inventory and purse commits.
+    internal bool TryFinishObserved(WanderingPurchaseIntent expected,int accepted,long newWarehouseRevision)
+    {
+        lock(gate)
+        {
+            if(pending!=expected||accepted<=0||accepted>expected.Units||newWarehouseRevision<=minRevision)return false;
+            pending=null; minRevision=newWarehouseRevision; return true;
+        }
+    }
+    internal bool CancelBeforeHandoff(WanderingPurchaseIntent expected)
+    {
+        lock(gate){if(pending!=expected)return false;pending=null;return true;}
+    }
+}

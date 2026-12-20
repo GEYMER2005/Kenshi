@@ -1,0 +1,8 @@
+775181254 | 53572-Faction Caravans.mod | Caravan Holy | biomeReference=True | traderFlag=False | vendorRefs=1 | approachesTowns=True
+775181254 | 53573-Faction Caravans.mod | Caravan Flotsam | biomeReference=True | traderFlag=False | vendorRefs=1 | approachesTowns=True
+775181254 | 1535108-Faction Caravans.mod | Caravan Mongrel | biomeReference=True | traderFlag=False | vendorRefs=1 | approachesTowns=True
+775181254 | 53576-Faction Caravans.mod | Caravan Shek | biomeReference=True | traderFlag=False | vendorRefs=1 | approachesTowns=True
+775181254 | 53577-Faction Caravans.mod | Caravan Deadcat | biomeReference=True | traderFlag=False | vendorRefs=1 | approachesTowns=True
+SOURCE 775181254 own squad templates=21, referencedByRoaming=7
+807268729 | 55169-Wandering Squads_Traders.mod | Caravan hiver | biomeReference=True | traderFlag=True | vendorRefs=1 | approachesTowns=True
+SOURCE 807268729 own squad templates=10, referencedByRoaming=9

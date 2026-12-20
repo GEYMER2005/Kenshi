@@ -267,3 +267,7 @@ PASS NativePickerQA: клик по родной ячейке с учётом п�
 ### QA: фактическая передача кладовщика и источники караванов
 
 PASS native custody one physical water, two live targets, money unchanged, no warehouse access by porter; LIMIT итоговая точка убежала, это не рабочий режим удержания у склада. PASS 11 связующих тестов (30+20 и custody replay), PASS 14 автономных проверок фильтра торговцев. Подтверждены 6 FCS кандидатов, не активность живых продавцов.
+
+### QA: складская позиция в родной сетке и передача у склада
+
+PASS QA_WAREHOUSE_CELL_END shelf=0 warehouse=1 gridIconReadOnly, screenshot Faithful; PASS QA_KEEPER_END bounded 79.4, two pursuit targets, keeper 0 porter 1, same wallets, original untouched. 22 автономных теста допуска предложения и двух последовательных визитов (пересчёт, реальный остаток, отмена).

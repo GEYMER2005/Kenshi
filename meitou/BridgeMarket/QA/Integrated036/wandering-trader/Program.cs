@@ -17,4 +17,15 @@ C(Rejected(o with{UnitPrice=10},n),"unapproved price refused");
 C(Rejected(o,n with{Variant="water:different"}),"exact variant required");
 C(Rejected(o,n with{Deficit=0}),"surplus does not start buy");
 C(Rejected(o with{Visit=Guid.Empty},n),"visit identity required");
-Console.WriteLine("14 tests passed");
+
+var lease=new WarehouseVisitLease("store",9);
+C(lease.TryBegin(o,n,out var first),"first live offer claims only one checkout");
+var secondVisit=o with{Visit=Guid.NewGuid(),Vendor=31};
+C(!lease.TryBegin(secondVisit,n,out _),"overlapping second seller cannot consume old deficit");
+C(lease.CanStillAccept(first,o,n)&&!lease.CanStillAccept(first,o with{UnitPrice=9},n),"recheck same final price, vendor and visit before accepting");
+C(!lease.CanStillAccept(first,secondVisit,n)&&!lease.CanStillAccept(first,o,n with{Deficit=1}),"recheck current vendor and current confirmed remaining deficit");
+C(!lease.TryFinishObserved(first,first.Units+1,10)&&lease.TryFinishObserved(first,3,10),"only actually transferred amount advances warehouse revision");
+C(!lease.TryFinishObserved(first,3,10)&&!lease.TryBegin(secondVisit,n,out _),"old confirmation and old inventory count cannot start a second payment");
+C(lease.TryBegin(secondVisit,n with{Revision=10,Deficit=3},out var second)&&second.Units==3,"second seller uses freshly recomputed lower deficit");
+C(lease.CancelBeforeHandoff(second)&&!lease.TryFinishObserved(second,3,11),"departed vendor cancels before handoff with no settlement signal");
+Console.WriteLine("22 tests passed");
