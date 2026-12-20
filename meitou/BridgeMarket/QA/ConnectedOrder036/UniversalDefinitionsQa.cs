@@ -29,6 +29,11 @@ public sealed class LimitsProbe : IMod
         foreach(var ex in okay.DistinctBy(x=>x.Output).Take(2))
           log($"UNIVERSAL_SAMPLE kind={ex.Kind} site={ex.Site} native={ex.NativeRecipe} item={ex.Output} inputs={string.Join(",",ex.Inputs.Select(i=>i.Item+":"+i.Rate))}");
       }
+      var runDir=Path.GetDirectoryName(save);
+      if(runDir is null){log("UNIVERSAL_END no verified evidence directory");return;}
+      var csv=snapshot.Recipes.OrderBy(r=>r.Site,StringComparer.Ordinal).ThenBy(r=>r.NativeRecipe,StringComparer.Ordinal).Select(r=>
+        FormattableString.Invariant($"{r.Site}\t{r.Kind}\t{r.NativeRecipe}\t{r.Output}\t{r.Functionality}\t{r.NativeSkill}\t{r.NativeWorkRate:R}\t{r.Valid}\t{string.Join(",",r.Inputs.Select(i=>FormattableString.Invariant($"{i.Item}:{i.Rate:R}:{i.NativeUnit}")))}"));
+      File.WriteAllLines(Path.Combine(runDir,"catalog-evidence.tsv"),csv);
       var needs=snapshot.Construction.Where(b=>b.Valid).SelectMany(b=>b.Inputs).Select(i=>i.Item).Distinct().Count();
       log($"UNIVERSAL_END buildings={snapshot.BuildingRecords} recipes={snapshot.Recipes.Count} construction={snapshot.Construction.Count} distinctConstructionInputs={needs} observationOnly=True");
     }
