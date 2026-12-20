@@ -16,7 +16,7 @@ internal sealed class PhysicalReservation
 {
     internal const string Marker="connected-order-custody";
     internal sealed record Lease(Guid Order,string Counter,string Warehouse,string Vault,string Owner,ulong Buyer,
-          int Units,long UnitPrice,string Tag);
+          int Units,long UnitPrice,string Tag,string Record);
     readonly Dictionary<Guid,Lease> leases=new();
 
     internal Lease? Reserve(World w,NativeOfferBinding.Offer quote,ManagedBusinessStock.Authority scope,
@@ -58,7 +58,7 @@ internal sealed class PhysicalReservation
         var original=from.Copy();var empty=to.Copy();
         if(!Transfer(from.Copy(),to.Copy()))return null;
         var result=new Lease(quote.Id,quote.CounterKey,warehouse,vault,scope.OwnerRecord,quote.BuyerStable,
-            quote.Deferred,quote.UnitPrice,tag);
+            quote.Deferred,quote.UnitPrice,tag,quote.Variant.Record);
         bool applied=false;
         try
         {
