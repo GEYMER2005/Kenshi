@@ -1,0 +1,36 @@
+using System;
+using static BridgeMarket.Wandering.VisitReceipt;
+var k = new Key("save","depot","allowlisted-template","visit","tx",1,2,"trader-stock","keeper-pack","trader-purse","city-purse","lot-1","water/plain");
+var q = new Quote(k,4,3,7);
+var p = new Proof(k,Origin.Produced,5);
+var b = new Snapshot(k,4,true,true,true,5,0,10,40,9);
+var a = b with {Revision=5,SellerUnits=3,KeeperUnits=2,SellerFunds=24,BuyerFunds=26};
+int count = 0;
+void Need(Result expected,Result observed) {
+    if(observed != expected) throw new Exception($"Case {count+1}: expected {expected}, observed {observed}");
+    ++count;
+}
+Need(Result.Match,Observe(q,p,b,a,2,false));
+Need(Result.Match,Observe(q,p with {Origin=Origin.PurchasedVerified},b,a,2,false));
+Need(Result.AlreadyRecorded,Observe(q,p,b,a,2,true));
+Need(Result.UntrustedOrigin,Observe(q,p with {Origin=Origin.Generated},b,a,2,false));
+Need(Result.UntrustedOrigin,Observe(q,p with {Origin=Origin.Unknown},b,a,2,false));
+Need(Result.UntrustedOrigin,Observe(q,p with {VerifiedUnits=1},b,a,2,false));
+Need(Result.UntrustedOrigin,Observe(q,p with {VerifiedUnits=6},b,a,2,false));
+Need(Result.BadIdentity,Observe(q,p,b,a with {Key=k with {Lot="other"}},2,false));
+Need(Result.BadIdentity,Observe(q,p,b,a with {Key=k with {Destination="window-projection"}},2,false));
+Need(Result.BadIdentity,Observe(q,p,b,a with {Key=k with {Keeper=8}},2,false));
+Need(Result.BadIdentity,Observe(q,p,b,a with {Key=k with {Transaction="other"}},2,false));
+Need(Result.Stale,Observe(q,p,b,a with {SellerEligibleAndInReach=false},2,false));
+Need(Result.Stale,Observe(q,p,b,a with {TradeWindowIdle=false},2,false));
+Need(Result.Stale,Observe(q,p,b,a with {KeeperAuthorized=false},2,false));
+Need(Result.Stale,Observe(q,p,b,a with {Revision=4},2,false));
+Need(Result.InvalidTerms,Observe(q with {UnitPrice=long.MaxValue},p,b,a,2,false));
+Need(Result.InvalidTerms,Observe(q,p,b,a,0,false));
+Need(Result.InvalidTerms,Observe(q,p,b,a,4,false));
+Need(Result.DeltaMismatch,Observe(q,p,b,a with {SellerUnits=5},2,false));
+Need(Result.DeltaMismatch,Observe(q,p,b,a with {KeeperUnits=1},2,false));
+Need(Result.DeltaMismatch,Observe(q,p,b,a with {SellerFunds=23},2,false));
+Need(Result.DeltaMismatch,Observe(q,p,b,a with {BuyerFunds=25},2,false));
+Need(Result.DeltaMismatch,Observe(q,p,b,a with {DepotUnits=11},2,false));
+Console.WriteLine($"PASS: {count} wandering receipt checks (pure QA)");

@@ -271,3 +271,7 @@ PASS native custody one physical water, two live targets, money unchanged, no wa
 ### QA: складская позиция в родной сетке и передача у склада
 
 PASS QA_WAREHOUSE_CELL_END shelf=0 warehouse=1 gridIconReadOnly, screenshot Faithful; PASS QA_KEEPER_END bounded 79.4, two pursuit targets, keeper 0 porter 1, same wallets, original untouched. 22 автономных теста допуска предложения и двух последовательных визитов (пересчёт, реальный остаток, отмена).
+
+### QA: расчёт со странствующим торговцем
+
+Проверки `wandering-trader/receipt/ReceiptChecks.csproj`: 23/23 (.NET 11, Release). Проверены неизвестный источник, генерация, подмена партии/кладовщика/инвентаря, устаревшие состояния, повтор, неверные суммы и самопополнение склада.
