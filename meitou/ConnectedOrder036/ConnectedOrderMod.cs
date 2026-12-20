@@ -22,6 +22,13 @@ public sealed class ConnectedOrderMod : IMod
     {
         string file = Path.Combine(ctx.Folder, Name);
         string observe=Path.Combine(ctx.Folder,"connected-order-observe.json");
+        string cat=Path.Combine(ctx.Folder,CatalogRuntime.ConfigName);
+        if(File.Exists(cat))
+        {
+            if(File.Exists(file)||File.Exists(observe)){ctx.LogError("CONNECTED_WAREHOUSE disabled: choose exactly one candidate configuration");return;}
+            CatalogRuntime.Register(ctx,cat);
+            return;
+        }
         if(File.Exists(observe))
         {
             if(File.Exists(file)){ctx.LogError("CONNECTED_ORDER disabled: conflicting retail and observation configurations");return;}

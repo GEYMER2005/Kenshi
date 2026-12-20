@@ -1,0 +1,16 @@
+{
+  "Schema": 1,
+  "SaveFolder": "D:\\ISOLATED-TEST-PROFILE\\save\\ExampleOnly",
+  "AllowBasePrices": true,
+  "Businesses": [
+    {
+      "Business": "example-business",
+      "CounterKey": "example-native-counter",
+      "OwnerRecord": "example-effective-owner",
+      "WarehouseSites": [
+        "example-real-depot"
+      ],
+      "EscrowSites": []
+    }
+  ]
+}
