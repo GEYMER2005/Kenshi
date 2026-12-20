@@ -80,9 +80,24 @@ internal sealed record DepotScope(string SaveFolder,string Site,string BuildingR
     }
 }
 
-internal sealed class DepotRestore(DepotScope scope,MethodInfo reader,MethodInfo stage,Action<string> log,bool waitForActive=false) : ITickSystem
+internal sealed class DepotRestore(DepotScope scope,MethodInfo reader,MethodInfo stage,Action<string> log,bool waitForActive=false) : ITickSystem,IWorldReady
 {
     bool handled;
+    DepotSaveStamp? launched;
+
+    bool MatchesWorld(World w) => w.Settings.Server is null && w.Players.Seats.Count==1 &&
+       string.Equals(NativeShopScope.Normalize(w.Start.SaveFolder),scope.SaveFolder,
+                OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal);
+
+    public void Ready(World w,bool fromSave)
+    {
+        if(w.Settings.Server is not null ||
+           !string.Equals(NativeShopScope.Normalize(w.Start.SaveFolder),scope.SaveFolder,
+            OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal))return;
+        if(fromSave && DepotSaveStamp.Read(scope.SaveFolder) is {} stamp)launched=stamp;
+    }
+
+    bool SameGeneration() => launched is {} stamp && DepotSaveStamp.Read(scope.SaveFolder)==stamp;
     static bool Matches(Inventory grid,IReadOnlyDictionary<string,long> expected)
     {
         if(grid.Items.Any(x=>x.Quantity<=0 || x.Contents is not null || !expected.ContainsKey(x.Record)))return false;
@@ -94,9 +109,7 @@ internal sealed class DepotRestore(DepotScope scope,MethodInfo reader,MethodInfo
     public void SlowWorld(World w)
     {
         if(handled || w.Tick<1)return;
-        if(w.Settings.Server is not null || w.Players.Seats.Count!=1 ||
-            !string.Equals(NativeShopScope.Normalize(w.Start.SaveFolder),scope.SaveFolder,
-                OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal))
+        if(!MatchesWorld(w))
         { handled=true;log("DEPOT_LOAD skipped: save or solo scope mismatch.");return; }
         if(w.SystemOf<ProductionSystem>() is not {} prod || w.SystemOf<PopulationSystem>() is not {} pop)return;
         var exactSite=w.Buildings.Find(scope.Site);
@@ -111,7 +124,9 @@ internal sealed class DepotRestore(DepotScope scope,MethodInfo reader,MethodInfo
             Check(owner>=0 && owner!=w.Player.Faction && s is {Complete:true,TownBuilt:true} &&
                 s.Owner==owner && s.TownSiteIndex==scope.TownSite && s.Record==scope.BuildingRecord,
                 "depot or owner does not match");
+            Check(SameGeneration(),"save slot changed since load; no serialized stock applied");
             var save=SaveGame.Load(scope.SaveFolder);
+            Check(SameGeneration(),"save slot changed during read; no serialized stock applied");
             Check(save.Zones.TryGetValue(s!.Zone,out var zone),"zone not saved");
             var instance=zone!.BuildingList?.Instances.Where(x=>x.Id==s.Id && x.Target==s.Record).Take(2).ToArray();
             Check(instance is [{ }],"exact building instance not found");
@@ -144,6 +159,7 @@ internal sealed class DepotRestore(DepotScope scope,MethodInfo reader,MethodInfo
             Check(Matches(dry.Storage!,expected),"saved stock would not fit intact");
             try
             {
+                Check(SameGeneration(),"save slot changed before native apply; no serialized stock applied");
                 reader.Invoke(null,[save,s,target,prod.Items]);
                 Check(Matches(live,expected),"native restore differed from dry run");
             }
@@ -160,6 +176,7 @@ internal sealed class DepotRestore(DepotScope scope,MethodInfo reader,MethodInfo
         {log("DEPOT_LOAD quarantined: "+e.GetBaseException().Message);}
     }
 }
+
 
 
 
