@@ -37,7 +37,8 @@ public sealed class NativeRoadObserve : IMod {
 
 
       const string Destination="1-zone12.35-INGAME", WarehouseRecord="5351-furniture_otto.mod", FactionRecord="11624-Dialogue (10).mod";
-   int pending=2, baseline=-1; long money=-1, player=-1, nextWalk,lastWait;
+   int pending=2, baseline=-1; long money=-1, player=-1, nextWalk,lastWait,nextUnload;
+   long? rejectedSince;
    bool loadedArrival,frameCorrected;
    void Deliver(World w){
       var native=w.Platoons.All.Where(x=>x.Faction==23&&x.HoldOwner==Owner&&!x.Pinned&&x.Campaign is null&&
@@ -103,8 +104,22 @@ public sealed class NativeRoadObserve : IMod {
       var lot=source.Items.FirstOrDefault(x=>x.Record==Cargo&&x.Quantity>0);
       if(lot is null&&bag.Backpack?.Contents is {} g){source=g;lot=g.Items.FirstOrDefault(x=>x.Record==Cargo&&x.Quantity>0);}
       if(lot is null){End(false,"reported SKU not physically transferable from approved carrier");return;}
-      int moved=InventoryTransfer.TryMoveUpTo(source,lot,store,Math.Min(1,pending));
-      if(moved!=1){if(w.Tick-lastWait>600){lastWait=w.Tick;log("ROAD_DELIVERY_WAIT actual warehouse rejected cargo");}return;}
+      if(rejectedSince is {} since&&w.Tick-since>=1800){
+          End(false,$"depot blocked after bounded retry; carrier={Count(bag)} warehouse={Count(store)} cash={squad.Money}; no new purchase");return;
+      }
+      if(w.Tick<nextUnload)return;
+      int moved=InventoryTransfer.TryMoveUpTo(source,lot,store,1);
+      if(moved==0){
+          if(Count(bag)!=pending||Count(store)!=baseline+2-pending||squad.Money!=money||w.Player.Money!=player){
+              End(false,"warehouse rejected transfer but physical state changed; do not retry");return;
+          }
+          rejectedSince??=w.Tick;
+          nextUnload=w.Tick+120;
+          if(w.Tick-lastWait>600){lastWait=w.Tick;log("ROAD_DELIVERY_WAIT actual warehouse rejected cargo");}return;
+      }
+      if(moved!=1){End(false,"unexpected native moved quantity; do not retry");return;}
+      rejectedSince=null;
+      nextUnload=0;
       pending-=moved;
       log($"ROAD_DELIVERY_PHYSICAL moved={moved} warehouse={Count(store)} remaining={Count(bag)} cash={squad.Money}");
       if(pending==0)End(Count(bag)==0&&Count(store)==baseline+2&&squad.Money==money&&w.Player.Money==player,
