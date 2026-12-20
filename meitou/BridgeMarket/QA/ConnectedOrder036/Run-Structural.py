@@ -56,6 +56,10 @@ SUITES = {
     "BusinessCustody/TwoBusinessPilotIsolationStructural.cs",
     ["TwoBusinessPilotIsolation.cs", "BusinessCustodyEnvelope.cs", "CarriedCheckoutEnvelope.cs"]
   ],
+  "before-pickup-cold": [
+    "BusinessCustody/BeforePickupColdStructural.cs",
+    ["BusinessCustodyEnvelope.cs", "CarriedCheckoutEnvelope.cs", "CustodySaveFence.cs"]
+  ],
   "archive-stock-proof": [
     "NativeReturnArchive/ArchiveStockProofStructural.cs",
     [
