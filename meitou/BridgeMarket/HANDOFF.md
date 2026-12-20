@@ -114,3 +114,7 @@ QA ZIP `LivingEconomyBridge-0.1.3-alpha.30.q036.6-QA.zip`, SHA-256 `065E6F6345E4
 ### Publish q036.8 QA outcomes for offscreen procurement and compatibility
 
 QA ZIP `LivingEconomyBridge-0.1.3-alpha.30.q036.8-QA.zip`, SHA-256 `079AA7AAAD54D3A19800E9C4B06E636A843C3B9523836FC9B36D2310ED4C0631`, DLL `40418D09FC020BFFBEB0E9FC096C02999224CE4C1615F9028F9F3E62DB64EBD3`. Новые правила выключены по умолчанию. Есть [инструкция параметров](OFFLINE-COVERAGE-RU.md).
+
+### Verify two exact depots and reject overlapping procurement configurations
+
+Два отдельно доказанных склада Admag: `1-zone12.35-INGAME` и `2-zone12.35-INGAME`, оба NPC владельца 23. q036.8 остаётся последним отданным архивом до завершения q036.9. Сейвы, содержимое игры и персональные файлы не выкладываются.
