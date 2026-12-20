@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType>
+  <Nullable>enable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+ </PropertyGroup>
+ <ItemGroup>
+  <Compile Include="ReadPaidMachine.cs"/>
+  <Reference Include="Meitou.Data" HintPath="$(Meitou)/Meitou.Data.dll" Private="false"/>
+  <Reference Include="Meitou.Core" HintPath="$(Meitou)/Meitou.Core.dll" Private="false"/>
+ </ItemGroup>
+</Project>
