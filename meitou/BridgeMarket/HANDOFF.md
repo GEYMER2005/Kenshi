@@ -198,3 +198,7 @@ q036.13 сохранён в `QA/Integrated036/candidates/q036.13/`. Для пе�
 ### Новое правило: однократное стартовое наполнение
 
 Правило `STARTING-STOCK-RU.md` имеет приоритет над прежним абсолютным запретом. Установить реальные границы рождения города/каравана прежде, чем подключать выдачу.
+
+### QA: отдельный прогон Wandering Squads
+
+Трассировка естественных спавнов уже работает. В [PopulationWild](https://github.com/VlcekM/MeitouClient/blob/v0.36.0/src/Meitou.Simulation/Population/PopulationWild.cs#L1263-L1282) есть отдельный путь нового спавна по биому, а [SpawnKeptWild](https://github.com/VlcekM/MeitouClient/blob/v0.36.0/src/Meitou.Simulation/Population/PopulationWild.cs#L1077-L1090) восстанавливает существующее состояние и кошелёк. До реального спавна целевого шаблона не утверждать, что внешний мод рождает его в городе.
