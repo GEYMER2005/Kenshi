@@ -81,7 +81,15 @@ public sealed class WorkshopTransferQa : IMod
                 return;
             }
             if(phase==Phase.Initial){
-                if(!Near(w,here,producer.Position))return;
+                if(!Near(w,here,producer.Position)){
+                    var target=producer.Position;
+                    if(w.Tick>=nextWalk&&c.OrderQueue.Count==0&&w.Walkability.FloorNear(target.X,target.Z,target.Y,18) is {} floor){
+                        nextWalk=w.Tick+300;
+                        var order=w.GiveOrder(actor,TaskType.MoveCusOrdered,point:floor);
+                        log($"WORKSHOP_TRANSFER approach-producer verdict={order.Verdict}");
+                    }
+                    return;
+                }
                 if(counts!=(mode=="workshop_transfer_empty"? (0,0L,0L):(1,0L,0L))){
                     End(false,"unexpected native starting quantities");return;
                 }
