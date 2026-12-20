@@ -43,7 +43,8 @@ internal static class BusinessCustodyEnvelope
           CarriedCheckoutEnvelope.Encode(physical) is null)return false;
        return row.Phase switch {
           Stage.InTransit=>physical.Status==CarriedCheckoutEnvelope.Stage.InTransit&&physical.Tick<row.PickupDeadline,
-          Stage.Paid=>physical.Status==CarriedCheckoutEnvelope.Stage.Paid,
+          Stage.Paid=>physical.Status==CarriedCheckoutEnvelope.Stage.Paid&&
+                      physical.Paid is {} receipt&&receipt.Tick>=row.AcceptedAt,
           Stage.Returned=>physical.Status==CarriedCheckoutEnvelope.Stage.Returned,
           _=>false
        };
@@ -101,7 +102,8 @@ internal static class BusinessCustodyEnvelope
           legal=old.Phase==Stage.Accepted&&(proposed.Phase is Stage.InTransit or Stage.Voided)||
                 old.Phase==Stage.InTransit&&(proposed.Phase is Stage.Paid or Stage.Returned)&&
                 proposed.Physical is {} fin&&old.Physical is {} pending&&fin.Origin==pending.Origin&&fin.Carrier==pending.Carrier&&
-                fin.Tag==pending.Tag&&fin.Tick>=pending.Tick&&pending.Revision<long.MaxValue&&fin.Revision==pending.Revision+1;
+                fin.Tag==pending.Tag&&fin.Tick>=pending.Tick&&pending.Revision<long.MaxValue&&fin.Revision==pending.Revision+1&&
+                (fin.Status!=CarriedCheckoutEnvelope.Stage.Paid||fin.Paid is {} receipt&&receipt.Tick>=pending.Tick);
        }
        if(!legal)return null;
        var ordered=previous.Orders.Where(x=>x.Offer.Order!=proposed.Offer.Order).Append(proposed).OrderBy(x=>x.Offer.Order).ToArray();
@@ -109,3 +111,4 @@ internal static class BusinessCustodyEnvelope
        return Encode(scope,next) is not null?next:null;
     }
 }
+

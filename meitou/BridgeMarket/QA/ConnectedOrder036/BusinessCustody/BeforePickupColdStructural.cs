@@ -33,6 +33,13 @@ Check(physical.Revision==2&&physical.Orders.Single()==load&&B.Next(scope,physica
 var payment=new C.NativePayment(a.Offer,a.Porter,94,1000,754,0,246);
 var paid=load with {Phase=B.Stage.Paid,Physical=pending with {Status=C.Stage.Paid,Paid=payment,Tick=94,Revision=1}};
 Check(B.Next(scope,read,1,paid) is null,"no paid shortcut from acceptance before physical custody");
+var stalePaid=paid with {Physical=paid.Physical! with {Paid=payment with {Tick=pending.Tick-1}}};
+Check(B.Next(scope,physical,2,stalePaid) is null,"stale receipt must not pay a physical order before it entered custody");
+var sameTickPaid=paid with {Physical=paid.Physical! with {Paid=payment with {Tick=pending.Tick}}};
+Check(B.Next(scope,physical,2,sameTickPaid) is not null,"native receipt can settle in the same tick as physical pickup");
+var predatesAcceptance=paid with {Physical=paid.Physical! with {Paid=payment with {Tick=a.AcceptedAt-1}}};
+Check(B.Encode(scope,new B.Snapshot(1,scope.Lineage,scope.Buyer,3,[predatesAcceptance])) is null,
+      "archived paid row with a receipt predating acceptance must not encode");
 var finished=B.Next(scope,physical,2,paid)!;
 var reopened=B.Decode(scope,B.Encode(scope,finished)!)!;
 Check(reopened.Orders.Single().Phase==B.Stage.Paid&&B.Next(scope,reopened,3,paid) is null,"terminal receipt rejects a second settlement");
@@ -40,3 +47,4 @@ Check(F.Match(stamp,scope.Lineage,0,B.Encode(scope,genesis)!)==F.Check.InFlightO
 Check(F.Match(F.InFlight(scope.Lineage,1),scope.Lineage,1,bytes)==F.Check.InFlightOrMismatch,"unfinished acceptance marker refuses recovery");
 Check(F.Match(stamp,scope.Lineage,1,[])==F.Check.InFlightOrMismatch,"missing journal is not virgin when a saved fence exists");
 Console.WriteLine($"PRE_PICKUP_COLD_END cases={n} pass=True nativeGame=False");
+
