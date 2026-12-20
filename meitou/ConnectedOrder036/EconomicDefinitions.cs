@@ -14,11 +14,34 @@ namespace LivingEconomyBridge.ConnectedOrder;
 /// a worker assignment, or permission to create inventories, orders or output.
 internal static class EconomicDefinitions
 {
+    // Capabilities are definition-level eligibility, never a live work order.
+    internal enum DefinitionCapability { InspectOnly, ExactConstructionBill, NativeManualProduction, NativeAutomaticProduction, NativeCraftQueue }
     internal enum WorkLane { NotApplicable, Unattended, Operate, Farm, Craft, FuelSupply, Research, Unknown }
     internal sealed record Input(string Item,double Rate,string NativeUnit,int? NativeSlot=null,int? Capacity=null);
     internal sealed record Recipe(string Site,string NativeRecipe,string Kind,string? Output,
-        IReadOnlyList<Input> Inputs,float? NativeHours,int MaxOperators,bool Unattended,bool Valid,string Status,string? Functionality,int NativeSkill,float NativeWorkRate,WorkLane Lane,float NativePowerOutput,int? OutputCapacity);
-    internal sealed record BuildingNeed(string Site,IReadOnlyList<Input> Inputs,bool Valid,string Status);
+        IReadOnlyList<Input> Inputs,float? NativeHours,int MaxOperators,bool Unattended,bool Valid,string Status,string? Functionality,int NativeSkill,float NativeWorkRate,WorkLane Lane,float NativePowerOutput,int? OutputCapacity)
+    {
+        internal string BuildingRecord=>Site;
+        internal DefinitionCapability Capability { get; init; }
+        internal bool IsAutomatic { get; init; }
+        internal float PowerCapacity { get; init; }
+        internal int PowerOperators { get; init; }
+        internal int NativeResource { get; init; }
+        internal bool HasFarmRules { get; init; }
+        internal string? CraftKind { get; init; }
+        internal string? CraftModel { get; init; }
+        internal int? CraftLevel { get; init; }
+        internal int? CraftStore { get; init; }
+        internal int? NativeCraftSections { get; init; }
+        internal string? CapabilityLimit { get; init; }
+    }
+    internal sealed record BuildingNeed(string Site,IReadOnlyList<Input> Inputs,bool Valid,string Status)
+    {
+        internal string BuildingRecord=>Site;
+        internal double NativeTarget { get; init; }
+        internal double NativeRate { get; init; }
+        internal DefinitionCapability Capability { get; init; }
+    }
     internal sealed record Snapshot(IReadOnlyList<Recipe> Recipes,IReadOnlyList<BuildingNeed> Construction,int BuildingRecords);
 
     internal static Snapshot? Scan(World world)
@@ -31,14 +54,18 @@ internal static class EconomicDefinitions
         var recipes=new List<Recipe>(); var buildings=new List<BuildingNeed>(); int records=0;
         bool Resolved(string id)=>!string.IsNullOrEmpty(id)&&db.Records.ContainsKey(id)&&data.Items.Info(id) is not null;
         bool Rates(IEnumerable<Input> ins)=>ins.All(x=>Resolved(x.Item)&&double.IsFinite(x.Rate)&&x.Rate>=0);
+        bool Strict(IEnumerable<Input> ins)=>ins.All(x=>Resolved(x.Item)&&double.IsFinite(x.Rate)&&x.Rate>0&&x.NativeSlot is >=0);
         foreach(var entry in db.Records.Values.Where(r=>r.Type==FcsRecordType.Building).OrderBy(r=>r.StringId,StringComparer.Ordinal))
         {
             string site=entry.StringId; records++;
             if(construction.Data(site) is {} build)
             {
-                var ingredients=build.Materials.Select(x=>new Input(x.Item,x.Required,"per-site")).ToArray();
-                var known=Rates(ingredients);
-                buildings.Add(new(site,ingredients,known,known?"discovered":"invalid or unresolved construction material"));
+                var ingredients=build.Materials.Select((x,slot)=>new Input(x.Item,x.Required,"per-site",slot)).ToArray();
+                var known=Rates(ingredients)&&double.IsFinite(build.Target)&&double.IsFinite(build.Rate);
+                var capability=known&&ingredients.Length>0&&Strict(ingredients)&&build.Target>0&&build.Rate>0
+                    ?DefinitionCapability.ExactConstructionBill:DefinitionCapability.InspectOnly;
+                buildings.Add(new(site,ingredients,known,known?"discovered":"invalid or unresolved construction material")
+                    {NativeTarget=build.Target,NativeRate=build.Rate,Capability=capability});
             }
             if(production.Data(site) is not {} machine)continue;
             var inputs=machine.Inputs.Select((x,slot)=>new Input(x.Item,x.Rate,"per-native-output-progress",slot,x.Capacity)).ToArray();
@@ -53,19 +80,32 @@ internal static class EconomicDefinitions
                  function.GetReferences("produces").All(x=>Resolved(x.TargetStringId)));
             bool rateValid=float.IsFinite(machine.Rate)&&machine.Rate>=0&&machine.MaxOperators>=0&&float.IsFinite(machine.PowerOutput)&&
                 inputs.All(x=>x.Capacity is >=0)&&(machine.Output?.Capacity is null or >0);
+            Recipe Decorate(Recipe recipe)=>recipe with {IsAutomatic=machine.IsAutomatic, PowerCapacity=machine.PowerCapacity,
+                PowerOperators=machine.PowerOperators, NativeResource=machine.Resource,HasFarmRules=machine.Farm is not null};
+            bool powerDefinitionValid=float.IsFinite(machine.PowerCapacity)&&machine.PowerCapacity>=0&&machine.PowerOperators>=0;
             if(machine.Craft is {} craft)
             {
                 foreach(var option in craft.Options.GroupBy(x=>x.Key,StringComparer.Ordinal))
                 {
                     if(option.Count()!=1)
-                    {recipes.Add(new(site,option.Key,"craft",null,[],null,machine.MaxOperators,machine.Unattended,false,"ambiguous native option",machine.Functionality,machine.Stat,machine.Rate,lane,machine.PowerOutput,machine.Output?.Capacity));continue;}
+                    {recipes.Add(Decorate(new Recipe(site,option.Key,"craft",null,[],null,machine.MaxOperators,machine.Unattended,false,"ambiguous native option",machine.Functionality,machine.Stat,machine.Rate,lane,machine.PowerOutput,machine.Output?.Capacity)));continue;}
                     var selected=option.Single();
                     var resolved=craft.Recipe(db,constants,selected,machine.Inputs);
-                    var consumed=resolved.Inputs.Select(x=>new Input(x.Item,x.PerItem,"per-item")).ToArray();
+                    var consumed=resolved.Inputs.Select((x,i)=>new Input(x.Item,x.PerItem,"per-item",i,i<inputs.Length?inputs[i].Capacity:null)).ToArray();
                     float hours=(float)resolved.Hours;
                     var valid=rawValid&&rateValid&&Resolved(selected.Item)&&Rates(consumed)&&float.IsFinite(hours)&&hours>0;
-                    recipes.Add(new(site,option.Key,"craft",selected.Item,consumed,hours,machine.MaxOperators,machine.Unattended,valid,
-                        valid?"discovered":"invalid or unresolved native craft definition",machine.Functionality,machine.Stat,machine.Rate,lane,machine.PowerOutput,machine.Output?.Capacity));
+                    var content=db.Find(selected.Item);
+                    var declared=content?.GetReferences("ingredients");
+                    int rawRequested=craft.OverridesIngredients||declared is null||declared.Count==0
+                        ?inputs.Length:declared.Count;
+                    bool exact=valid&&powerDefinitionValid&&consumed.Length>0&&Strict(consumed)&&
+                        rawRequested==consumed.Length&&consumed.Length<=craft.Sections;
+                    recipes.Add(Decorate(new Recipe(site,option.Key,"craft",selected.Item,consumed,hours,machine.MaxOperators,machine.Unattended,valid,
+                        valid?"discovered":"invalid or unresolved native craft definition",machine.Functionality,machine.Stat,machine.Rate,lane,machine.PowerOutput,machine.Output?.Capacity)
+                        {CraftKind=selected.Kind.ToString(),CraftModel=selected.Model,CraftLevel=selected.Level,CraftStore=selected.Store,
+                         NativeCraftSections=craft.Sections,
+                         Capability=exact?DefinitionCapability.NativeCraftQueue:DefinitionCapability.InspectOnly,
+                         CapabilityLimit=exact?"inspect actual queue, runtime slots, readiness and output":"unresolved, truncated or nonpositive ingredient metadata"}));
                 }
             }
             else
@@ -76,8 +116,13 @@ internal static class EconomicDefinitions
                 // Items produced by a recipe are not proof that the live machine is stocked,
                 // started, powered, staffed, or able to emit. Farms and fuel retain their own rules.
                 var valid=rawValid&&rateValid&&paths&&(!machine.IsProducer||output is not null)&&kind!="other";
-                recipes.Add(new(site,site,kind,output,inputs,null,machine.MaxOperators,machine.Unattended,valid,
-                    valid?"discovered":"inspect raw links, rates or unsupported runtime mode",machine.Functionality,machine.Stat,machine.Rate,lane,machine.PowerOutput,machine.Output?.Capacity));
+                bool exact=valid&&powerDefinitionValid&&machine.Rate>0&&output is not null&&machine.Output?.Capacity>0&&
+                    Strict(inputs)&&inputs.All(x=>x.Capacity>0)&&lane is (WorkLane.Operate or WorkLane.Unattended);
+                recipes.Add(Decorate(new Recipe(site,site,kind,output,inputs,null,machine.MaxOperators,machine.Unattended,valid,
+                    valid?"discovered":"inspect raw links, rates or unsupported runtime mode",machine.Functionality,machine.Stat,machine.Rate,lane,machine.PowerOutput,machine.Output?.Capacity)
+                   {Capability=!exact?DefinitionCapability.InspectOnly:lane==WorkLane.Unattended
+                      ?DefinitionCapability.NativeAutomaticProduction:DefinitionCapability.NativeManualProduction,
+                    CapabilityLimit=exact?"requires exact live site, slots, owner, resource, power and worker gates":"not a verified producer lane or incomplete metadata"}));
             }
         }
         return new(recipes.AsReadOnly(),buildings.AsReadOnly(),records);
