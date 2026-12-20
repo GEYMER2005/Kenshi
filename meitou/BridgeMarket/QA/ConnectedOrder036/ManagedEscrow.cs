@@ -44,6 +44,8 @@ internal sealed class ManagedEscrow : IStorageFilter
            p.FactionId(site.Owner)!=scope.VerifiedOwner||w.ActiveZones?.Contains(site.Zone)!=true||
            w.Machines.Find(scope.NativeSite) is not {Data.IsStorage:true,Storage:{},ShopStock:false} machine||
            machine.Storage is not {} store)return false;
+        if(w.Players.Seats.Any(s=>s.Held is {} held&&(ReferenceEquals(held.Grid,store)||
+           held.From.Holder==ItemHolder.Site&&held.From.Site==site.Id)))return false;
         var before=Volatile.Read(ref active);
         if(before.Any(x=>ReferenceEquals(x.Inventory,store)||ReferenceEquals(x.World,w)&&x.Site==scope.NativeSite))return false;
         // Never escrow in a grid the native shop window can reconcile or refill.
