@@ -10,6 +10,7 @@ using Meitou.Simulation.Carrying;
 using Meitou.Simulation.Items;
 using Meitou.Simulation.Locks;
 using Meitou.Simulation.Population;
+using Meitou.Simulation.Trading;
 
 namespace LivingEconomyBridge.ConnectedOrder;
 
@@ -146,17 +147,29 @@ internal sealed class RetailReadiness(RetailScope cfg,Action<string> log):ITickS
 
 internal sealed record ObservationScope(int Schema,string SaveFolder);
 
-internal sealed class WorldObservation(string save,Action<string> log):ITickSystem
+internal sealed class WorldObservation(string save,Action<string> log):ITradeObserver
 {
     bool definitionsRead;
     long next;
     string? last;
+    bool ExactWorld(World w)
+    {
+        var cmp=OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal;
+        return w.Settings.Server is null&&w.Players.Seats.Count==1&&
+               string.Equals(RetailScope.Normalize(w.Start.SaveFolder),save,cmp);
+    }
+    public void Traded(World w,in TradeSale sale)
+    {
+        if(!ExactWorld(w)||sale.Kind!=TradeSaleKind.WindowBuy||!sale.Delivered||sale.Buyback||
+           sale.Units<=0||sale.Price<0||string.IsNullOrWhiteSpace(sale.Record)||sale.Buyer.Character.IsNone||
+           sale.Seller.Character.IsNone||sale.Buyer.Character==sale.Seller.Character)return;
+        // A report, not prior permission or a stable lot ID. TradeSale lacks variant
+        // details and this observer never reserves, sends orders or assigns stable IDs.
+        log($"CONNECTED_NATIVE_RECEIPT tick={sale.Tick} item={sale.Record} units={sale.Units} total={sale.Price} nativeDelivered=True; observation only");
+    }
     public void SlowWorld(World w)
     {
-        if(w.Tick<900||w.Tick<next)return;
-        var cmp=OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal;
-        if(w.Settings.Server is not null||w.Players.Seats.Count!=1||
-           !string.Equals(RetailScope.Normalize(w.Start.SaveFolder),save,cmp))return;
+        if(w.Tick<900||w.Tick<next||!ExactWorld(w))return;
         next=w.Tick+900;
         try
         {
