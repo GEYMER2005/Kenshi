@@ -211,3 +211,7 @@ PASS реальные одноединичные выгрузки разных N
 ### Verify atomic refusal of overlapping fleet orders in the live loader
 
 PASS два отдельных негативных запуска: `distinct physical destination` и `distinct positive stable carrier`, в логах нет ни `Procurement order armed`, ни `dispatched`. PASS два корректных маршрута и повторная загрузка 2 закрытых заказов. Проект не менял исходный профиль.
+
+### Verify delayed restore of two distant depots without phantom stock
+
+PASS remote cold start: пока наблюдатель в Squin, 0 восстановлений и 0 quarantine; после загрузки зоны Admag ровно 2 восстановления, A=2 и B=1. Исходный профиль не менялся. Полная батарея на q036.9: 47 прежних, 14 базовых проверок склада, 14 проверок идентичности маршрута, 13 проверок парсера рейсов = 88.
