@@ -1,3 +1,5 @@
+> **Обязательное дополнение**: [универсальность и критерии переносимости](meitou/BridgeMarket/QA/ConnectedOrder036/UNIVERSAL-RU.md). Конкретные ID допустимы только в тестовых сценариях; тот же бинарник должен пройти испытание с другим товаром и модифицированными данными.
+
 # NEXT · ТЗ №4
 
 - **Текущий этап: B3**. Один магазин Ribs, Squin. A закрыт таблицей ограничений; C/D и сборка ещё не приняты. [Отчёт A](meitou/BridgeMarket/QA/ConnectedOrder036/A-RU.md), [отчёт B](meitou/BridgeMarket/QA/ConnectedOrder036/B-RU.md).
