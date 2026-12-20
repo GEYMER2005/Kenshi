@@ -11,12 +11,16 @@ internal static class CarriedCheckoutEnvelope
 {
     internal const int Version=2;
     const int Limit=12_288;
-    internal enum Stage { InTransit, Paid }
+    internal enum Stage { InTransit, Paid, Returned }
     internal sealed record Offer(Guid Order,string Lineage,string Business,string Counter,string Owner,
         ulong Seller,ulong Buyer,string PriceSnapshot,string Record,string Variant,int Units,long UnitPrice);
     internal sealed record NativePayment(Offer Original,ulong Carrier,long Tick,
         long BuyerBefore,long BuyerAfter,long SellerBefore,long SellerAfter);
-    internal sealed record Snapshot(int Schema,Offer Original,ulong Carrier,string Tag,long Revision,long Tick,Stage Status,NativePayment? Paid);
+    internal sealed record NativeOrigin(string Site,string Record,string Owner,int Town);
+    internal sealed record NativeReturn(NativeOrigin ExactOrigin,ulong Carrier,long Tick,int Units);
+    internal sealed record Snapshot(int Schema,Offer Original,ulong Carrier,string Tag,long Revision,long Tick,Stage Status,NativePayment? Paid,
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] NativeOrigin? Origin=null,
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] NativeReturn? Returned=null);
     static readonly JsonSerializerOptions Options=new(){
         MaxDepth=12, RespectRequiredConstructorParameters=true, UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow
     };
@@ -30,7 +34,11 @@ internal static class CarriedCheckoutEnvelope
        var o=x.Original;
        if(x.Schema!=Version||!ValidOffer(o)||x.Carrier==0||x.Carrier==o.Buyer||x.Carrier==o.Seller||
           x.Revision<0||x.Tick<0||x.Tag!=o.Order.ToString("N")||!Enum.IsDefined(x.Status))return false;
-       if(x.Status==Stage.InTransit)return x.Paid is null;
+       if(x.Origin is {} origin&&(!Key(origin.Site)||!Key(origin.Record)||origin.Owner!=o.Owner))return false;
+       if(x.Status==Stage.InTransit)return x.Paid is null&&x.Returned is null;
+       if(x.Status==Stage.Returned)return x.Paid is null&&x.Origin is {} src&&x.Returned is {} receipt&&
+          receipt.ExactOrigin==src&&receipt.Carrier==x.Carrier&&receipt.Tick==x.Tick&&receipt.Units==o.Units;
+       if(x.Returned is not null)return false;
        var r=x.Paid;
        if(r is null||r.Original!=o||r.Carrier!=x.Carrier||r.Tick<0||r.Tick>x.Tick||
           r.BuyerBefore<0||r.BuyerAfter<0||r.SellerBefore<0||r.SellerAfter<0)return false;
@@ -62,6 +70,12 @@ internal static class CarriedCheckoutEnvelope
           var result=doc.RootElement.Deserialize<Snapshot>(Options);
           return result is not null&&result.Original==expected&&Valid(result)?result:null;
        }catch(JsonException){return null;}
+    }
+    internal static Snapshot? CloseReturned(Snapshot pending,NativeReturn witnessed)
+    {
+       if(!Valid(pending)||pending.Status!=Stage.InTransit||pending.Revision==long.MaxValue||witnessed.Tick<pending.Tick)return null;
+       var result=pending with {Revision=pending.Revision+1,Tick=witnessed.Tick,Status=Stage.Returned,Returned=witnessed};
+       return Valid(result)?result:null;
     }
     internal static Snapshot? Close(Snapshot pending,NativePayment witnessed,long nextTick)
     {

@@ -78,7 +78,7 @@ internal sealed class PreparedNativeCarriedReservation
        navSample.SetTag(Marker,key);
        if(PreparedNativeCarriedSettlement.Variant(navSample)!=quote.Variant)return Stop(Outcome.Invalid);
        var recorded=new CarriedCheckoutEnvelope.Snapshot(CarriedCheckoutEnvelope.Version,quote,t.AssignedPorter,key,0,logicalTick,
-                  CarriedCheckoutEnvelope.Stage.InTransit,null);
+                  CarriedCheckoutEnvelope.Stage.InTransit,null,new(depot.Id,depot.Record,quote.Owner,depot.TownSiteIndex));
        if(CarriedCheckoutEnvelope.Encode(recorded) is null||NativeCustodyScan.OtherLive(w,Marker,key))return Stop(Outcome.Invalid);
        long Stock(Inventory g)=>g.Items.Where(x=>string.IsNullOrEmpty(x.TagOf(Marker))&&
           PlainGoodsIdentity.CanCompare(t.QuotedUnmarkedVariant,x)).Sum(x=>(long)x.Quantity);
