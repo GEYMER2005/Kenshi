@@ -28,7 +28,14 @@ public sealed class GraphReadCheck : IMod {
      log($"GRAPH_RESULT mode={mode} records={s.BuildingRecords} nativeCraft={s.Recipes.Count(x=>x.Capability==EconomicDefinitions.DefinitionCapability.NativeCraftQueue)} auto={autop.Length} bills={bills.Length} med={exactMed} overcountedStorage={!noStoreProcess} changes=none");
      log("GRAPH_AUTO "+string.Join(",",autop.Select(x=>$"{x.BuildingRecord}:{x.Output}:{x.Inputs.Count}:{x.NativePowerOutput}")));
      log("GRAPH_MED "+string.Join("|",med.Select(r=>$"{r.BuildingRecord}:{r.Output}:{r.Valid}:{r.Capability}:{r.NativeCraftSections}:{string.Join(",",r.Inputs.Select(i=>i.Item+":"+i.Rate))}")));
-     log($"GRAPH_END pass={exactMed&&noStoreProcess&&autop.Length>0&&bills.Length>0}");
+
+     var synthetic=new EconomicDefinitions.Input[]{new("verified-item-1",1,"per-item",0,10),new("verified-item-2",1,"per-item",1,10)};
+     bool zeroRateRejected=!EconomicDefinitions.CraftShapeEligible(true,true,0,2,2,synthetic);
+     var incomplete=new[]{synthetic[0],synthetic[1] with {Capacity=null}};
+     bool incompleteSlotRejected=!EconomicDefinitions.CraftShapeEligible(true,true,1,2,2,incomplete);
+     bool completeShapeAccepted=EconomicDefinitions.CraftShapeEligible(true,true,1,2,2,synthetic);
+     log($"GRAPH_SHAPE zeroRateRejected={zeroRateRejected} incompleteSlotRejected={incompleteSlotRejected} completeShapeAccepted={completeShapeAccepted} unitTestNotGameplay=True");
+     log($"GRAPH_END pass={exactMed&&noStoreProcess&&autop.Length>0&&bills.Length>0&&zeroRateRejected&&incompleteSlotRejected&&completeShapeAccepted}");
    }
  }
 }

@@ -44,6 +44,10 @@ internal static class EconomicDefinitions
     }
     internal sealed record Snapshot(IReadOnlyList<Recipe> Recipes,IReadOnlyList<BuildingNeed> Construction,int BuildingRecords);
 
+    internal static bool CraftShapeEligible(bool decoded,bool powerDefinition,float rate,int declared,int sections,IReadOnlyList<Input> slots)=>
+        decoded&&powerDefinition&&float.IsFinite(rate)&&rate>0&&slots.Count>0&&declared==slots.Count&&
+        slots.Count<=sections&&slots.Select(x=>x.NativeSlot).SequenceEqual(Enumerable.Range(0,slots.Count).Select(i=>(int?)i))&&
+        slots.All(x=>x.Capacity>0&&double.IsFinite(x.Rate)&&x.Rate>0);
     internal static Snapshot? Scan(World world)
     {
         if(world.SystemOf<PopulationSystem>()?.Data is not {} data ||
@@ -98,8 +102,7 @@ internal static class EconomicDefinitions
                     var declared=content?.GetReferences("ingredients");
                     int rawRequested=craft.OverridesIngredients||declared is null||declared.Count==0
                         ?inputs.Length:declared.Count;
-                    bool exact=valid&&powerDefinitionValid&&consumed.Length>0&&Strict(consumed)&&
-                        rawRequested==consumed.Length&&consumed.Length<=craft.Sections;
+                    bool exact=CraftShapeEligible(valid,powerDefinitionValid,machine.Rate,rawRequested,craft.Sections,consumed);
                     recipes.Add(Decorate(new Recipe(site,option.Key,"craft",selected.Item,consumed,hours,machine.MaxOperators,machine.Unattended,valid,
                         valid?"discovered":"invalid or unresolved native craft definition",machine.Functionality,machine.Stat,machine.Rate,lane,machine.PowerOutput,machine.Output?.Capacity)
                         {CraftKind=selected.Kind.ToString(),CraftModel=selected.Model,CraftLevel=selected.Level,CraftStore=selected.Store,
