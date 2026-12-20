@@ -55,8 +55,8 @@ public sealed class LimitsProbe : IMod
      if(!w.Characters.TryResolveNext(who,out int slot)||w.Characters.Cold(slot) is not {IsPlayer:true,Inventory:{} bag})return;
      if(!armed)
      {
-       token=grid.Items.SingleOrDefault(x=>x.Record==Sku&&x.TagOf(Tag) is not null)?.TagOf(Tag);
-       if(token is null||Leased(grid)!=4||!service.TryProtect(w,new ManagedEscrow.AllowedScope(Site,owner,save)))
+       token=grid.Items.SingleOrDefault(x=>x.Record==Sku&&!string.IsNullOrEmpty(x.TagOf(Tag)))?.TagOf(Tag);
+       if(string.IsNullOrEmpty(token)||Leased(grid)!=4||!service.TryProtect(w,new ManagedEscrow.AllowedScope(Site,owner,save)))
        {End("pass=False could not qualify exact vault");return;}
        armed=true;baseCash=w.Player.Money;
      }
