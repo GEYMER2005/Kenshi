@@ -20,6 +20,13 @@ public sealed class ConnectedOrderMod : IMod
     public void Initialize(ModContext ctx)
     {
         string file = Path.Combine(ctx.Folder, Name);
+        string observe=Path.Combine(ctx.Folder,"connected-order-observe.json");
+        if(File.Exists(observe))
+        {
+            if(File.Exists(file)){ctx.LogError("CONNECTED_ORDER disabled: conflicting retail and observation configurations");return;}
+            TryObserve(ctx,observe);
+            return;
+        }
         if (!File.Exists(file)) { ctx.Log("CONNECTED_ORDER disabled: exact scope not configured"); return; }
         try
         {
@@ -32,9 +39,27 @@ public sealed class ConnectedOrderMod : IMod
             if(cfg is null||!cfg.Valid())throw new InvalidDataException("invalid exact scope");
             ctx.AddSystem("connected-order-scope",_=>new RetailReadiness(cfg,ctx.Log),SystemAnchor.End);
         }
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
+        catch(Exception ex) when(ex is InvalidDataException or IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
         { ctx.LogError("CONNECTED_ORDER disabled: "+ex.GetType().Name); }
     }
+    static void TryObserve(ModContext ctx,string file)
+    {
+        try
+        {
+            if(new FileInfo(file).Length is <=0 or >4096)throw new InvalidDataException("configuration length");
+            using var json=JsonDocument.Parse(File.ReadAllBytes(file),new JsonDocumentOptions { MaxDepth=3 });
+            if(json.RootElement.ValueKind!=JsonValueKind.Object||
+               json.RootElement.EnumerateObject().GroupBy(x=>x.Name,StringComparer.Ordinal).Any(x=>x.Count()!=1))
+                throw new InvalidDataException("configuration shape");
+            var cfg=json.RootElement.Deserialize<ObservationScope>(new JsonSerializerOptions{UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow});
+            if(cfg is not {Schema:1}||RetailScope.Normalize(cfg.SaveFolder) is not {} save)
+                throw new InvalidDataException("observation scope");
+            ctx.AddSystem("connected-order-world-observation",_=>new WorldObservation(save,ctx.Log),SystemAnchor.End);
+        }
+        catch(Exception ex) when(ex is InvalidDataException or IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
+        {ctx.LogError("CONNECTED_ORDER observation disabled: "+ex.GetType().Name);}
+    }
+
 }
 
 internal sealed record RetailScope(int Schema,string SaveFolder,int TownSite,string OwnerFactionId,
@@ -116,5 +141,35 @@ internal sealed class RetailReadiness(RetailScope cfg,Action<string> log):ITickS
         if(!CountLot(depot.Storage!,cfg.Item,variants,out long stock)||variants.Count>1)
         {State(w.Tick,"unavailable ambiguous physical variant; no quote");return;}
         State(w.Tick,$"scope-observed roles=3 physicalShelf={shelf} physicalDepot={stock} variants={variants.Count} owner={f} stockRights=not-attested actions=0");
+    }
+}
+
+internal sealed record ObservationScope(int Schema,string SaveFolder);
+
+internal sealed class WorldObservation(string save,Action<string> log):ITickSystem
+{
+    bool definitionsRead;
+    long next;
+    string? last;
+    public void SlowWorld(World w)
+    {
+        if(w.Tick<900||w.Tick<next)return;
+        var cmp=OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal;
+        if(w.Settings.Server is not null||w.Players.Seats.Count!=1||
+           !string.Equals(RetailScope.Normalize(w.Start.SaveFolder),save,cmp))return;
+        next=w.Tick+900;
+        try
+        {
+            if(!definitionsRead&&EconomicDefinitions.Scan(w) is {} data)
+            {
+                definitionsRead=true;
+                log($"CONNECTED_OBSERVE definitions buildings={data.BuildingRecords} machineEntries={data.Recipes.Count} construction={data.Construction.Count}");
+            }
+            var stores=WorldStockObservation.Scan(w);
+            string state=$"counterCount={stores.Count} complete={stores.Count(x=>x.Complete)} distinctRecord={stores.Where(x=>x.Complete).SelectMany(x=>x.Lots).Select(x=>x.Evidence.Record).Distinct().Count()} rights=unattested actions=0";
+            if(state!=last){last=state;log("CONNECTED_OBSERVE "+state);}
+        }
+        catch(Exception ex) when(ex is InvalidOperationException or ArgumentException)
+        {log("CONNECTED_OBSERVE read refused: "+ex.GetType().Name);}
     }
 }
