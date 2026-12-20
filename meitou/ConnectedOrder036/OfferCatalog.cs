@@ -40,7 +40,10 @@ internal static class OfferCatalog
             if(!PlainGoodsIdentity.Eligible(lot)||lot.Mark!=StolenMark.None){omitted++;continue;}
             if(!candidates.TryGetValue(lot.Record,out var list))candidates.Add(lot.Record,list=[]);
             var row=list.FirstOrDefault(x=>PlainGoodsIdentity.CanCompare(x.Pattern,lot));
-            if(row is null){row=new(lot.Copy());list.Add(row);}
+            if(row is null){
+                if(PlainGoodsIdentity.CopyExact(lot) is not {} detached){omitted++;continue;}
+                row=new(detached);list.Add(row);
+            }
             if(source.Kind==Kind.Shelf)row.Shelf+=lot.Quantity;else row.Depot+=lot.Quantity;
         }
         var rows=candidates.OrderBy(p=>p.Key,StringComparer.Ordinal).SelectMany(p=>p.Value)

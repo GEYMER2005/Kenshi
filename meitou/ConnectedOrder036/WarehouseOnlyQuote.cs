@@ -48,9 +48,10 @@ internal sealed class WarehouseOnlyQuote
        long unit=market.StackPrice(physical.WithQuantity(1),false,shop.Terms,shops[0].Faction);
        if(unit is <=0 or >1000000||unit>long.MaxValue/units)return null;
        long total=market.StackPrice(physical.WithQuantity(units),false,shop.Terms,shops[0].Faction);
-       if(total!=unit*units)return null; // Existing physical settlement is linear; no silent repricing.
+       if(total!=unit*units||PlainGoodsIdentity.CopyExact(physical) is not {} detached)return null;
+       // Existing physical settlement is linear; no silent repricing.
        return new(Guid.NewGuid(),epoch,expires,rights.Business,rights.CounterKey,view.Trader,view.Customer,
-                  seller.LastingId.Value,buyer.LastingId.Value,physical.Copy(),units,unit,total,true);
+                  seller.LastingId.Value,buyer.LastingId.Value,detached,units,unit,total,true);
     }
 
     internal static bool StillAuthorized(World world,ManagedBusinessStock.Authority authority,Offer old,long currentEpoch,

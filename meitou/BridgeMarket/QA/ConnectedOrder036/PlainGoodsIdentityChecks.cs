@@ -18,4 +18,13 @@ static void Run(){
  b=I("raw-native");b.Unique=true;P("individual items not coalesced",!PlainGoodsIdentity.CanCompare(a,b));
  b=I("raw-native");b.Quality=float.NaN;P("invalid physical data not coalesced",!PlainGoodsIdentity.CanCompare(a,b));
  b=I("raw-native");b.CompanyId="other";P("different native manufacturer stays distinct",!PlainGoodsIdentity.CanCompare(a,b));
+ var detached=PlainGoodsIdentity.CopyExact(a);
+ P("detached exact copy of ordinary row",detached is not null&&!ReferenceEquals(a,detached)&&PlainGoodsIdentity.CanCompare(a,detached));
+ b=I("raw-native");b.LimbWear=0.25f;
+ P("native Copy erases real limb metadata",b.Copy().LimbWear==0&&b.LimbWear>0);
+ P("worn limb must not turn into ordinary merchandise",!PlainGoodsIdentity.Eligible(b)&&PlainGoodsIdentity.CopyExact(b) is null);
+ b=I("raw-native");b.LimbStun=BitConverter.Int32BitsToSingle(int.MinValue);
+ P("loss of negative-zero limb bits is not exact",!PlainGoodsIdentity.Eligible(b)&&PlainGoodsIdentity.CopyExact(b) is null);
+ var catalog=OfferCatalog.Read("counter", [new("counter","native",OfferCatalog.Kind.Shelf,true,true,[a,b])]);
+ P("catalog omits the unsupported live row before cloning",catalog.Available&&catalog.Omitted==1&&catalog.Rows.Count==1&&catalog.Rows[0].Shelf==1);
 }

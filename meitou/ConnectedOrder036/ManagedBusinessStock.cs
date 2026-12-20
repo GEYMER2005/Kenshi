@@ -44,7 +44,7 @@ internal static class ManagedBusinessStock
             if(w.Fixtures.Find(key) is not {Contents:{} g} f||!objects.Add(g)||
                (f.Owner>=0&&p.FactionId(f.Owner)!=rights.OwnerRecord)||
                !active.Contains(WorldLayout.ZoneOf(f.Position.X,f.Position.Z)))return Fail("physical counter not independently attested");
-            stocks.Add(new(rights.Business,"fixture:"+key,OfferCatalog.Kind.Shelf,true,true,g.Items.Select(x=>x.Copy()).ToArray()));
+            stocks.Add(new(rights.Business,"fixture:"+key,OfferCatalog.Kind.Shelf,true,true,g.Items.ToArray()));
         }
         foreach(string key in rights.WarehouseSites.Concat(rights.EscrowSites))
         {
@@ -56,11 +56,14 @@ internal static class ManagedBusinessStock
             // Do not infer access rights to another faction's stock or present an
             // unknown count as zero. Escrow cannot become merchandise here.
             stocks.Add(new(rights.Business,"site:"+key,escrow?OfferCatalog.Kind.Reserved:OfferCatalog.Kind.Depot,
-                true,true,escrow?[]:g.Items.Select(x=>x.Copy()).ToArray()));
+                true,true,escrow?[]:g.Items.ToArray()));
         }
         if(stocks.Where(x=>x.Kind!=OfferCatalog.Kind.Reserved).SelectMany(x=>x.Items)
                   .Any(x=>string.IsNullOrWhiteSpace(x.Record)||p.Items.Info(x.Record) is null))
             return Fail("effective game item definition unresolved");
+        // Read original rows synchronously so unsupported native metadata
+        // cannot disappear before validation. Only detached, attested offer
+        // patterns escape this invocation; never return a live inventory row.
         var result=OfferCatalog.Read(rights.Business,stocks);
         return new(result.Available,result,result.Reason);
     }
