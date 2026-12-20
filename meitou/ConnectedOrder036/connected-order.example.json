@@ -1,0 +1,13 @@
+{
+  "Schema": 1,
+  "SaveFolder": "<absolute isolated-save folder>",
+  "TownSite": 247,
+  "OwnerFactionId": "<exact native faction record>",
+  "ShopBuilding": "<native shop building key>",
+  "DepotSite": "<physical storage instance>",
+  "DepotRecord": "<native storage base record>",
+  "Item": "<one physical record>",
+  "Seller": 0,
+  "Keeper": 0,
+  "Porter": 0
+}
