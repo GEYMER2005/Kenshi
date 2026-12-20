@@ -71,6 +71,7 @@ internal sealed class PreparedCustodyJournal(string exactSaveFolder,string linea
        to.Write(cached);
     }
 
+    internal State? BoundSnapshot(World world)=>TryBind(world)?snapshot:null;
     bool Anchor(World w,out CharacterId actor)
     {
        actor=CharacterId.None;
@@ -100,14 +101,15 @@ internal sealed class PreparedCustodyJournal(string exactSaveFolder,string linea
     internal bool TryEnrollVirgin(World w,State genesis,bool separatelyVerifiedFreshEnrollment)
     {
        if(!separatelyVerifiedFreshEnrollment||didRead||invalid||Current!=Phase.WaitingForNative||
-          !Anchor(w,out var actor)||body is not null||snapshot is not null||!IsState(genesis)||genesis.Revision!=0||
+          !Anchor(w,out var actor)||body is not null||snapshot is not null||genesis.Revision!=0||
           w.SaveFields.String(actor,CharacterSaveRecord.Stats,Key) is not null)return false;
        try{
+          if(!IsState(genesis))return false;
           var b=JsonSerializer.SerializeToUtf8Bytes(genesis,Options);
           if(CustodySaveFence.Commit(lineage,0,b) is not {} stamp)return false;
           w.SaveFields.SetString(actor,CharacterSaveRecord.Stats,Key,stamp);
           snapshot=genesis;System.Threading.Volatile.Write(ref body,b);Current=Phase.Ready;return true;
-       }catch(Exception e)when(e is JsonException or ArgumentException or InvalidOperationException){Freeze();return false;}
+       }catch(Exception e)when(e is JsonException or ArgumentException or InvalidOperationException or InvalidDataException){Freeze(e.GetType().Name);return false;}
     }
 
     internal bool TryApply(World w,long expectedRevision,State next,Func<ApplyResult> applyNativeAndVerify)
