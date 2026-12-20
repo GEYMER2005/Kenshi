@@ -13,11 +13,13 @@ using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Ai; using Meitou.Simulation.Movement; using Meitou.Simulation.Locks; using Meitou.Simulation.Player;
 using Meitou.Simulation.Production;
+using Meitou.Simulation.Population;
+using Meitou.Simulation.Factions;
 
 namespace LivingEconomyBridge.Meitou;
 
 internal sealed record ShopPorterSettings(string SaveFolder, string CounterSite, string WarehouseSite, string Item,
-    ulong Porter, int Capacity, int RefillAt, int Batch, float AccessRange, ulong Seller = 0, long UnitPrice = 0, string? PickupSite = null, int WarehouseReserve = 0, string? NativeShopBuilding = null, string? NativeShopTemplate = null, int? NativeShopFaction = null);
+    ulong Porter, int Capacity, int RefillAt, int Batch, float AccessRange, ulong Seller = 0, long UnitPrice = 0, string? PickupSite = null, int WarehouseReserve = 0, string? NativeShopBuilding = null, string? NativeShopTemplate = null, int? NativeShopFaction = null, bool ClaimNativePorter = false);
 
 internal sealed class ShopPorterStatus
 {
@@ -25,7 +27,7 @@ internal sealed class ShopPorterStatus
     internal volatile string Text = "Porter is waiting for the configured QA scene.";
 }
 
-internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, ShopPorterLedger ledger, ShopPorterStatus status, Action<string> log)
+internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, ShopPorterLedger ledger, ShopPorterStatus status, Action<string> log, string controlOwner = "living-economy-bridge")
     : ITickSystem, IWorldReady, IModSaveData, IStateHashed
 {
     private bool enabled;
@@ -81,7 +83,7 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
             rules.GroupBy(r => (r.WarehouseSite, r.Item)).All(group => group.Select(r => r.WarehouseReserve).Distinct().Count() == 1);
     }
 
-    private static bool Valid(ShopPorterSettings? s) => s is not null && !string.IsNullOrWhiteSpace(s.SaveFolder) &&
+    internal static bool Valid(ShopPorterSettings? s) => s is not null && !string.IsNullOrWhiteSpace(s.SaveFolder) &&
         Path.IsPathFullyQualified(s.SaveFolder) &&
         Path.GetFileName(Path.TrimEndingDirectorySeparator(s.SaveFolder)).StartsWith("Bridge-QA-", StringComparison.Ordinal) &&
         !string.IsNullOrWhiteSpace(s.CounterSite) && !string.IsNullOrWhiteSpace(s.WarehouseSite) && s.Porter != 0 &&
@@ -112,7 +114,7 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
         if (set.Seller != 0)
             ScopedShopPorterUi.Register(context, set, status, multiple ? key : "order", multiple ? index + 1 : null);
         context.AddSystem("shop-porter-" + key, _ => new ScopedShopPorter(set,
-            new ShopPorterLedger(set.Item, set.Porter, set.Capacity, set.RefillAt, set.WarehouseReserve), status, context.Log), SystemAnchor.End);
+            new ShopPorterLedger(set.Item, set.Porter, set.Capacity, set.RefillAt, set.WarehouseReserve), status, context.Log, context.Id), SystemAnchor.End);
     }
 
     public void Ready(World world, bool fromSave)
@@ -158,6 +160,27 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
             ReferenceEquals(shelf, store) || ReferenceEquals(shelf, cargo) || ReferenceEquals(store, cargo))
         {
             Publish("The counter and warehouse must be separate, completed storage owned by the porter's faction.");
+            return;
+        }
+
+        if (settings.ClaimNativePorter && !ClaimPorter(world, porter, carrier))
+        {
+            Publish("The configured porter is not an available dedicated native platoon.");
+            return;
+        }
+
+        var shipments=ledger.Save();
+        bool inFlight=shipments.RefillInTransit>0 || shipments.Active.Any(o=>o.InTransit>0);
+        bool hasPhysicalUnits=cargo.Items.Any(i=>i.Record==settings.Item && i.Quantity>0) ||
+             cargo.Backpack?.Contents?.Items.Any(i=>i.Record==settings.Item && i.Quantity>0)==true;
+        // The configured, loaded worker was resolved above. Never infer loss from an unloaded
+        // character or from a worn container whose contents cannot be inspected.
+        if(inFlight && cargo.Backpack is not {Contents:null} && !hasPhysicalUnits &&
+           ledger.ReportCargoLost(settings.Porter))
+        {
+            revision++;
+            status.Offer=null;
+            Publish("Observed empty cargo on the designated live porter; delivery canceled without payment.");
             return;
         }
 
@@ -217,10 +240,22 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
         log("QA porter: " + text);
     }
 
-    private static Machine? OwnedStorage(World world, string site, int owner, string item) =>
-        world.Buildings.Find(site) is { Complete: true } building && building.Owner == owner &&
-        world.Machines.Find(site) is { Storage: not null } active && active.Data.Accepts(item, FcsRecordType.Item)
-            ? active : null;
+    private bool ClaimPorter(World world, CharacterCold cold, CharacterId id)
+    {
+        if (!LocalOnly(world) || world.Squads.Find(cold.SquadId) is not {} squad || squad.Leader != id ||
+            world.Platoons.Find(squad.PlatoonId) is not { ModSpawned: true, State: PlatoonState.Loaded, Pinned: false } platoon)
+            return false;
+        if (platoon.HoldOwner == controlOwner) return true;
+        if (platoon.HoldOwner is not null) return false;
+        return PopulationSystem.HoldPlatoon(world,platoon.Id,controlOwner,true);
+    }
+
+    private static Machine? OwnedStorage(World world,string site,int owner,string item)
+    {
+        if(world.Buildings.Find(site) is not {Complete:true} building || building.Owner!=owner) return null;
+        var active=world.Machines.Find(site) ?? world.SystemOf<ProductionSystem>()?.Ensure(world,building);
+        return active is {Storage:not null} && active.Data.IsStorage && active.Data.Accepts(item,FcsRecordType.Item) ? active : null;
+    }
 
     public void Write(Stream stream)
     {
@@ -297,3 +332,4 @@ internal sealed partial class ScopedShopPorter(ShopPorterSettings settings, Shop
         }
     }
 }
+

@@ -8,11 +8,16 @@ public sealed class BridgeMod : IMod
 {
     public void Initialize(ModContext context)
     {
+        if(ManagedJobClaims.Check(context.Folder) is {} conflict){context.LogError("Managed job configuration refused: "+conflict);return;}
         ScopedNativeRestock.TryRegister(context,context.Folder);
         DepotScope.TryRegister(context);
         ScopedProcurementOrder.Register(context);
-        ScopedShopPorter.Register(context);
+        if(System.IO.File.Exists(System.IO.Path.Combine(context.Folder,"qa-shop-catalog.json")))ScopedCatalogShopPorter.Register(context);
+        else ScopedShopPorter.Register(context);
         AutoHaulRule.Register(context);
         context.Log("LivingEconomyBridge .36 candidate: one opt-in manifest; no configured feature starts by default.");
     }
 }
+
+
+

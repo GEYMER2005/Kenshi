@@ -122,3 +122,7 @@ QA ZIP `LivingEconomyBridge-0.1.3-alpha.30.q036.8-QA.zip`, SHA-256 `079AA7AAAD54
 ### Publish q036.9 QA archive and verify legacy compatibility
 
 QA ZIP `LivingEconomyBridge-0.1.3-alpha.30.q036.9-QA.zip`, SHA-256 `DB72239768BB25C3F789B2F9EB19B5A51491A2E093910CD83169B1A145BF6B04`, DLL `E78F4E172EA18BC594B9EE3B4DD733BC855830F357B8AC3DB0CECABA8CC78AE7`. [Настройки нескольких рейсов](MULTI-ROUTE-RU.md). Параллельная оплата двух дальних закупок не заявлена как сквозной игровой тест.
+
+### q036.10: каталог двух товаров и холодная выдача
+
+Начинать с `QA/Integrated036/catalog-tests/README-RU.md`. Fixture и replay не включать в релиз. Использовать отдельно сохранённый день 1 Squin, реальные ящики и один проверяемый перенос. Основной каталог по умолчанию выключен.
