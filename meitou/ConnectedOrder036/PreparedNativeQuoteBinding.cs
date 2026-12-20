@@ -66,6 +66,6 @@ internal static class PreparedNativeQuoteBinding
           ClaimedVariant(binding.Frozen)!=binding.Prompt.Variant||
           !WarehouseOnlyQuote.StillAuthorized(world,rights,binding.Frozen,currentWindowEpoch,true))return null;
        var row=binding.Pending with {Consent=accepted.Issued.Nonce,AcceptedAt=logicalNow};
-       return ExactBusinessConsent.Matches(scope,row,accepted,world.Tick)?row:null;
+       return ExactBusinessConsent.Matches(scope,row,accepted,world.Tick,logicalNow)?row:null;
     }
 }

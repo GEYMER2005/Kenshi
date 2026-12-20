@@ -43,10 +43,10 @@ internal sealed class FencedBusinessTransactions : IModSaveData
     PreparedNativeCarriedSettlement.Authority Rights(BusinessCustodyEnvelope.Row r)=>
         new(save,scope.Lineage,r.Offer.Business,r.Offer.Counter,r.Offer.Owner,[r.OriginalDepot]);
     internal bool Accept(World world,BusinessCustodyEnvelope.Row queued,WarehouseConsentBridge.Acknowledgement confirmed,
-            bool independentlyVerifiedCurrentNativeQuote)
+            long logicalNow,bool independentlyVerifiedCurrentNativeQuote)
     {
        if(!Serial(world)||!independentlyVerifiedCurrentNativeQuote||
-          !ExactBusinessConsent.Matches(scope,queued,confirmed,world.Tick)||ReadBound(world) is not {} current||
+          !ExactBusinessConsent.Matches(scope,queued,confirmed,world.Tick,logicalNow)||ReadBound(world) is not {} current||
           !BusinessCustodyEnvelope.CanAffordAdditional(scope,current,queued,world.Player.Money)||
           BusinessCustodyEnvelope.Next(scope,current,current.Revision,queued) is not {} next||Seal(next) is not {} staged)return false;
        // Acceptance consumes a UI authorization but is not a native stock or wallet mutation.
