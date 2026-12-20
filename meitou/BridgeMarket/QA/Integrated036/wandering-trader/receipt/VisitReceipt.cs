@@ -5,7 +5,7 @@ namespace BridgeMarket.Wandering;
 // Pure witness only; does not move inventory, settle money or persist a receipt.
 internal static class VisitReceipt
 {
-    internal enum Origin { Unknown, Generated, Produced, PurchasedVerified }
+    internal enum Origin { Unknown, Generated, Produced, PurchasedVerified, VerifiedBootstrap }
     internal enum Result { Match, AlreadyRecorded, BadIdentity, UntrustedOrigin, Stale, InvalidTerms, DeltaMismatch }
 
     internal sealed record Key(string Save, string Warehouse, string Template, string Visit, string Transaction,
@@ -28,7 +28,7 @@ internal static class VisitReceipt
             Array.Exists(new[] {k.Save, k.Warehouse, k.Template, k.Visit, k.Transaction, k.Source,
                 k.Destination, k.BuyerPurse, k.SellerPurse, k.Lot, k.Sku}, string.IsNullOrWhiteSpace))
             return Result.BadIdentity;
-        if (proof.Origin is not (Origin.Produced or Origin.PurchasedVerified) ||
+        if (proof.Origin is not (Origin.Produced or Origin.PurchasedVerified or Origin.VerifiedBootstrap) ||
             proof.VerifiedUnits < accepted || proof.VerifiedUnits > before.SellerUnits)
             return Result.UntrustedOrigin;
         if (quote.Revision < 0 || before.Revision != quote.Revision || after.Revision <= before.Revision ||
