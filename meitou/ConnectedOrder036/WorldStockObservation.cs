@@ -25,7 +25,7 @@ internal static class WorldStockObservation
             if(string.IsNullOrEmpty(building))continue;
             var fronts=candidates.Where(x=>!x.Leader.IsNone&&w.Characters.IsAlive(x.Leader)&&
                 w.Characters.TryResolveNext(x.Leader,out var i)&&w.Characters.Cold(i) is {IsPlayer:false} cold&&
-                cold.Faction==x.Faction&&zones.Contains(WorldLayout.ZoneOf(w.Characters.Next[i].Position.X,w.Characters.Next[i].Position.Z))).Take(2).ToArray();
+                cold.Medical is {Dead:false}&&cold.Faction==x.Faction&&zones.Contains(WorldLayout.ZoneOf(w.Characters.Next[i].Position.X,w.Characters.Next[i].Position.Z))).Take(2).ToArray();
             if(fronts.Length==0)continue;
             if(fronts.Length!=1){result.Add(new(building,"",0,0,[],false,"ambiguous loaded sellers"));continue;}
             var head=fronts[0];var shop=head.Shop!;var faction=data.FactionId(head.Faction);
