@@ -35,6 +35,13 @@ public sealed class LimitsProbe : IMod
      if(done||w.Tick<600||w.Settings.Server is not null||w.Players.Seats.Count!=1||
         !string.Equals(w.Start.SaveFolder,save,StringComparison.OrdinalIgnoreCase))return;
      bool? a=w.ActiveZones?.Contains(zone),l=w.LoadedZones?.Contains(zone),q=w.RequestedZones?.Contains(zone);
+     if(mode=="build_reload")
+     {
+       const string built="111691-zone20.32-INGAME";
+       if(w.Buildings.Find(built) is not {} savedSite){if(w.Tick>=1800){log("LIMIT_BUILD_BLOCK saved recorded id not resolved");done=true;}return;}
+       log(FormattableString.Invariant($"LIMIT_BUILD START reload=True tick={w.Tick} hours={w.GameHours:F5} owner={savedSite.Owner} site={savedSite.Id} complete={savedSite.Complete} progress={savedSite.Progress} mats={string.Join(",",savedSite.Materials.Select(m=>$"{m.Item}:{m.Delivered}/{m.Required}"))}"));
+       done=true;return;
+     }
      if(mode is "build_full" or "build_short")
      {
        if(w.SystemOf<ConstructionSystem>() is not {} construction)return;
