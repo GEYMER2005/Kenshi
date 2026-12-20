@@ -74,6 +74,20 @@ internal static class BusinessCustodyEnvelope
           return state;
        }catch(JsonException){return null;}
     }
+    internal static bool CanAffordAdditional(Scope scope,Snapshot current,Row upcoming,long nativeWallet)
+    {
+       // A journal reservation is not a debit. The actual native sum can fall later,
+       // so each settlement still has to recheck this same purse from scratch.
+       if(nativeWallet<0||!Exact(scope,current)||upcoming.Phase!=Stage.Accepted||
+          !ValidRow(scope,upcoming)||current.Orders.Any(x=>x.Offer.Order==upcoming.Offer.Order))return false;
+       long remaining=nativeWallet;
+       foreach(var row in current.Orders.Where(Active)){
+          long charge=row.Offer.Units*row.Offer.UnitPrice;
+          if(charge>remaining)return false;
+          remaining-=charge;
+       }
+       return upcoming.Offer.Units*upcoming.Offer.UnitPrice<=remaining;
+    }
     internal static Snapshot? Next(Scope scope,Snapshot previous,long expectedRevision,Row proposed)
     {
        if(!Exact(scope,previous)||previous.Revision!=expectedRevision||expectedRevision==long.MaxValue||

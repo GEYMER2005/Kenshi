@@ -52,6 +52,7 @@ internal sealed class FencedBusinessTransactions : IModSaveData
           confirmed.Issued.Request.Window.NativeSeller!=queued.Offer.Seller||
           confirmed.Issued.Request.Units!=queued.Offer.Units||confirmed.Issued.Request.UnitPrice!=queued.Offer.UnitPrice||
           confirmed.AcceptedAt!=world.Tick||ReadBound(world) is not {} current||
+          !BusinessCustodyEnvelope.CanAffordAdditional(scope,current,queued,world.Player.Money)||
           BusinessCustodyEnvelope.Next(scope,current,current.Revision,queued) is not {} next||Seal(next) is not {} staged)return false;
        // Acceptance consumes a UI authorization but is not a native stock or wallet mutation.
        return journal.TryApply(world,current.Revision,staged,()=>PreparedCustodyJournal.ApplyResult.Committed);
