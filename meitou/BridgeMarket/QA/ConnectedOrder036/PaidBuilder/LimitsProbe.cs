@@ -1,0 +1,107 @@
+using System;
+using LivingEconomyBridge.ConnectedOrder;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using Meitou.Data.Gameplay.Ai;
+using Meitou.Data.Gameplay.Construction;
+using Meitou.Data.World;
+using Meitou.Modding;
+using Meitou.Simulation;
+using Meitou.Simulation.Construction;
+using Meitou.Simulation.Items;
+using Meitou.Simulation.Movement;
+using Meitou.Simulation.Population;
+
+public sealed class LimitsProbe : IMod
+{
+ public void Initialize(ModContext c)
+ {
+   var save=Environment.GetEnvironmentVariable("LEB_LIMIT_SAVE");
+   if(save is not null&&Path.IsPathFullyQualified(save)&&Path.GetFileName(save)=="Bridge-QA-Limits"&&
+      Environment.GetEnvironmentVariable("LEB_LIMIT_MODE")=="builder_exact_paid")
+       c.AddSystem("spec4-builder-exact-competing",_=>new Probe(c.Log,save),SystemAnchor.End);
+ }
+ sealed class Probe(Action<string> log,string save):ITickSystem
+ {
+   const string Mine="1-zone18.35-INGAME",Mat="580-gamedata.base";
+   CharacterId builder=CharacterId.None;
+   long start,next,wallet,bossMoney,workerMoney;
+   ulong employerStable,builderStable;
+   string? owner;
+   readonly Guid jobId=Guid.NewGuid();
+   readonly NativeWorkCompensation wages=new();
+   float competingProgress;
+   string? competitor;
+   bool done,working;
+   static int Count(Inventory b)=>b.All().Where(x=>x.Record==Mat&&x.Mark==StolenMark.None).Sum(x=>x.Quantity);
+   void End(string s){log("A3_EXACT_END "+s);done=true;}
+   public void SlowWorld(World w)
+   {
+     if(done||w.Tick<1500||w.Settings.Server is not null||w.Players.Seats.Count!=1||
+       !string.Equals(w.Start.SaveFolder,save,StringComparison.OrdinalIgnoreCase))return;
+     if(w.Buildings.Find(Mine) is not {TownBuilt:true,TownSiteIndex:247,Owner:23,Record:"1509-gamedata.base"} b||
+       b.Materials.Length!=1||b.Materials[0].Item!=Mat){End("pass=False no exact city project");return;}
+     if(start==0)
+     {
+       if(w.Tick<3000)return;
+       builder=w.LastingIds.Find(new(5287076364527075330UL));
+       if(!w.Characters.TryResolveNext(builder,out var slot)||w.Characters.Cold(slot) is not {IsPlayer:false,Faction:23,Jobs.Count:0,Inventory:{} bag}){if(w.Tick>=4200)End("pass=False missing exact free NPC");return;}
+       if(b.Complete||b.Materials[0].Delivered!=2||b.Materials[0].Required!=3||Count(bag)!=1||
+         w.SystemOf<PopulationSystem>()?.Data is not {LevelBuildingIds:{}} p){End("pass=False wrong material or city fixture");return;}
+       var worker=w.Characters.Cold(slot)!;
+       var workerSquad=w.Squads.Find(worker.SquadId);
+       var employers=w.Squads.All.Where(x=>x.Faction==b.Owner&&x.Shop is not null&&x.Money>=20&&x.Id!=worker.SquadId&&
+         w.Characters.TryResolveNext(x.Leader,out int c)&&w.Characters.IsAlive(x.Leader)&&
+         w.Characters.Cold(c) is {IsPlayer:false,Medical:{Dead:false,Incapacitated:false}} chief&&chief.Faction==b.Owner)
+         .OrderBy(x=>x.Shop!.Building,StringComparer.Ordinal).ToArray();
+       if(workerSquad is null||employers.FirstOrDefault() is not {} employer||p.FactionId(b.Owner) is not {} faction){
+         End("pass=False exact willing business/purse/owner missing");return;
+       }
+       owner=faction;bossMoney=employer.Money;workerMoney=workerSquad.Money;
+       employerStable=w.LastingIds.GetOrGive(employer.Leader).Value;builderStable=w.LastingIds.GetOrGive(builder).Value;
+       var current=w.Characters.Next[slot].Position;
+       var here=new Vector2(current.X,current.Z);
+       Vector3? place=null;
+       foreach(var dist in new[]{46f,62f,78f,105f})
+       foreach(var axis in new[]{Vector2.UnitX,Vector2.UnitY,-Vector2.UnitX,-Vector2.UnitY})
+       {
+         if(place is not null)continue;
+         if(!WalkableSpots.Nearest(w.Walkability,here+dist*axis,out var near,14)||
+           WalkableSpots.GroundLevel(w.Walkability,near) is not {} y||MathF.Abs(current.Y-y)>10||
+           Vector3.Distance(b.Position,current)<=Vector3.Distance(new(near.X,y,near.Y),current)+12||
+           w.Buildings.All.Any(x=>Vector2.DistanceSquared(new(x.Position.X,x.Position.Z),near)<37*37))continue;
+         place=new(near.X,y,near.Y);
+       }
+       if(place is not {} q){End("pass=False no competing reachable plot closer to worker");return;}
+       var runner=new BuildSite{Id=w.Buildings.NewId(WorldLayout.ZoneOf(q.X,q.Z),p.LevelBuildingIds),
+          Record=b.Record,Name=b.Name,Position=q,Rotation=Quaternion.Identity,Owner=b.Owner,TownBuilt=true,
+          TownSiteIndex=b.TownSiteIndex,Town=b.Town,InNoTown=b.InNoTown,ForeignTown=b.ForeignTown,
+          LevelTown=b.LevelTown,Complete=false,Target=b.Target,Rate=b.Rate,Progress=b.Progress,
+          Materials=[new MaterialSlot(Mat,3){Delivered=2}]};
+       // Placed only in this isolated experiment; never manufactured a third material.
+       w.Buildings.Add(runner);
+       competitor=runner.Id;start=w.Tick;wallet=w.Player.Money;competingProgress=runner.Progress;
+       var native=w.GiveOrder(builder,TaskType.Build,site:b.Id);
+       log($"A3_EXACT_START tick={w.Tick} native={native} target={b.Id} other={runner.Id} targetDistance={Vector3.Distance(b.Position,current):F1} closerDistance={Vector3.Distance(q,current):F1} sourceNPC={Count(bag)}");
+       if(!native.CanRun){End("pass=False native refused exact NPC command: "+native);return;}
+       return;
+     }
+     if(competitor is null||w.Buildings.Find(competitor) is not {Materials.Length:1} other||
+         !w.Characters.TryResolveNext(builder,out var idx)||w.Characters.Cold(idx) is not {Inventory:{} items} n){End("pass=False lost exact entities");return;}
+     if(w.Player.Money!=wallet||other.Complete||other.Materials[0].Delivered!=2||other.Progress!=competingProgress)
+         {End("pass=False competing plot or wallet altered");return;}
+     working|=n.BuildSite==b.Id&&n.Running?.Row==TaskType.Build;
+     if(w.Tick>=next){next=w.Tick+600;log($"A3_EXACT_SAMPLE tick={w.Tick} exactWork={working} job={n.Running?.Row} working={n.BuildSite} source={Count(items)} exact={b.Materials[0].Delivered}/3 competitor={other.Materials[0].Delivered}/3");}
+     if(b.Complete||w.Tick-start>=10000){
+       if(!b.Complete||!working||b.Materials[0].Delivered!=3||Count(items)!=0||owner is null){
+          End($"pass=False exactMaterials={b.Materials[0].Delivered}/3 competingMaterials={other.Materials[0].Delivered}/3 bag={Count(items)} exactWork={working}");return;
+       }
+       var work=new NativeWorkCompensation.Completed(jobId,employerStable,builderStable,owner,b.Id,Mat,1,20,start,w.Tick);
+       var paid=wages.PayExactlyOnce(w,work,true);
+       bool noReplay=wages.PayExactlyOnce(w,work,true) is null;
+       End($"pass={paid is not null&&noReplay&&w.Player.Money==wallet} exactMaterials=3 competingMaterials=2 nativeComplete=True pouches={paid?.EmployerBefore}->{paid?.EmployerAfter}/{paid?.WorkerBefore}->{paid?.WorkerAfter} noReplay={noReplay} onlyAfterBuild=True playerUnchanged={w.Player.Money==wallet}");
+     }
+   }
+ }
+}
