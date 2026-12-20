@@ -7,6 +7,7 @@ using Meitou.Data.Gameplay;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Factions;
+using Meitou.Simulation.Population;
 using Meitou.Simulation.Trading;
 
 namespace LivingEconomyBridge.ConnectedOrder;
@@ -17,12 +18,13 @@ internal sealed class OwnedMerchantGenesis
 {
     internal const string Origin="connected-order-owned-merchant";
     const string KeyPrefix="v1:";
-    internal sealed record Witness(string Name,string Template,string Owner,string Proof,int Quantity,long NativePurse);
+    internal sealed record Witness(string Name,string Template,string Owner,string Proof,int Quantity,long NativePurse,long GeneratedPurse=0,int ReferenceCapacity=0,string ReferenceSku="",long ReferenceUnitQuote=0);
     static OwnedMerchantGenesis? current;
     [ThreadStatic] static World? constructingWorld;
     [ThreadStatic] static int constructingSquad;
     readonly Dictionary<string,RestockAuthority.Ledger> policy=new(StringComparer.Ordinal);
     readonly Dictionary<string,Witness> init=new(StringComparer.Ordinal);
+    readonly HashSet<string> firstDeny=new(StringComparer.Ordinal);
     readonly string save;
     readonly Action<string> log;
 
@@ -100,13 +102,39 @@ internal sealed class OwnedMerchantGenesis
            __1.HomeBuilding is not null||__2.Building is not null||!ReferenceEquals(__1.Shop,__2)||
            !__3.HasShop||__2.Stock.Items.Count!=0)
         {
-           a.log($"OWNED_MERCHANT_REFILL_DENIED key={key} nativeFill={__2.Fills}");
+           if(a.firstDeny.Add(key))a.log($"OWNED_MERCHANT_REFILL_DENIED key={key} nativeFill={__2.Fills}");
            return false;
         }
         var e=new RestockAuthority.Observation(row.WorldLineage,key,true,true,true,__2.Fills);
         if(RestockAuthority.BeginGenesis(row,e) is not {} pending)return false;
         a.policy[key]=pending;__state=new(key,__2.Fills);
         return true;
+    }
+
+    static (long Budget,int Capacity,string Sku,long Unit)? NativeTreasury(World w,Squad squad,Shop shop)
+    {
+       if(w.SystemOf<PopulationSystem>()?.Data is not {} p||
+          w.SystemOf<TradeSystem>() is not {} trade||p.Items.CheapestFood() is not {} drySample)return null;
+       int capacity=0;
+       foreach(var id in squad.Members.Where(c=>w.Characters.IsAlive(c)).Distinct().Take(32))
+       {
+          if(!w.Characters.TryResolveNext(id,out var slot)||w.Characters.Cold(slot)?.Inventory is not {} real)continue;
+          var trial=real.Copy();
+          long Count()=>trial.All().Where(x=>x.Record==drySample.Record).Sum(x=>(long)x.Quantity);
+          for(int k=0;k<256;k++)
+          {
+             var one=drySample.WithQuantity(1);one.Section="main";
+             var before=Count();
+             if(!trial.Add(one)||Count()!=before+1)break;
+             capacity++;
+          }
+       }
+       if(capacity<=0)return null;
+       var market=trade.Market(w);
+       long unit=market.StackPrice(drySample.WithQuantity(1),false,shop.Terms,squad.Faction);
+       long estimated=market.StackPrice(drySample.WithQuantity(capacity),false,shop.Terms,squad.Faction);
+       if(estimated<=0||unit<=0)return null;
+       return (Math.Min(estimated,5000),capacity,drySample.Record,unit);
     }
 
     static void AfterRefill(World __0,Squad __1,Shop __2,Run? __state)
@@ -117,8 +145,19 @@ internal sealed class OwnedMerchantGenesis
        var e=new RestockAuthority.Observation(pending.WorldLineage,context.Key,true,quantity>0&&__1.Money>=0,true,__2.Fills);
        if(RestockAuthority.AcceptGenesisReceipt(pending,e,true,context.Before) is not {} committed)
        {a.policy[context.Key]=pending with {State=RestockAuthority.Stage.Hold};a.log($"OWNED_MERCHANT_INCONCLUSIVE key={context.Key}; no new grant");return;}
+       long generated=__1.Money;
+       if(NativeTreasury(__0,__1,__2) is not {} cap)
+       {
+          a.policy[context.Key]=pending with {State=RestockAuthority.Stage.Hold};
+          a.log($"OWNED_MERCHANT_CAP_UNKNOWN key={context.Key}: no second grant or inferred capacity");
+          return;
+       }
        a.policy[context.Key]=committed;
-       a.init[context.Key]=new(__1.Name??"",__1.TemplateId??"",__1.Faction.ToString(),context.Key,quantity,__1.Money);
-       a.log($"OWNED_MERCHANT_INITIAL_NATIVE key={context.Key} nativeFill={__2.Fills} stock={quantity} cats={__1.Money}");
+       // The initialized shop purse is native; only the approved birth grant may set
+       // the active new squad's purse. Cargo and all other actors are untouched.
+       __1.Money=cap.Budget;
+       a.init[context.Key]=new(__1.Name??"",__1.TemplateId??"",__1.Faction.ToString(),context.Key,quantity,__1.Money,
+                             generated,cap.Capacity,cap.Sku,cap.Unit);
+       a.log($"OWNED_MERCHANT_INITIAL_NATIVE key={context.Key} nativeFill={__2.Fills} stock={quantity} cats={__1.Money} generatedPurse={generated} dryCapacity={cap.Capacity} referenceFood={cap.Sku} referenceUnitQuote={cap.Unit}");
     }
 }
