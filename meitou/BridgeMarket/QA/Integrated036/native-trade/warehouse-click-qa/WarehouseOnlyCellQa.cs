@@ -172,13 +172,22 @@ internal sealed class WarehouseOnlyCellQa(Action<string> log,string save,ulong t
         if(stage==0)
         {
             if(w.Machines.Find(Backup) is not {Storage:{} buffer} || Count(depot)!=1){Note($"backup missing or unready warehouse units={Count(depot)}");return;}
-            var offers=PhysicalLots036.Of(w,trade,shop,squad.HomeInteriorShown,Item,1);
-            if(offers.Count==0){Note("native water lot not resolved for fixture");return;}
-            foreach(var item in offers)
-                if(!InventoryTransfer.TryMove(item.Grid,item.Lot,buffer,item.Lot.Quantity))
-                {Fail("test buffer could not hold native water");return;}
-            if(PhysicalLots036.Of(w,trade,shop,squad.HomeInteriorShown,Item,1).Count!=0){Fail("test shop is not empty of water");return;}
-            log("QA_WAREHOUSE_CELL_SEED shelf=0 warehouse=1 noSyntheticItem=True");
+            var grids=shop.Containers.Select(i=>w.Fixtures.Find(i)?.Contents).ToArray();
+            if(grids.Length==0 || grids.Any(g=>g is null || ReferenceEquals(g,shop.Stock)) ||
+               grids.Distinct(ReferenceEqualityComparer.Instance).Count()!=grids.Length ||
+               trade.PublishTrade() is not null || w.Players.Seats[0].Held is not null)
+            {Note($"native physical containers not ready: {grids.Count(g=>g is not null)}/{grids.Length}");return;}
+            long counter=grids.Sum(g=>Count(g!));
+            if(counter>0)
+            {
+                var offers=PhysicalLots036.Of(w,trade,shop,squad.HomeInteriorShown,Item,1);
+                if(offers.Sum(x=>(long)x.Lot.Quantity)!=counter){Note($"native water physical={counter}, transition is not safe");return;}
+                foreach(var item in offers)
+                    if(!InventoryTransfer.TryMove(item.Grid,item.Lot,buffer,item.Lot.Quantity))
+                    {Fail("test buffer could not hold native water");return;}
+            }
+            if(grids.Sum(g=>Count(g!))!=0){Fail("test shop is not empty of water");return;}
+            log($"QA_WAREHOUSE_CELL_SEED shelf=0 warehouse=1 initialShelf={counter} containers={grids.Length} noSyntheticItem=True");
             stage=1;return;
         }
         if(stage==1)
