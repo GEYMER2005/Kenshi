@@ -15,7 +15,8 @@ namespace LivingEconomyBridge.ConnectedOrder;
 /// in the same native save boundary, and must not derive expected offer from untrusted saved bytes.
 internal sealed class PreparedNativeCarriedSettlement
 {
-    internal sealed record Authority(string ExactSaveFolder,string Lineage,string Business,string Counter,string Owner);
+    internal sealed record Authority(string ExactSaveFolder,string Lineage,string Business,string Counter,string Owner,
+                                      System.Collections.Generic.IReadOnlyList<string>? Warehouses=null);
     internal sealed record Resolution(NativeDeliverySettlement.Outcome Outcome,CarriedCheckoutEnvelope.Snapshot? Final,
                                       NativeDeliverySettlement.Paid? ObservedNative=null,bool MustReconcile=false);
     internal const string CustodyNamespace="connected-order-custody";
@@ -72,12 +73,7 @@ internal sealed class PreparedNativeCarriedSettlement
        var items=bag.All().Where(i=>i.TagOf(CustodyNamespace)==x.Tag).ToArray();
        if(items.Sum(i=>(long)i.Quantity)!=o.Units||items.Any(i=>i.Record!=o.Record||Variant(i)!=o.Variant))return Refuse();
        // Scan globally only when about to settle, not during every movement tick.
-       foreach(var id in w.Squads.All.SelectMany(g=>g.Members).Append(buyer).Append(seller).Distinct()){
-          if(id!=porter&&w.Characters.TryResolveNext(id,out var i)&&w.Characters.Cold(i)?.Inventory is {} other&&Marks(other,x.Tag)!=0)return Refuse();
-       }
-       if(w.Machines.All.Any(x0=>x0.Storage is {} storage&&Marks(storage,x.Tag)!=0)||
-          w.Squads.All.Where(g=>g.Shop is not null).Any(g=>Marks(g.Shop!.Stock,x.Tag)!=0||
-            g.Shop.Containers.Any(k=>w.Fixtures.Find(k)?.Contents is {} inv&&Marks(inv,x.Tag)!=0)))return Refuse();
+       if(NativeCustodyScan.OtherLive(w,CustodyNamespace,x.Tag,c))return Refuse();
        // Ensure a structurally valid terminal body now, before native inventory or purses can change.
        long cost=o.Units*o.UnitPrice;
        if(w.Player.Money<cost||shop[0].Money<0||shop[0].Money>long.MaxValue-cost)

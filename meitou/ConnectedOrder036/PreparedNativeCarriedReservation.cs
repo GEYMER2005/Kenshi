@@ -18,7 +18,8 @@ internal sealed class PreparedNativeCarriedReservation
 {
     const string Marker=PreparedNativeCarriedSettlement.CustodyNamespace;
     internal sealed record Terms(PreparedNativeCarriedSettlement.Authority Business,string Warehouse,
-        CarriedCheckoutEnvelope.Offer TaggedOffer,ItemInstance QuotedUnmarkedVariant,ulong AssignedPorter);
+        CarriedCheckoutEnvelope.Offer TaggedOffer,ItemInstance QuotedUnmarkedVariant,ulong AssignedPorter,
+        long AcceptedLogicalTick,long PickupExpiryLogicalTick);
     internal enum Outcome { Reserved, Invalid, AwaitingContact, NoStock, NoCapacity }
     internal sealed record Result(Outcome Outcome,CarriedCheckoutEnvelope.Snapshot? Physical);
     readonly World world;
@@ -35,10 +36,15 @@ internal sealed class PreparedNativeCarriedReservation
        var quote=t.TaggedOffer;
        if(!consentAndClaimWereIndependentlyVerified||w.Settings.Server is not null||w.Players.Seats.Count!=1||
           w.Players.Seats[0].Held is not null||w.SystemOf<PopulationSystem>()?.Data is not {} p||
-          w.ActiveZones is not {} active||logicalTick<0||completed.Contains(quote.Order)||
+          w.ActiveZones is not {} active||t.AcceptedLogicalTick<0||logicalTick<t.AcceptedLogicalTick||
+          t.PickupExpiryLogicalTick<=logicalTick||t.PickupExpiryLogicalTick-t.AcceptedLogicalTick>100_000||
+          completed.Contains(quote.Order)||
           string.IsNullOrWhiteSpace(a.ExactSaveFolder)||!Path.IsPathFullyQualified(a.ExactSaveFolder)||
           !string.Equals(a.ExactSaveFolder,w.Start.SaveFolder,OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal)||
           a.Business!=quote.Business||a.Lineage!=quote.Lineage||a.Counter!=quote.Counter||a.Owner!=quote.Owner||
+          a.Warehouses is not {Count:>0 and <=64} authorized||
+          authorized.Distinct(StringComparer.Ordinal).Count()!=authorized.Count||
+          !authorized.Contains(t.Warehouse,StringComparer.Ordinal)||
           !PlainGoodsIdentity.Eligible(t.QuotedUnmarkedVariant)||!string.IsNullOrEmpty(t.QuotedUnmarkedVariant.TagOf(Marker))||
           t.QuotedUnmarkedVariant.Record!=quote.Record||
           w.Buildings.Find(t.Warehouse) is not {Complete:true,Destroyed:false} depot||
@@ -50,12 +56,15 @@ internal sealed class PreparedNativeCarriedReservation
        if(nativeShop.Length!=1||nativeShop[0].Leader!=seller||nativeShop[0].Faction!=depot.Owner||
           buyer.IsNone||seller.IsNone||porter.IsNone||!w.Characters.IsAlive(buyer)||!w.Characters.IsAlive(seller)||!w.Characters.IsAlive(porter)||
           !w.Characters.TryResolveNext(buyer,out var b)||!w.Characters.TryResolveNext(seller,out var s)||
-          !w.Characters.TryResolveNext(porter,out var c)||w.Characters.Cold(b) is not {IsPlayer:true} buyerState||
-          buyerState.LastingId.Value!=quote.Buyer||w.Characters.Cold(s) is not {IsPlayer:false} sellerState||
+          !w.Characters.TryResolveNext(porter,out var c)||w.Characters.Cold(b) is not {IsPlayer:true,Medical:{Dead:false,Incapacitated:false}} buyerState||
+          buyerState.LastingId.Value!=quote.Buyer||w.Characters.Cold(s) is not {IsPlayer:false,Medical:{Dead:false,Incapacitated:false}} sellerState||
           sellerState.LastingId.Value!=quote.Seller||sellerState.Faction!=depot.Owner||
           w.Characters.Cold(c) is not {IsPlayer:false,Medical:{Dead:false,Incapacitated:false},Inventory:{} receiver} carrier||
           carrier.LastingId.Value!=t.AssignedPorter||carrier.Faction!=depot.Owner||carrier.IsImprisoned||
           carrier.InCombat||carrier.Fleeing||!carrier.Carrying.IsNone||!carrier.CarriedBy.IsNone||CarrySystem.Asleep(w.Characters,c)||
+          !active.Contains(WorldLayout.ZoneOf(w.Characters.Next[b].Position.X,w.Characters.Next[b].Position.Z))||
+          !active.Contains(WorldLayout.ZoneOf(w.Characters.Next[s].Position.X,w.Characters.Next[s].Position.Z))||
+          !NativeCustodyScan.CanEnterUnguardedPorterInventory(p,carrier,t.QuotedUnmarkedVariant)||
           ReferenceEquals(receiver,source)||ReferenceEquals(receiver.Backpack?.Contents,source)||
           w.Squads.All.Where(x=>x.Shop is not null).Any(x=>ReferenceEquals(x.Shop!.Stock,source)||
             x.Shop.Containers.Any(k=>ReferenceEquals(w.Fixtures.Find(k)?.Contents,source))))return Stop(Outcome.Invalid);
@@ -70,13 +79,7 @@ internal sealed class PreparedNativeCarriedReservation
        if(PreparedNativeCarriedSettlement.Variant(navSample)!=quote.Variant)return Stop(Outcome.Invalid);
        var recorded=new CarriedCheckoutEnvelope.Snapshot(CarriedCheckoutEnvelope.Version,quote,t.AssignedPorter,key,0,logicalTick,
                   CarriedCheckoutEnvelope.Stage.InTransit,null);
-       bool Has(Inventory g)=>g.All().Any(i=>i.TagOf(Marker)==key);
-       if(CarriedCheckoutEnvelope.Encode(recorded) is null||Has(source)||Has(receiver)||
-          w.Machines.All.Any(x=>x.Storage is {} storage&&Has(storage))||
-          w.Squads.All.SelectMany(g=>g.Members).Append(buyer).Append(seller).Distinct().Any(id=>
-               w.Characters.TryResolveNext(id,out var slot)&&w.Characters.Cold(slot)?.Inventory is {} other&&Has(other))||
-          w.Squads.All.Where(g=>g.Shop is not null).Any(g=>Has(g.Shop!.Stock)||
-               g.Shop.Containers.Any(k=>w.Fixtures.Find(k)?.Contents is {} inv&&Has(inv))))return Stop(Outcome.Invalid);
+       if(CarriedCheckoutEnvelope.Encode(recorded) is null||NativeCustodyScan.OtherLive(w,Marker,key))return Stop(Outcome.Invalid);
        long Stock(Inventory g)=>g.Items.Where(x=>string.IsNullOrEmpty(x.TagOf(Marker))&&
           PlainGoodsIdentity.CanCompare(t.QuotedUnmarkedVariant,x)).Sum(x=>(long)x.Quantity);
        long initial=Stock(source);

@@ -1,0 +1,24 @@
+using System;
+using LivingEconomyBridge.ConnectedOrder;
+using Claims=LivingEconomyBridge.ConnectedOrder.WarehousePickupClaims;
+static void Must(bool result,string name){if(!result)throw new Exception(name);Console.WriteLine("PASS "+name);}
+var l=new Claims("world");
+var source=new Claims.Bucket("world","city","same-physical-depot","goods","variant");
+var one=Guid.NewGuid();var two=Guid.NewGuid();var three=Guid.NewGuid();
+Must(l.Admit(source,one,4,0,120,5,true) is not null,"admit first exact approval");
+Must(l.Admit(source,two,2,1,120,5,true) is null,"second counter cannot promise same shared physical stock");
+Must(l.Admit(source with{Lineage="unverified"},three,1,1,120,5,true) is null,"other lineage refused");
+Must(l.Admit(source,one,1,1,120,5,true) is null,"reused order id rejected");
+Must(l.BeginLoad(one,0,20,7,false) is null,"unreachable actor cannot claim physical load");
+var p=l.BeginLoad(one,0,20,7,true);
+Must(p is {State:Claims.Stage.LoadingOrNeedsWitness},"seal before attempting physical change");
+Must(!l.ExpireUnmoved(one,1,121,true),"ambiguous loading cannot expire into new stock");
+Must(l.CommitLoad(one,1,8,5,1,0,4,true) is null,"wrong holder is refused");
+Must(l.CommitLoad(one,1,7,5,2,0,4,true) is null,"unbalanced source remains quarantined");
+Must(l.CommitLoad(one,1,7,5,1,0,4,false) is null,"unknown physical identity cannot settle");
+Must(l.CommitLoad(one,1,7,5,1,0,4,true) is {State:Claims.Stage.InNativeCustody},"exact physical load decrements source once");
+Must(l.Admit(source,two,1,25,120,1,true) is not null,"remaining real stock no longer double counted");
+Must(l.BeginLoad(two,0,40,7,true) is null,"same porter still holding another checkout is refused");
+Must(!l.ExpireUnmoved(two,0,121,false),"unproven expiry cannot release physical supply");
+Must(l.ExpireUnmoved(two,0,121,true),"explicitly attested unmoved quote can expire");
+Must(l.Inspect(one)?.State==Claims.Stage.InNativeCustody,"expiry of other claim does not change current cargo");
