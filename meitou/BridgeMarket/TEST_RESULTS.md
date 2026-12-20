@@ -207,3 +207,7 @@ PASS 14 тестов конфигурации нескольких складо�
 ### Verify two independent native dispatches and cold replay in Admag
 
 PASS реальные одноединичные выгрузки разных NPC на ticks 930/945. PASS запись физического A=2 и B=1 штатным FCS-ридером; у обоих NPC cargo=0, money=200. PASS повторная загрузка `Bridge-QA-Fleet`: 2 заказа завершены, восстановлены 2 точных склада, повторных выгрузок/покупок нет.
+
+### Verify atomic refusal of overlapping fleet orders in the live loader
+
+PASS два отдельных негативных запуска: `distinct physical destination` и `distinct positive stable carrier`, в логах нет ни `Procurement order armed`, ни `dispatched`. PASS два корректных маршрута и повторная загрузка 2 закрытых заказов. Проект не менял исходный профиль.
