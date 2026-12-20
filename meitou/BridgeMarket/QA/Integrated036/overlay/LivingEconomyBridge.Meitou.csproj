@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <AssemblyName>LivingEconomyBridge.Meitou</AssemblyName>
-    <Version>0.1.3-alpha.30.q036.10</Version>
+    <Version>0.1.3-alpha.30.q036.11</Version>
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup><Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll" Private="false"/>
@@ -29,6 +29,7 @@
            Text="Set MeitouClientDirectory to the installed Meitou 0.36.0 client directory." />
   </Target>
 </Project>
+
 
 
 
