@@ -1,0 +1,437 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using HarmonyLib;
+using LivingEconomyBridge.ConnectedOrder;
+using LivingEconomyBridge.Meitou;
+using LivingEconomyBridge.Trading;
+using Meitou.Data.Ui;
+using Meitou.Data.Fcs;
+using Meitou.Data.Save;
+using Meitou.Data.World;
+using Meitou.Simulation.Construction;
+using Meitou.Simulation.Movement;
+using Meitou.Simulation.Population;
+using Meitou.Simulation.Production;
+using Meitou.Modding;
+using Meitou.Simulation;
+using Meitou.Simulation.Factions;
+using Meitou.Simulation.Items;
+using Meitou.Simulation.Trading;
+
+namespace LivingEconomyBridge.Market;
+// A single native-window acceptance fixture, never part of a candidate/production DLL.
+internal sealed class NativeRemainderQa(Action<string> log,string save,ulong traderStable):ITickSystem,IModSaveData,ITradeObserver,IStorageFilter
+{
+    const string ControlSku="1914-gamedata.base", Backup="1-zone18.35-INGAME";
+    const string ControlWarehouse="2-zone18.35-INGAME";
+    string Warehouse=ControlWarehouse;
+    System.Numerics.Vector3 altPosition;
+    string? altStorage;
+    bool altReady;
+    int closedWait;
+    const BindingFlags Internal = BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
+    string Item=ControlSku;
+    static bool Alternate => Environment.GetEnvironmentVariable("BRIDGE_NATIVE_REMAINDER_VARIANT")=="other";
+    sealed record Ticket(CharacterId Trader,NativeRemainderPrompt Prompt);
+    sealed record ClickArm(CharacterId Trader,int Row,HeldItemView View);
+    static ClickArm? armed;
+    static int pressed,location,badgeFrames;
+    static FieldInfo? shownTrader,playerField,frontendField,inventoryPlayerField;
+    static PropertyInfo? frontendProp,pendingProp;
+    static FieldInfo? pendingField;
+    static MethodInfo? confirm,menuPause,askQuantity;
+    static PropertyInfo? quantityPanel;
+    static int requestedUnits;
+    static Ticket? ticket;
+    static Action<string>? trace;
+    static int uiStage,answer;
+    sealed record SavedLease(int Version,string Order,ulong Seller,ulong Buyer,int Units,long BuyerCats,long SellerCats,long BuyerGoods,long UnitPrice,string Shop,string Item,LocalPhysicalDelivery.Job? ClosedJob=null);
+    SavedLease? held;
+    bool broken;
+    static bool ColdSettled=>Environment.GetEnvironmentVariable("BRIDGE_NATIVE_REMAINDER_VARIANT")=="settled";
+    public void Write(System.IO.Stream output) => System.Text.Json.JsonSerializer.Serialize(output,held);
+    public void Read(System.IO.Stream input)
+    {
+        try
+        {
+            held=System.Text.Json.JsonSerializer.Deserialize<SavedLease>(input);
+            // Old QA snapshots had a legacy preview identifier alongside the
+            // independently persisted, paid physical order. Upgrade only this
+            // closed form if the real receipt binds the entire original order.
+            if(held is {Version:2,ClosedJob:{Receipt:{}}} old&&old.ClosedJob is {} prior&&prior.Receipt is {} historic&&
+               historic.Sale.Order==prior.Lease.Order&&historic.Sale.Record==old.Item&&prior.Lease.Record==old.Item&&
+               historic.Sale.Buyer==old.Buyer&&historic.Sale.Seller==old.Seller&&historic.Sale.Counter==old.Shop&&
+               historic.Sale.Units==old.Units&&historic.Sale.UnitPrice==old.UnitPrice)
+                held=old with {Version=3,Order=prior.Lease.Order.ToString("D")};
+            broken=held is not null&&(held.Version is not (2 or 3)||held.UnitPrice<=0||held.Units!=2||held.Seller==0||held.Buyer==0||
+                 !Guid.TryParse(held.Order,out _)||held.BuyerCats<0||held.SellerCats<0||held.BuyerGoods<3);
+            if(held?.ClosedJob is {} settled&&(held.Version!=3||held.Order!=settled.Lease.Order.ToString("D")||!delivery.RegisterClosedOnLoad(settled)))broken=true;
+        }
+        catch(System.Text.Json.JsonException){broken=true;}
+    }
+    bool FreeExact(long stock,int q)=>!broken&&held is null&&q==2&&stock>=q;
+    int stage; ItemInstance? capacitySample;
+    long startingMoney,startingOwned,shopMoney;
+    NativeSplitAttempt? attempt;
+    NativeRemainderPrompt? dialog;
+    readonly NativeOfferBinding controller=new();
+    ManagedBusinessStock.Authority? policy;
+    readonly ManagedEscrow isolation=new();
+    readonly PhysicalReservation reservation=new();
+    string? vault;
+    readonly LocalPhysicalDelivery delivery=new();
+    PhysicalReservation.Lease? shipment;
+    ulong shipmentSeller;
+    long nextCrew, nextRoute;
+    bool added;
+    LocalPhysicalDelivery.Stage lastSignal;
+    public bool Allows(World w,CharacterId actor,string site,StorageUse uses,string? sku)=>isolation.Allows(w,actor,site,uses,sku);
+    bool ReadyVault(World w,string authorizedOwner,ItemInstance sample)
+    {
+        if(w.SystemOf<PopulationSystem>()?.Data is not {LevelBuildingIds:{}} p||
+           w.SystemOf<ProductionSystem>() is not {} nativeProd||
+           w.SystemOf<ConstructionSystem>() is not {} cons||
+           w.Buildings.Find(Warehouse) is not {Complete:true,Destroyed:false,TownBuilt:true} existing||
+           p.FactionId(existing.Owner)!=authorizedOwner)return false;
+        var rec=p.Db.Records.Values.Where(r=>r.Type==FcsRecordType.Building).OrderBy(r=>r.StringId,StringComparer.Ordinal)
+               .Select(r=>nativeProd.Data(r.StringId)).FirstOrDefault(m=>m is {IsStorage:true}&&m.TakesByHand(sample.Record,sample.Type));
+        if(rec is null||cons.Data(rec.Id) is not {} data)return false;
+        var root=new System.Numerics.Vector2(existing.Position.X,existing.Position.Z);
+        foreach(float radius in new[]{90f,120f,150f})
+        foreach(var axis in new[]{System.Numerics.Vector2.UnitX,-System.Numerics.Vector2.UnitX,System.Numerics.Vector2.UnitY,-System.Numerics.Vector2.UnitY})
+        {
+            if(!WalkableSpots.Nearest(w.Walkability,root+radius*axis,out var near,14)||
+               WalkableSpots.GroundLevel(w.Walkability,near) is not {} y||MathF.Abs(y-existing.Position.Y)>16||
+               w.Buildings.All.Any(x=>System.Numerics.Vector2.DistanceSquared(new(x.Position.X,x.Position.Z),near)<42*42))continue;
+            var z=WorldLayout.ZoneOf(near.X,near.Y);
+            if(w.ActiveZones?.Contains(z)!=true)continue;
+            var site=new BuildSite{Id=w.Buildings.NewId(z,p.LevelBuildingIds),Record=data.Id,Name=data.Name,
+              Position=new(near.X,y,near.Y),Rotation=System.Numerics.Quaternion.Identity,Owner=existing.Owner,Complete=true,Destroyed=false,
+              TownBuilt=true,TownSiteIndex=existing.TownSiteIndex,Town=existing.Town,InNoTown=existing.InNoTown,ForeignTown=existing.ForeignTown,
+              LevelTown=existing.LevelTown,Target=data.Target,Rate=data.Rate,Progress=data.Target,
+              Materials=data.Materials.Select(m=>new MaterialSlot(m.Item,m.Required){Delivered=m.Required}).ToArray()};
+            w.Buildings.Add(site);
+            if(nativeProd.Ensure(w,site) is not {Data.IsStorage:true,Storage:{Items.Count:0},ShopStock:false})return false;
+            vault=site.Id;
+            return isolation.TryProtect(w,new ManagedEscrow.AllowedScope(site.Id,authorizedOwner,save));
+        }
+        return false;
+    }
+    NativeOfferBinding.Prompt? nativePrompt;
+    TradeSale? received;
+    Guid expectedNative;
+    public void Traded(World w,in TradeSale sale)
+    {
+        if(expectedNative!=Guid.Empty&&sale.Record==Item&&sale.Kind==TradeSaleKind.WindowBuy)received=sale;
+    }
+
+    internal static void Register(ModContext c)
+    {
+        if(NativeShopScope.Normalize(Environment.GetEnvironmentVariable("BRIDGE_NATIVE_REMAINDER_SAVE")) is not {} p ||
+          !System.IO.Path.GetFileName(p).StartsWith("Bridge-QA-",StringComparison.Ordinal) ||
+          false)return; ulong seller=0;
+        var ui=typeof(ModContext).Assembly.GetType("Meitou.Game.Ui.TradeWindows",false);
+        var inventory=typeof(ModContext).Assembly.GetType("Meitou.Game.Ui.InventoryWindows",false);
+        var lift=inventory?.GetMethod("LiftAt",Internal,null,[typeof(string),typeof(UiControl),typeof(System.Numerics.Vector2)],null);
+        var target=ui?.GetMethod("AddTraderContent",Internal,null,[typeof(List<UiControl>)],null);
+        shownTrader=ui?.GetField("ShownTrader",Internal);
+        playerField=ui?.GetFields(Internal).SingleOrDefault(f=>f.FieldType.Name=="PlayerInterface");
+        var player=playerField?.FieldType;
+        inventoryPlayerField=inventory?.GetFields(Internal).SingleOrDefault(f=>f.FieldType==player);
+        quantityPanel=player?.GetProperty("StackSplitDialog",Internal);
+        askQuantity=quantityPanel?.PropertyType.GetMethod("Ask",Internal,null,[typeof(HeldItemView),typeof(Action<int>)],null);
+        confirm=player?.GetMethod("Confirm",Internal,null,[typeof(string),typeof(string),typeof(Action),typeof(string),
+            typeof(ValueTuple<string,Action>?),typeof(string),typeof(bool)],null);
+        menuPause=player?.GetMethod("UpdateMenuPause",Internal,null,Type.EmptyTypes,null);
+        frontendProp=player?.GetProperty("Frontend",Internal);
+        frontendField=player?.GetField("Frontend",Internal);
+        var frontend=frontendProp?.PropertyType??frontendField?.FieldType;
+        pendingProp=frontend?.GetProperty("PendingConfirmation",Internal);
+        pendingField=frontend?.GetField("PendingConfirmation",Internal);
+        if(shownTrader?.FieldType!=typeof(CharacterId)||target?.ReturnType!=typeof(void)||confirm?.ReturnType!=typeof(void)||
+           playerField is null||inventoryPlayerField is null||askQuantity?.ReturnType!=typeof(void)||lift?.ReturnType!=typeof(bool)||(pendingProp is null&&pendingField is null))
+        {c.LogError($"QA_NATIVE_REMAINDER unsupported native modal signature: player={player!=null} confirm={confirm!=null} pending={pendingProp!=null||pendingField!=null}");return;}
+        trace=c.Log;
+        c.Harmony.Patch(target,postfix:new HarmonyMethod(typeof(NativeRemainderQa).GetMethod(nameof(NativeWindow),
+            BindingFlags.Static|BindingFlags.NonPublic)!));
+        c.Harmony.Patch(lift!,prefix:new HarmonyMethod(typeof(NativeRemainderQa).GetMethod(nameof(InputRequest),
+            BindingFlags.Static|BindingFlags.NonPublic)!));
+        c.AddSystem("native-remainder-qa",_=>new NativeRemainderQa(c.Log,p,seller),SystemAnchor.End);
+    }
+    static bool InputRequest(object __instance,string __0,UiControl __1,ref bool __result)
+    {
+        if(__0!="trader" || Volatile.Read(ref armed) is not {} a ||
+           !__1.Properties.TryGetValue("TradeItem",out var token) || !int.TryParse(token,out int row) || row!=a.Row)
+            return true;
+        if(inventoryPlayerField?.GetValue(__instance) is not {} player || quantityPanel?.GetValue(player) is not {} pane)return true;
+        if(Interlocked.CompareExchange(ref pressed,1,0)==0)
+        {
+            Action<int> amount=value=>Volatile.Write(ref requestedUnits,value);
+            askQuantity!.Invoke(pane,[a.View,amount]); 
+            trace?.Invoke("QA_NATIVE_REAL_CLICK_RECEIVED native quantity picker opened");
+        }
+        __result=true;return false; // no lift of a synthetic item
+    }
+    static void NativeWindow(object __instance,List<UiControl> __0)
+    {
+        try
+        {
+            if(Volatile.Read(ref armed) is {} awaiting && shownTrader?.GetValue(__instance) is CharacterId actual && actual==awaiting.Trader)
+            {
+                var cell=__0.FirstOrDefault(x=>x.Enabled&&x.Properties.TryGetValue("TradeItem",out var index)&&
+                   int.TryParse(index,out int row)&&row==awaiting.Row);
+                var frameButton=__0.FirstOrDefault(x=>x.Name=="ArrangeButton");
+                if(cell is not null&&NativeCommercialBadge.TryAdd(__0,cell,awaiting.Row,awaiting.View.Quantity-2,2))
+                   Interlocked.Increment(ref badgeFrames);
+                if(cell is not null && frameButton is not null && Interlocked.Exchange(ref location,1)==0)
+                   trace?.Invoke($"QA_NATIVE_REAL_CLICK_TARGET cx={(int)Math.Round(cell.Bounds.X+cell.Bounds.Width/2)} cy={(int)Math.Round(cell.Bounds.Y+cell.Bounds.Height/2)} anchorX={(int)Math.Round(frameButton.Bounds.X+frameButton.Bounds.Width/2)} anchorY={(int)Math.Round(frameButton.Bounds.Y+frameButton.Bounds.Height/2)}");
+            }
+            if(Volatile.Read(ref ticket) is not {} t || shownTrader?.GetValue(__instance) is not CharacterId who || who!=t.Trader ||
+               playerField?.GetValue(__instance) is not {} player)return;
+            int state=Volatile.Read(ref uiStage);
+            if(state==0&&Interlocked.CompareExchange(ref uiStage,1,0)==0)
+            {
+                Action yes=()=>Interlocked.CompareExchange(ref answer,1,0);
+                confirm!.Invoke(player,["Warehouse order",$"Order the remaining {t.Prompt.Units} units from the warehouse?",yes,"Yes",null,"No",false]);
+                menuPause?.Invoke(player,null);
+                trace?.Invoke("QA_NATIVE_REMAINDER_MODAL shown nativeMessage=true deferred=2");
+                return;
+            }
+            if(state==1)
+            {
+                var front=frontendProp?.GetValue(player)??frontendField?.GetValue(player);
+                if(front is not null&&(pendingProp?.GetValue(front)??pendingField?.GetValue(front)) is null)
+                    Interlocked.CompareExchange(ref answer,2,0);
+            }
+        }
+        catch(Exception ex) when(ex is TargetInvocationException or ArgumentException or InvalidOperationException)
+        {if(Interlocked.Exchange(ref uiStage,99)!=99)trace?.Invoke("QA_NATIVE_REMAINDER_END pass=False modal "+ex.GetBaseException().Message);}
+    }
+    bool QualifyAlternate(World w,Shop shop,int sellerSlot)
+    {
+        if(w.SystemOf<PopulationSystem>()?.Data is not {} p||w.SystemOf<ProductionSystem>() is not {} machines)return false;
+        if(altStorage is not null)
+        {
+            if(w.Buildings.Find(ControlWarehouse) is not {} legal)return false;
+            var sites=w.Buildings.All.Where(s=>s.Record==altStorage&&s.Owner==legal.Owner&&s.TownSiteIndex==legal.TownSiteIndex&&s.Complete&&!s.Destroyed&&
+                  System.Numerics.Vector3.Distance(s.Position,altPosition)<5).Take(2).ToArray();
+            if(sites.Length!=1||w.Machines.Find(sites[0].Id) is not {Data.IsStorage:true,Storage:{Items.Count:0},ShopStock:false})return false;
+            Warehouse=sites[0].Id;altReady=true;log("QA_NATIVE_ALTERNATE_READY actual empty compatible QA storage + verified physical SKU");
+            return true;
+        }
+        var physical=shop.Containers.Select(k=>w.Fixtures.Find(k)?.Contents).ToArray();
+        if(physical.Length==0||physical.Any(g=>g is null)||physical.Distinct(ReferenceEqualityComparer.Instance).Count()!=physical.Length)return false;
+        var choices=physical.Where(g=>g is not null).SelectMany(g=>g!.Items)
+            .Where(x=>x.Record!=ControlSku)
+            .GroupBy(x=>x.Record).Select(g=>(Id:g.Key, Rows:g.ToArray()))
+            .Where(x=>x.Rows.Sum(x=>x.Quantity)>=5&&x.Rows.All(a=>PlainGoodsIdentity.CanCompare(a,x.Rows[0])&&a.Mark==StolenMark.None))
+            .OrderBy(x=>x.Rows[0].IsFood)
+            .ThenBy(x=>x.Rows.Length).ThenBy(x=>x.Id,StringComparer.Ordinal).ToArray();
+        var definitions=p.Db.Records.Values.Where(r=>r.Type==FcsRecordType.Building).OrderBy(r=>r.StringId,StringComparer.Ordinal)
+             .Select(r=>machines.Data(r.StringId)).Where(m=>m is {IsStorage:true}).ToArray();
+        var viable=choices.Select(x=>(x.Id,x.Rows,M:definitions.FirstOrDefault(m=>m!.TakesByHand(x.Id,x.Rows[0].Type))))
+             .FirstOrDefault(x=>x.M is not null);
+        if(viable.Id is null||viable.M is null){Fail("no interchangeable alternate stock and compatible runtime storage");return false;}
+        var pos=w.Characters.Next[sellerSlot].Position;
+        var here=new System.Numerics.Vector2(pos.X,pos.Z);
+        foreach(float radius in new[]{125f,160f,195f,230f})
+        foreach(var axis in new[]{System.Numerics.Vector2.UnitX,-System.Numerics.Vector2.UnitX,System.Numerics.Vector2.UnitY,-System.Numerics.Vector2.UnitY})
+        {
+            if(!WalkableSpots.Nearest(w.Walkability,here+radius*axis,out var near,14)||
+               WalkableSpots.GroundLevel(w.Walkability,near) is not {} y||
+               w.Buildings.All.Any(x=>System.Numerics.Vector2.DistanceSquared(new(x.Position.X,x.Position.Z),near)<37*37))continue;
+            if(w.Buildings.Find(ControlWarehouse) is not {TownBuilt:true,Complete:true} legal||
+               w.Characters.Cold(sellerSlot)?.Faction!=legal.Owner||machines.Data(viable.M.Id) is null||
+               w.SystemOf<ConstructionSystem>()?.Data(viable.M.Id) is not {} build)return false;
+            Item=viable.Id;altStorage=viable.M.Id;
+            altPosition=new(near.X,y,near.Y);
+            var z=WorldLayout.ZoneOf(near.X,near.Y);
+            var site=new BuildSite{Id=w.Buildings.NewId(z,p.LevelBuildingIds),Record=build.Id,Name=build.Name,
+              Position=altPosition,Rotation=System.Numerics.Quaternion.Identity,Owner=legal.Owner,Complete=true,Destroyed=false,
+              TownBuilt=true,TownSiteIndex=legal.TownSiteIndex,Town=legal.Town,InNoTown=legal.InNoTown,ForeignTown=legal.ForeignTown,
+              LevelTown=legal.LevelTown,Target=build.Target,Rate=build.Rate,Progress=build.Target,
+              Materials=build.Materials.Select(m=>new MaterialSlot(m.Item,m.Required){Delivered=m.Required}).ToArray()};
+            w.Buildings.Add(site);
+            if(machines.Ensure(w,site) is not {Data.IsStorage:true,Storage:{Items.Count:0},ShopStock:false})
+            {Fail("native authorised test storage did not register empty");return false;}
+            log($"QA_NATIVE_ALTERNATE_CANDIDATE id={Item} nativeUnits={viable.Rows.Sum(a=>a.Quantity)} category={viable.Rows[0].Type} function={viable.Rows[0].ItemFunction} QAauthorizedCityStorage={altStorage}");
+            return false;
+        }
+        Fail("no clear native footprint for QA storage");
+        return false;
+    }
+    void Delivery(World w)
+    {
+       if(shipment is not {} work)return;
+       if(!added)
+       {
+           if(w.Tick<2700||w.Tick<nextCrew)return;
+           nextCrew=w.Tick+90;
+           if(w.Buildings.Find(work.Vault) is not {} location||
+              w.SystemOf<global::Meitou.Simulation.Population.PopulationSystem>()?.Data is not {} data)return;
+           var seller=w.LastingIds.Find(new(shipmentSeller));var buyer=w.LastingIds.Find(new(work.Buyer));
+           var crew=w.Squads.All.Where(s=>s.Shop is null&&data.FactionId(s.Faction)==work.Owner)
+                    .SelectMany(s=>s.Members).Distinct().Where(x=>x!=seller&&x!=buyer).Select(x=>(Id:x,Slot:w.Characters.TryResolveNext(x,out var slot)?slot:-1))
+                    .Where(x=>x.Slot>=0&&w.Characters.IsAlive(x.Id)&&w.Characters.Cold(x.Slot) is {IsPlayer:false,InCombat:false,Fleeing:false,IsImprisoned:false,Inventory:{},Medical:{Dead:false,Incapacitated:false}} d&&
+                       data.FactionId(d.Faction)==work.Owner&&d.OrderQueue.Count==0&&
+                       d.Running?.Row.ToString() is ("RelaxInTownPackage" or "Shopping" or "StayInHome")&&
+                       !global::Meitou.Simulation.Carrying.CarrySystem.Asleep(w.Characters,x.Slot)&&
+                       System.Numerics.Vector3.Distance(w.Characters.Next[x.Slot].Position,location.Position)<=780)
+                    .OrderBy(x=>System.Numerics.Vector3.DistanceSquared(w.Characters.Next[x.Slot].Position,location.Position)).Take(2).ToArray();
+           if(crew.Length!=2)
+           {if(w.Tick>6200){stage=99;log("INTEGRATED_SHIPMENT_END pass=False no free pair from real town");}return;}
+           ulong k=w.LastingIds.GetOrGive(crew[0].Id).Value;ulong p=w.LastingIds.GetOrGive(crew[1].Id).Value;
+           if(!delivery.Add(new LocalPhysicalDelivery.Job(work,shipmentSeller,k,p,LocalPhysicalDelivery.Stage.Reserved)))
+           {stage=99;log("INTEGRATED_SHIPMENT_END pass=False unique crew and lease admission failed");return;}
+           added=true;
+           log($"INTEGRATED_SHIPMENT_READY order={work.Order} physicalVault={work.Vault} keeper={k} porter={p} noPlayerOrders=True");
+       }
+       var signal=delivery.Step(w,work.Order,isolation);
+       if(signal.Status!=lastSignal||w.Tick>=nextRoute)
+       {lastSignal=signal.Status;nextRoute=w.Tick+360;log($"INTEGRATED_SHIPMENT_PHASE tick={w.Tick} order={work.Order} step={signal.Status} note={signal.Why} buyerCats={w.Player.Money}");}
+       if(signal.Status==LocalPhysicalDelivery.Stage.Paid&&delivery.Jobs.SingleOrDefault(x=>x.Lease.Order==work.Order)?.Receipt is {} receipt)
+       {
+          bool check=delivery.Step(w,work.Order,isolation).Status==LocalPhysicalDelivery.Stage.Paid&&
+                     w.Player.Money==receipt.BuyerAfter&&receipt.BuyerBefore-receipt.BuyerAfter==work.Units*work.UnitPrice;
+          if(check&&held is {} old&&delivery.Jobs.SingleOrDefault(x=>x.Lease.Order==work.Order)is {} completed)
+              held=old with {ClosedJob=completed};
+          log($"INTEGRATED_SHIPMENT_END pass={check} order={work.Order} amount={work.Units} exactUnit={work.UnitPrice} buyer={receipt.BuyerBefore}->{receipt.BuyerAfter} seller={receipt.SellerBefore}->{receipt.SellerAfter} noForceBuyer=True");
+          stage=99;
+       }
+    }
+    void VerifyClosed(World w)
+    {
+       if(w.Tick<1100)return;
+       if(broken||held is not {ClosedJob:{Receipt:{}}} old||old.ClosedJob is not {} closed||closed.Receipt is not {} bill||
+          w.SystemOf<PopulationSystem>()?.Data is not {} population)
+       {stage=99;log("INTEGRATED_COLD_END pass=False no durable exact closed receipt");return;}
+       var l=closed.Lease;
+       var buyer=w.LastingIds.Find(new(l.Buyer));var seller=w.LastingIds.Find(new(closed.Employer));
+       long? Count(ulong id)
+       {
+           var actor=w.LastingIds.Find(new(id));
+           return !actor.IsNone&&w.Characters.TryResolveNext(actor,out var i)&&w.Characters.Cold(i)?.Inventory is {} inv
+              ?inv.All().Where(x=>x.Record==l.Record).Sum(x=>(long)x.Quantity):null;
+       }
+       var merchant=w.Squads.All.SingleOrDefault(s=>s.Leader==seller&&s.Shop?.Building==l.Counter);
+       if(merchant is null||buyer.IsNone||Count(l.Buyer) is not {} received||
+          Count(closed.Keeper) is not {} keeper||Count(closed.Porter) is not {} porter)
+       {if(w.Tick>3500){stage=99;log("INTEGRATED_COLD_END pass=False actors not attested");}return;}
+       if(w.Buildings.Find(l.Vault)is not {Complete:true,Destroyed:false} site||population.FactionId(site.Owner)!=l.Owner)
+       {stage=99;log("INTEGRATED_COLD_END pass=False physical vault authority missing");return;}
+       var disk=SaveGame.Load(save);
+       if(!disk.Zones.TryGetValue(site.Zone,out var z)||
+          z.BuildingList?.Instances.Where(b=>b.Target==site.Record&&b.Id==l.Vault).Take(2).ToArray() is not {Length:1} located)
+       {stage=99;log("INTEGRATED_COLD_END pass=False native vault checkpoint missing");return;}
+       var fields=z.File.Records.Where(x=>located[0].States.Contains(x.StringId)).ToArray();
+       string owner=publicationOwner();
+       string publicationOwner()=>population.FactionId(site.Owner)??"";
+       bool owns=fields.Count(x=>x.RecordType==FcsRecordType.GamestateBuilding&&
+                 x.Strings.TryGetValue("owner faction ID",out var storedOwner)&&storedOwner==owner)==1;
+       long savedRemaining=fields.Where(x=>x.RecordType==FcsRecordType.InventoryState)
+                 .SelectMany(x=>SaveInventory.Read(z.File,x)).Where(i=>i.BaseId==l.Record).Sum(i=>(long)i.Quantity);
+       bool sealedAlready=delivery.Step(w,l.Order,isolation).Status==LocalPhysicalDelivery.Stage.Paid&&
+                           !delivery.RegisterClosedOnLoad(closed);
+       bool pass=owns&&savedRemaining==0&&sealedAlready&&received==old.BuyerGoods+old.Units&&keeper==0&&porter==0&&
+                 w.Player.Money==bill.BuyerAfter&&merchant.Money==bill.SellerAfter;
+       stage=99;
+       log($"INTEGRATED_COLD_END pass={pass} provedOwner={owns} physicalBuyer={received} keeper={keeper} porter={porter} savedVault={savedRemaining} buyerCats={w.Player.Money} sellerCats={merchant.Money} alreadyPaid={sealedAlready} canonical={old.Order==l.Order.ToString("D")} noHydrationOrReplay=True");
+    }
+    void Fail(string reason){stage=99;log("QA_NATIVE_REMAINDER_END pass=False "+reason);}
+    public void SlowWorld(World w)
+    {
+        if(stage>=99 || w.Tick<180 || w.Settings.Server is not null || w.Players.Seats.Count!=1 ||
+           !string.Equals(NativeShopScope.Normalize(w.Start.SaveFolder),save,StringComparison.OrdinalIgnoreCase))return;
+        if(ColdSettled){VerifyClosed(w);return;}
+        if(stage==90){Delivery(w);return;}
+        if(w.SystemOf<TradeSystem>() is not {} trade)return;
+        var native=w.Squads.All.Where(x=>x.Faction==23&&x.Shop?.Building=="18.35:17-rebirth-INGAME"&&w.Characters.IsAlive(x.Leader)).Take(2).ToArray(); if(native.Length!=1)return; var seller=native[0].Leader; var currentSeller=w.LastingIds.GetOrGive(seller).Value; if(traderStable!=0&&traderStable!=currentSeller)return;
+        var buyer=w.Players.Seats[0].Selection.Distinct().FirstOrDefault();
+        if(!w.Characters.TryResolveNext(buyer,out var b)||w.Characters.Cold(b) is not {IsPlayer:true,Inventory:{} bag} ||
+           !w.Characters.TryResolveNext(seller,out var m)||!w.Characters.IsAlive(seller) ||
+           w.Squads.All.SingleOrDefault(x=>x.Leader==seller && x.Faction==23 && x.Shop is not null) is not {} squad ||
+           squad.Shop is not {Building:{Length:>0} shopBuilding} shop)return;
+        if(Alternate&&!altReady&&!QualifyAlternate(w,shop,m))return;
+        if(w.Machines.Find(Warehouse) is not {Storage:{} depot})return;
+        long Count(Inventory g)=>NativeFreightRoute.Units(g,Item);
+        long owned=Count(bag);
+        if(broken){stage=99;log("B2_LEASE_COLD pass=False invalid envelope");return;}
+        if(held is {} old)
+        {
+            bool coldPass=old.Seller==currentSeller&&w.LastingIds.Find(new LastingId(old.Buyer))==buyer&&
+              old.BuyerCats==w.Player.Money&&old.SellerCats==squad.Money&&old.BuyerGoods==owned&&Count(depot)==2&&!FreeExact(Count(depot),2);
+            stage=99;
+            log($"B2_LEASE_COLD pass={coldPass} order={old.Order} buyerGoods={owned} buyerCats={w.Player.Money} sellerCats={squad.Money} stock={Count(depot)} secondHold={FreeExact(Count(depot),2)}");
+            return;
+        }
+        if(stage==0)
+        {
+            if(w.Machines.Find(Backup) is not {Storage:{} buffer})return;
+            int have=(int)Count(depot);
+            if(have is <0 or >2||(!Alternate&&have!=1))return;
+            // QA fixture setup only: the building may be shown, but the verified
+            // native trade view must be fully closed and have no projection.
+            // Production stock enumeration retains the conservative interior gate.
+            var offers=PhysicalLots036.Of(w,trade,shop,false,Item,1);
+            capacitySample=offers.FirstOrDefault().Lot?.Copy();
+            long stock=offers.Sum(x=>(long)x.Lot.Quantity);
+            if(ReferenceEquals(depot,buffer)){Fail("depot aliases quarantine buffer");return;}
+            if(stock<2-have)
+            {
+                if(closedWait++%40==0)log($"QA_NATIVE_CLOSED_WAIT tick={w.Tick} stock={stock} rawFixture={shop.Containers.Select(k=>w.Fixtures.Find(k)?.Contents).Where(g=>g is not null).SelectMany(g=>g!.Items).Where(i=>i.Record==Item).Sum(i=>i.Quantity)} open={trade.PublishTrade() is not null} projected={shop.Stock.Items.Count} interior={squad.HomeInteriorShown} held={w.Players.Seats[0].Held is not null}");
+                if(closedWait>=220){Fail("authoritative closed native stock not confirmed");}
+                return;
+            }
+            int toDepot=2-have;
+            foreach(var row0 in offers)
+            {
+                int n=Math.Min(toDepot,row0.Lot.Quantity);
+                if(n>0&&InventoryTransfer.TryMove(row0.Grid,row0.Lot,depot,n))toDepot-=n;
+                if(toDepot==0)break;
+            }
+            if(Count(depot)!=2||toDepot!=0){Fail("fixture could not preserve two actual units in authorised depot");return;}
+            long excess=stock-(2-have);
+            foreach(var item in PhysicalLots036.Of(w,trade,shop,false,Item,1))
+            {
+                int qty=(int)Math.Min(excess,item.Lot.Quantity);
+                if(qty==0)break;
+                if(!InventoryTransfer.TryMove(item.Grid,item.Lot,buffer,qty)){Fail("fixture buffer did not fit excess");return;}
+                excess-=qty;
+            }
+            stock=PhysicalLots036.Of(w,trade,shop,false,Item,1).Sum(x=>(long)x.Lot.Quantity);
+            if(excess!=0||stock!=0||Count(depot)!=2){Fail($"fixture stock={stock} warehouse={Count(depot)}");return;}
+            // The first real control correctly issued only one when the buyer lacked space. This separate QA fixture
+            // physically parks their existing pack items in the independent buffer, never deletes or changes real gear.
+            foreach(var item in bag.Items.Where(x=>x.Section=="main"&&x.Contents is null&&x.Quantity>0).ToArray())
+                if(!InventoryTransfer.TryMove(bag,item,buffer,item.Quantity)){Fail("QA spare storage cannot hold buyer's previous possessions");return;}
+            stage=1;log("QA_NATIVE_REMAINDER_SEEDED physicalShop=0 warehouse=2 excessPreserved=True buyerMainClearedIntoBuffer=True");return;
+        }
+        if(stage==1)
+        {
+            if(System.Numerics.Vector3.Distance(w.Characters.Next[b].Position,w.Characters.Next[m].Position)>85)return;
+            trade.Inputs(w,[new OpenTrade(buyer,seller){Tick=w.Tick}]);stage=2;return;
+        }
+        if(stage==2)
+        {
+            if(trade.PublishTrade() is not {} view || view.Trader!=seller||view.Customer!=buyer)return;
+            if(view.Stock.Any(i=>i.Record==Item)||capacitySample is not {} variant||
+              w.SystemOf<global::Meitou.Simulation.Population.PopulationSystem>()?.Data.FactionId(squad.Faction) is not {} owner)
+            {Fail("warehouse-only live scope or actual lot missing");return;}
+            _=w.LastingIds.GetOrGive(buyer).Value;
+            var licensed=new ManagedBusinessStock.Authority("registered-shop",shopBuilding,owner,[Warehouse],[]);
+            long cash=w.Player.Money, sellerCash=squad.Money, buyerGoods=Count(bag),stock=Count(depot);
+            var allowed=WarehouseOnlyQuote.Read(w,licensed,variant,2,1,w.Tick+300,true);
+            var wrongPolicy=WarehouseOnlyQuote.Read(w,licensed,variant,2,1,w.Tick+300,false);
+            var outOfStock=WarehouseOnlyQuote.Read(w,licensed,variant,3,1,w.Tick+300,true);
+            bool exact=allowed is {} quote&&WarehouseOnlyQuote.StillAuthorized(w,licensed,quote,1,true)&&
+                   !WarehouseOnlyQuote.StillAuthorized(w,licensed,quote,2,true);
+            stage=99;
+            log($"WAREHOUSE_ONLY_QUOTE_END pass={exact&&wrongPolicy is null&&outOfStock is null&&cash==w.Player.Money&&sellerCash==squad.Money&&buyerGoods==Count(bag)&&stock==Count(depot)&&stock==2} sku={Item} nativeShelf=0 realDepot={stock} unit={allowed?.Unit} total={allowed?.Total} noPriceFilterParityClaim=True noHoldNoDebitNoNativeToken=True");
+            return;
+        }
+    }
+}
+
