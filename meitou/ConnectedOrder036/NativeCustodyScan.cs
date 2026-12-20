@@ -34,7 +34,7 @@ internal static class NativeCustodyScan
     internal static bool CanEnterUnguardedPorterInventory(PopulationData p,CharacterCold carrier,ItemInstance item)
     {
        if(p.Items.Info(item.Record) is not {TradeItem:true} data||data.Type!=item.Type||
-          carrier.Race is not {} race||race.SpecialFood.Contains(item.Record)||
+          item.IsFood||carrier.Race is not {} race||race.SpecialFood.Contains(item.Record)||
           item.ItemFunction is (FeedSystem.FoodFunction or FeedSystem.RawFoodFunction or FeedSystem.LimbFunction or
              ItemInfo.FirstAidKitFunction or ItemInfo.SplintKitFunction or ItemInfo.RobotKitFunction)||
           item.Charges>1||item.MaxCharges>1)return false;

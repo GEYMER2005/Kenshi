@@ -26,7 +26,7 @@ internal static class ExactCargoTransfer
         {
             if(!PlainGoodsIdentity.CanCompare(item,pattern)||item.Quantity<=0)return false;
             int moving=Math.Min(quantity,item.Quantity);
-            var held=item.Copy();held.Quantity=moving;
+            var held=item.WithQuantity(moving);
             if(!into.Add(held))return false;
             if(moving==item.Quantity){grid.Remove(item);}else item.Quantity-=moving;
             quantity-=moving;

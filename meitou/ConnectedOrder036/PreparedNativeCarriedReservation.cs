@@ -20,7 +20,7 @@ internal sealed class PreparedNativeCarriedReservation
     internal sealed record Terms(PreparedNativeCarriedSettlement.Authority Business,string Warehouse,
         CarriedCheckoutEnvelope.Offer TaggedOffer,ItemInstance QuotedUnmarkedVariant,ulong AssignedPorter,
         long AcceptedLogicalTick,long PickupExpiryLogicalTick);
-    internal enum Outcome { Reserved, Invalid, AwaitingContact, NoStock, NoCapacity }
+    internal enum Outcome { Prepared, Reserved, Invalid, AwaitingContact, NoStock, NoCapacity }
     internal sealed record Result(Outcome Outcome,CarriedCheckoutEnvelope.Snapshot? Physical);
     readonly World world;
     readonly HashSet<Guid> completed=[];
@@ -28,7 +28,9 @@ internal sealed class PreparedNativeCarriedReservation
 
     // A true claim attests the exact authorized live approval and durable order ledger:
     // this UUID is new for this lineage, never pending or terminal in another custodian.
-    internal Result TryLoad(Terms t,long logicalTick,bool consentAndClaimWereIndependentlyVerified)
+    internal Result Preview(Terms t,long logicalTick,bool alreadyAuthorized) => Check(t,logicalTick,alreadyAuthorized,false);
+    internal Result TryLoad(Terms t,long logicalTick,bool alreadyAuthorized) => Check(t,logicalTick,alreadyAuthorized,true);
+    Result Check(Terms t,long logicalTick,bool consentAndClaimWereIndependentlyVerified,bool commit)
     {
        Result Stop(Outcome x)=>new(x,null);
        var w=world;
@@ -89,7 +91,7 @@ internal sealed class PreparedNativeCarriedReservation
           foreach(var i in f.Items.Where(x=>string.IsNullOrEmpty(x.TagOf(Marker))&&
                      PlainGoodsIdentity.CanCompare(t.QuotedUnmarkedVariant,x)).ToArray()){
              int count=Math.Min(todo,i.Quantity);
-             var marked=i.Copy();marked.Quantity=count;marked.SetTag(Marker,key);
+             var marked=i.WithQuantity(count);marked.SetTag(Marker,key);
              if(!to.Add(marked))return false;
              if(count==i.Quantity)f.Remove(i);else i.Quantity-=count;
              todo-=count;if(todo==0)break;
@@ -99,6 +101,7 @@ internal sealed class PreparedNativeCarriedReservation
                    check.All(i=>PreparedNativeCarriedSettlement.Variant(i)==quote.Variant);
        }
        if(!Load(source.Copy(),receiver.Copy()))return Stop(Outcome.NoCapacity);
+       if(!commit)return new(Outcome.Prepared,recorded);
        var sourceBefore=source.Copy();var receiverBefore=receiver.Copy();
        bool changed=false;
        try{

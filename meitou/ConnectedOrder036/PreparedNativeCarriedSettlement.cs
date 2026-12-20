@@ -44,9 +44,11 @@ internal sealed class PreparedNativeCarriedSettlement
           !ScopeMatches(w,a,independentlyExpected)||logicalTick<x.Tick)return false;
        return native.Remember(new(Terms(x),r.Tick,r.BuyerBefore,r.BuyerAfter,r.SellerBefore,r.SellerAfter));
     }
-    internal Resolution TryDeliver(World w,Authority a,CarriedCheckoutEnvelope.Offer independentlyExpected,
+    internal Resolution Preview(World w,Authority a,CarriedCheckoutEnvelope.Offer expected,ReadOnlyMemory<byte> exactPendingBody,long logicalTick,bool authorized) => Check(w,a,expected,exactPendingBody,logicalTick,authorized,false);
+    internal Resolution TryDeliver(World w,Authority a,CarriedCheckoutEnvelope.Offer expected,ReadOnlyMemory<byte> exactPendingBody,long logicalTick,bool authorized) => Check(w,a,expected,exactPendingBody,logicalTick,authorized,true);
+    Resolution Check(World w,Authority a,CarriedCheckoutEnvelope.Offer independentlyExpected,
                                    ReadOnlyMemory<byte> exactPendingBody,long logicalTick,
-                                   bool physicalWithdrawalAndPriorSourceWitnessConfirmed)
+                                   bool physicalWithdrawalAndPriorSourceWitnessConfirmed,bool commit)
     {
        Resolution Refuse()=>new(NativeDeliverySettlement.Outcome.Refused,null);
        if(!physicalWithdrawalAndPriorSourceWitnessConfirmed)return Refuse();
@@ -82,6 +84,7 @@ internal sealed class PreparedNativeCarriedSettlement
            w.Player.Money-cost,shop[0].Money,shop[0].Money+cost);
        var terminal=CarriedCheckoutEnvelope.Close(x,expected,logicalTick);
        if(terminal is null||CarriedCheckoutEnvelope.Encode(terminal) is null)return Refuse();
+       if(!commit){var prepared=native.Preview(w,Terms(x));return new(prepared,prepared==NativeDeliverySettlement.Outcome.Prepared?terminal:null);}
        var outcome=native.Deliver(w,Terms(x),out var actual);
        if(outcome!=NativeDeliverySettlement.Outcome.Paid||actual is null)return new(outcome,null);
        if(actual.Sale!=Terms(x)||actual.BuyerBefore!=expected.BuyerBefore||actual.BuyerAfter!=expected.BuyerAfter||

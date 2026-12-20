@@ -20,7 +20,7 @@ internal sealed class NativeDeliverySettlement
     internal sealed record Paid(Terms Sale,long Tick,long BuyerBefore,long BuyerAfter,long SellerBefore,long SellerAfter);
     readonly Dictionary<Guid,Paid> completed=new();
     internal IReadOnlyList<Paid> Receipts=>completed.Values.ToArray();
-    internal enum Outcome { Paid, Refused, AwaitingContact, NoFunds, NoCapacity, AlreadyPaid }
+    internal enum Outcome { Paid, Refused, AwaitingContact, NoFunds, NoCapacity, AlreadyPaid, Prepared }
 
     static bool Valid(Terms t)=>t.Order!=Guid.Empty&&!string.IsNullOrWhiteSpace(t.Counter)&&
         !string.IsNullOrWhiteSpace(t.Owner)&&!string.IsNullOrWhiteSpace(t.Record)&&
@@ -39,7 +39,9 @@ internal sealed class NativeDeliverySettlement
        return true;
     }
 
-    internal Outcome Deliver(World w,Terms t,out Paid? bill)
+    internal Outcome Preview(World w,Terms t) => Check(w,t,out _,false);
+    internal Outcome Deliver(World w,Terms t,out Paid? bill) => Check(w,t,out bill,true);
+    Outcome Check(World w,Terms t,out Paid? bill,bool commit)
     {
        bill=null;
        if(!Valid(t)||w.Settings.Server is not null||w.Players.Seats.Count!=1||
@@ -71,6 +73,7 @@ internal sealed class NativeDeliverySettlement
        var actual=carry.All().Where(i=>i.TagOf(t.MarkNamespace)==t.Mark).ToArray();
        if(actual.Length==0||actual.Sum(i=>(long)i.Quantity)!=t.Units||actual.Any(i=>i.Record!=t.Record)||
           bag.All().Any(i=>i.TagOf(t.MarkNamespace)==t.Mark))return Outcome.Refused;
+       if(!commit)return ExactCargoTransfer.Try(carry.Copy(),bag.Copy(),t.MarkNamespace,t.Mark,t.Units)==ExactCargoTransfer.Result.Moved?Outcome.Prepared:Outcome.NoCapacity;
        var preCarry=carry.Copy();var preBuyer=bag.Copy();
        if(ExactCargoTransfer.Try(carry,bag,t.MarkNamespace,t.Mark,t.Units)!=ExactCargoTransfer.Result.Moved)return Outcome.NoCapacity;
        var delivered=bag.All().Where(i=>i.TagOf(t.MarkNamespace)==t.Mark).ToArray();
