@@ -35,5 +35,5 @@ Need(Result.DeltaMismatch,Observe(q,p,b,a with {BuyerFunds=25},2,false));
 Need(Result.DeltaMismatch,Observe(q,p,b,a with {DepotUnits=11},2,false));
 Need(Result.Match,Observe(q,p with {Origin=Origin.VerifiedBootstrap},b,a,2,false));
 Console.WriteLine($"PASS: {count} wandering receipt checks (pure QA)");
-usingAlias(); 
-void usingAlias() => BridgeMarket.Wandering.BootstrapChecks.Run();
+BridgeMarket.Wandering.BootstrapChecks.Run();
+BridgeMarket.Wandering.LedgerChecks.Run();
