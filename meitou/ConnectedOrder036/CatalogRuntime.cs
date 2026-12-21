@@ -106,7 +106,7 @@ internal static class CatalogRuntime
            int wanted=1;
            if(args.Count>1||args.Count==1&&(!int.TryParse(args[0],NumberStyles.None,CultureInfo.InvariantCulture,out wanted)||wanted<1))
                return "Usage: connected-warehouse [page]";
-           if(Current() is not {} frame||nativeFooter&&!ManagedCatalogNativeFooter.IsCurrent(frame.Epoch))return "Open the licensed trader in the authorized save. Physical stock is not currently verified.";
+           if(Current() is not {} frame||nativeFooter&&!ManagedCatalogNativeFooter.IsCurrent(frame.Epoch))return "Warehouse stock is not currently verified. Check the authorized trader and warehouse.";
            var page=WarehouseCatalogPublisher.GetPage(frame,wanted-1,8);
            if(page.Total==0)return "No verified warehouse-only offers in this trade.";
            return $"Warehouse · page {page.Index+1}/{page.Count} · base Meitou prices (external filters not applied)"
