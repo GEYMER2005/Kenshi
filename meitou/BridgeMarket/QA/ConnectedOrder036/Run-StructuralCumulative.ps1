@@ -27,6 +27,7 @@ $projects = @(
     "$qa/FiveTerminalOrdersStructural/FiveTerminalOrders.csproj",
     "$qa/M04SharedPhysicalAdmission/M04SharedPhysicalAdmission.csproj",
     "$qa/M02RefillOriginStructural/OriginStructural.csproj",
+    "$qa/ArchivedSellerHandLease/Test.csproj",
     "$qa/MtmdShadowMergeStructural/Test.csproj",
     "$qa/ProductMtmdInventory/ProductMtmdInventory.csproj",
     "$qa/M08ScopedProcurementStructural/ScopedProcurementPlanStructural.csproj"
