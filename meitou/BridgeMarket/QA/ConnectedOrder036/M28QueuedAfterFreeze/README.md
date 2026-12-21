@@ -1,0 +1,1 @@
+Uses actual journal and custody sources against strictly fake world/save fields. Freeze revokes queued B and repeat A while preserving saved bytes and B metadata; it neither repairs B nor proves another live shop can transact. Independent fake world check is process-local only.

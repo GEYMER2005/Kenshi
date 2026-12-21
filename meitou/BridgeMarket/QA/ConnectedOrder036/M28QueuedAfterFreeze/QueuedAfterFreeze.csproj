@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
+ <ItemGroup>
+  <Compile Include="../NativeWriteGuard/Stubs.cs" />
+  <Compile Include="../../../../ConnectedOrder036/PreparedCustodyJournal.cs" />
+  <Compile Include="../../../../ConnectedOrder036/CustodySaveFence.cs" />
+  <Compile Include="../../../../ConnectedOrder036/BusinessCustodyEnvelope.cs" />
+  <Compile Include="../../../../ConnectedOrder036/CarriedCheckoutEnvelope.cs" />
+  <Compile Include="../../../../ConnectedOrder036/OrderEnvelope.cs" />
+ </ItemGroup>
+</Project>

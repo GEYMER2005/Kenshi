@@ -38,11 +38,12 @@ $projects = @(
     "$qa/M10MerchantChoiceStructural/MerchantChoice.csproj",
     "$qa/M22MineCapitalStructural/Guard.csproj",
     "$qa/M21TreasuryStructural/TreasuryBudget.csproj",
-    "$qa/M20ParityStructural/Parity.csproj"
+    "$qa/M20ParityStructural/Parity.csproj",
+    "$qa/M28QueuedAfterFreeze/QueuedAfterFreeze.csproj"
 )
 $gitArgs = @('-c', "safe.directory=$($repository.Replace('\','/'))", '-C', $repository)
 $production = 'meitou/ConnectedOrder036'
-$inputDirs = @($production) + @($projects | ForEach-Object { Split-Path -Path $_ -Parent })
+$inputDirs = @($production, "$qa/NativeWriteGuard") + @($projects | ForEach-Object { Split-Path -Path $_ -Parent })
 $inputDirs = @($inputDirs | ForEach-Object { $_.Replace('\','/') } | Sort-Object -Unique)
 $changed = @(git @gitArgs status --porcelain -- @inputDirs)
 if ($LASTEXITCODE -ne 0 -or $changed.Count -gt 0) { throw 'Selected build inputs must be clean and tracked.' }
