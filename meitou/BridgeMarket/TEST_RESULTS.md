@@ -367,3 +367,5 @@ M20 open-only нативный факт: Squin 6×51, нативная итог�
 M24 positive non-army: The Hub t14402, 4 игровых часа, 13 092 скана, 4231 естественных снижений Hunger при Fed=0 до/после, 0 смен AI. Оригинал и копия 21 файл неизменны, stderr пуст.
 
 M12+M20 actual product: Admag exact active barrel/unknown live одновременно с native shelf 3@52; 2 archive do not appear in connected-warehouse. 3 loaded, 206 файлов без изменений, 0 покупок.
+
+M12: повтор после правки текста реально возвращает neutral warehouse unknown при уже открытом native окне, не 0 и не offer. Release +24/1447 без действий; отдельное игровое наблюдение не переписало ни один из 206 файлов.
