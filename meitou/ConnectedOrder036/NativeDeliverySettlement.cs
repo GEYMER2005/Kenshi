@@ -74,16 +74,15 @@ internal sealed class NativeDeliverySettlement
        if(actual.Length==0||actual.Sum(i=>(long)i.Quantity)!=t.Units||actual.Any(i=>i.Record!=t.Record)||
           bag.All().Any(i=>i.TagOf(t.MarkNamespace)==t.Mark))return Outcome.Refused;
        if(!commit)return ExactCargoTransfer.Try(carry.Copy(),bag.Copy(),t.MarkNamespace,t.Mark,t.Units)==ExactCargoTransfer.Result.Moved?Outcome.Prepared:Outcome.NoCapacity;
-       var preCarry=carry.Copy();var preBuyer=bag.Copy();
-       if(ExactCargoTransfer.Try(carry,bag,t.MarkNamespace,t.Mark,t.Units)!=ExactCargoTransfer.Result.Moved)return Outcome.NoCapacity;
-       var delivered=bag.All().Where(i=>i.TagOf(t.MarkNamespace)==t.Mark).ToArray();
-       if(delivered.Sum(i=>(long)i.Quantity)!=t.Units||delivered.Any(i=>i.Record!=t.Record)||
-          carry.All().Any(i=>i.TagOf(t.MarkNamespace)==t.Mark))
+       ItemInstance[] delivered=[];
+       var move=ExactCargoTransfer.Try(carry,bag,t.MarkNamespace,t.Mark,t.Units,()=>
        {
-          carry.Items.Clear();carry.Items.AddRange(preCarry.Items);
-          bag.Items.Clear();bag.Items.AddRange(preBuyer.Items);
-          return Outcome.Refused;
-       }
+          delivered=bag.All().Where(i=>i.TagOf(t.MarkNamespace)==t.Mark).ToArray();
+          return delivered.Sum(i=>(long)i.Quantity)==t.Units&&delivered.All(i=>i.Record==t.Record)&&
+             !carry.All().Any(i=>i.TagOf(t.MarkNamespace)==t.Mark);
+       });
+       if(move!=ExactCargoTransfer.Result.Moved)
+          return move==ExactCargoTransfer.Result.Diverged?Outcome.Refused:Outcome.NoCapacity;
        var result=new Paid(t,w.Tick,w.Player.Money,w.Player.Money-price,payee.Money,payee.Money+price);
        foreach(var i in delivered)i.SetTag(t.MarkNamespace,"");
        completed.Add(t.Order,result);

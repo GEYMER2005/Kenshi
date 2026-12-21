@@ -26,4 +26,23 @@ static void Run(){
  P("source/destination alias refused",ExactCargoTransfer.Try(a,a,mod,tag,1)==ExactCargoTransfer.Result.NotEligible);
  var conflict=new Inventory(2,1);conflict.Items.AddRange([I("a",0,tag),I("other-mod-item",1,tag)]);
  P("tag alone cannot transfer different variants",ExactCargoTransfer.Try(conflict,new Inventory(2,1),mod,tag,2)==ExactCargoTransfer.Result.NotEligible);
+ var pack=new ItemInstance{Record="pack",Name="Pack",Quantity=1,Width=1,Height=1,Section="backpack_attach",Contents=new Inventory(3,1)};
+ var backpackOwner=new Inventory(2,1);backpackOwner.Items.Add(pack);
+ var satchel=backpackOwner.Backpack?.Contents??throw new InvalidOperationException("native worn grid missing");
+ var original=I("a",0,tag);original.Quantity=2;satchel.Items.Add(original);
+ var unrelated=I("other",1);satchel.Items.Add(unrelated);
+ var buyer=new Inventory(3,1);var ordinary=I("b",2);buyer.Items.Add(ordinary);
+ bool sawNativeChange=false;
+ var rejected=ExactCargoTransfer.Try(backpackOwner,buyer,mod,tag,2,()=>{
+    sawNativeChange=!satchel.Items.Contains(original)&&Tagged(buyer)==2;return false;
+ });
+ P("fault reaches post-write with worn source removed",sawNativeChange&&rejected==ExactCargoTransfer.Result.Diverged);
+ P("rollback preserves worn backpack grid and original entries",ReferenceEquals(backpackOwner.Backpack?.Contents,satchel)&&
+    satchel.Items.SequenceEqual([original,unrelated])&&original.Quantity==2&&original.TagOf(mod)==tag&&buyer.Items.SequenceEqual([ordinary]));
+ var partial=ExactCargoTransfer.Try(backpackOwner,buyer,mod,tag,1,()=>throw new InvalidOperationException("test fault"));
+ P("rollback restores a partially depleted worn stack after exception",partial==ExactCargoTransfer.Result.Diverged&&
+    original.Quantity==2&&satchel.Items.SequenceEqual([original,unrelated])&&buyer.Items.SequenceEqual([ordinary]));
+ P("clean native worn handoff still succeeds",ExactCargoTransfer.Try(backpackOwner,buyer,mod,tag,2)==ExactCargoTransfer.Result.Moved&&
+    !satchel.Items.Contains(original)&&Tagged(buyer)==2&&buyer.Items.Contains(ordinary));
+ P("aliased worn grid rejected",ExactCargoTransfer.Try(backpackOwner,satchel,mod,tag,1)==ExactCargoTransfer.Result.NotEligible);
 }
