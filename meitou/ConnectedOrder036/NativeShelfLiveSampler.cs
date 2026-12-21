@@ -13,7 +13,7 @@ namespace LivingEconomyBridge.ConnectedOrder;
 /// Dormant authoritative reader for the exact M03 3+2 pilot. Never produces
 /// consent, a price cap, a command, or a receipt. Still needs an independently
 /// verified save lineage and the already scoped read-only receipt kernel.
-internal sealed class NativeShelfLiveSampler(string save,string independentlyVerifiedLineage):NativeShelfSerialInputsHost.IBridge
+internal sealed partial class NativeShelfLiveSampler(string save,string independentlyVerifiedLineage):NativeShelfSerialInputsHost.IBridge
 {
     // Native value retained intact. Record value equality delegates to the
     // real InventoryItemToken equality; no JSON, hash, or name substitution.
