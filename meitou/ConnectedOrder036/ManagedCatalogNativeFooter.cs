@@ -24,7 +24,7 @@ internal static class ManagedCatalogNativeFooter
   internal static bool IsCurrent(long epoch)=>epoch>0&&Volatile.Read(ref current)?.Epoch==epoch;
   static Func<WarehouseCatalogPublisher.Frame?>? read;
   static FieldInfo? actualTrader,player;
-  static PropertyInfo? session,snapshot;
+  static PropertyInfo? session,snapshot,nativeSeat,nativeOpen;
   static bool footer,badges;
   static (long Epoch,long Generation)? lastBadge;
   static Action<string>? log;
@@ -38,9 +38,13 @@ internal static class ManagedCatalogNativeFooter
         x.GetParameters() is [{ParameterType:var world},{ParameterType:var window},{ParameterType:var slot}]&&
         world==typeof(World)&&window.Name=="TradeWindow"&&slot==typeof(int)).Take(2).ToArray();
     if(opens is not [var open])return false;
-    var close=open.GetParameters()[1].ParameterType.GetMethod("Close",all,null,Type.EmptyTypes,null);
+    var windowType=open.GetParameters()[1].ParameterType;
+    var close=windowType.GetMethod("Close",all,null,Type.EmptyTypes,null);
+    nativeSeat=windowType.GetProperty("Seat",all);
+    nativeOpen=windowType.GetProperty("Open",all);
     if(paint?.ReturnType!=typeof(void)||actualTrader?.FieldType!=typeof(CharacterId)||
-       close?.ReturnType!=typeof(void)||read is not null)return false;
+       close?.ReturnType!=typeof(void)||nativeSeat?.PropertyType!=typeof(Meitou.Simulation.Player.PlayerSeat)||
+       nativeOpen?.PropertyType!=typeof(bool)||read is not null)return false;
     if(showBadges){
       player=ui?.GetFields(all).SingleOrDefault(x=>x.FieldType.Name=="PlayerInterface");
       session=player?.FieldType.GetProperty("Session",all);
@@ -54,9 +58,11 @@ internal static class ManagedCatalogNativeFooter
     footer=showFooter;badges=showBadges;read=frame;log=c.Log;
     return true;
   }
-  static void Opened(World __0,object __1,int __2){
+  static void Opened(World __0,object __1){
     long epoch=Interlocked.Increment(ref next);
-    Volatile.Write(ref current,__2==0&&epoch>0?new Session(__0,__1,epoch):null);
+    Volatile.Write(ref current,epoch>0&&__0.Settings.Server is null&&__0.Players.Seats.Count==1&&
+       nativeOpen?.GetValue(__1) is true&&ReferenceEquals(nativeSeat?.GetValue(__1),__0.Players.Seats[0])?
+       new Session(__0,__1,epoch):null);
   }
   static void Closing(object __instance){
     var p=Volatile.Read(ref current);
