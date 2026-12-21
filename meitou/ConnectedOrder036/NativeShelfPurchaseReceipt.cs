@@ -56,19 +56,47 @@ internal sealed class NativeShelfPurchaseReceipt:ITickSystem,ITradeObserver
         Paint(rows.Count>0?new(world,epoch,uiTick,frame.Buyer,frame.Seller,Array.AsReadOnly(rows.ToArray())):null);
     }
     internal static bool Install(ModContext c,string path,IReadOnlyDictionary<string,ManagedBusinessStock.Authority> rights)
+        =>Configure(c,path,rights,standalone:true);
+
+    // Dormant until the exclusive serial host is integrated. It registers the
+    // same TradeSale observer and never adds an Inputs patch. The existing
+    // standalone Install path remains the only production caller.
+    internal static bool ConfigureInline(ModContext c,string path,IReadOnlyDictionary<string,ManagedBusinessStock.Authority> rights)
+        =>Configure(c,path,rights,standalone:false);
+
+    static bool Configure(ModContext c,string path,IReadOnlyDictionary<string,ManagedBusinessStock.Authority> rights,bool standalone)
     {
         var input=typeof(TradeSystem).GetMethod(nameof(TradeSystem.Inputs),
             BindingFlags.Instance|BindingFlags.Public,null,[typeof(World),typeof(IReadOnlyList<SimCommand>)],null);
         nativeWindow=typeof(Shop).GetProperty("Window",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic);
         nativePurse=typeof(PlayerRoster).GetMethod("OfCharacter",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,[typeof(CharacterCold)],null);
         if(input?.ReturnType!=typeof(void)||nativeWindow?.PropertyType!=typeof(Inventory)||nativePurse?.ReturnType!=typeof(PlayerFaction)||scope is not null)return false;
-        HarmonyMethod H(string n)=>new(typeof(NativeShelfPurchaseReceipt).GetMethod(n,BindingFlags.Static|BindingFlags.NonPublic)!);
-        c.Harmony.Patch(input,prefix:H(nameof(BeforeInput)),finalizer:H(nameof(AfterInput)));
+        if(standalone){
+            HarmonyMethod H(string n)=>new(typeof(NativeShelfPurchaseReceipt).GetMethod(n,BindingFlags.Static|BindingFlags.NonPublic)!);
+            c.Harmony.Patch(input,prefix:H(nameof(BeforeInput)),finalizer:H(nameof(AfterInput)));
+        }
         c.AddSystem("connected-native-shelf-receipt",_=>new NativeShelfPurchaseReceipt(),SystemAnchor.End);
         scope=new(path,rights,c.Log);
         return true;
     }
 
+    // Opaque observation handle, never trade or warehouse authority. The host
+    // must use the exact same batch/actual engine invocation, enclosing the
+    // original Inputs call; these methods do not dispatch or change it.
+    internal static object? BeginObservation(TradeSystem trade,World world,IReadOnlyList<SimCommand> batch)
+    {
+        ObserveBefore(trade,world,batch,out var exact);
+        return exact;
+    }
+
+    internal static Exception? EndObservation(TradeSystem trade,World world,object? handle,Exception? nativeException)
+        =>handle is State exact&&ReferenceEquals(active,exact)?ObserveAfter(trade,world,exact,nativeException):nativeException;
+
+    static void BeforeInput(TradeSystem __instance,World __0,IReadOnlyList<SimCommand> __1,out object? __state)
+        =>__state=BeginObservation(__instance,__0,__1);
+
+    static Exception? AfterInput(TradeSystem __instance,World __0,object? __state,Exception? __exception)
+        =>EndObservation(__instance,__0,__state,__exception);
     static Mounted? Bind(World world,TradeSystem trade,Visible paint,Scope ctx)
     {
        var cmp=OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal;
@@ -127,7 +155,7 @@ internal sealed class NativeShelfPurchaseReceipt:ITickSystem,ITradeObserver
        return physical==represented?(physical,family.Length==1?family[0].Depot:0):null;
     }
 
-    static void BeforeInput(TradeSystem __instance,World __0,IReadOnlyList<SimCommand> __1,out State? __state)
+    static void ObserveBefore(TradeSystem __instance,World __0,IReadOnlyList<SimCommand> __1,out State? __state)
     {
        __state=null;
        if(active is {} nested){nested.Invalid=true;return;}
@@ -161,7 +189,7 @@ internal sealed class NativeShelfPurchaseReceipt:ITickSystem,ITradeObserver
        if(a.Events==1)a.Receipt=sale;
     }
 
-    static Exception? AfterInput(TradeSystem __instance,World __0,State? __state,Exception? __exception)
+    static Exception? ObserveAfter(TradeSystem __instance,World __0,State? __state,Exception? __exception)
     {
        if(__state is not {} a)return __exception;
        active=null;
