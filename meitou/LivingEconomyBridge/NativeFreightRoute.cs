@@ -108,24 +108,37 @@ internal sealed class NativeFreightRoute(FreightApproach destination, string rou
         return platoon.ModArrived ? "off-screen arrival; waiting for physical unloading" : "native platoon travelling off screen";
     }
 
-    // Missing identity, an activating zone or absent inventory is not evidence of loss.
-    internal bool ConfirmedLost(World world, LastingId identity, string item)
+    // Death, an empty SKU count and an unresolved holder are not receipts.
+    internal FreightCargoReadiness.Sample ObserveCargo(World world, LastingId identity, string item)
     {
-        if (identity.IsNone || !HasRoute(world))
-            return false;
+        const FreightCargoReadiness.Sample Unknown = FreightCargoReadiness.Sample.Unknown;
+        if (identity.IsNone || world.Settings.Server is not null || world.Players.Seats.Count != 1)
+            return Unknown;
         var id = world.LastingIds.Find(identity);
-        if (!id.IsNone && world.Characters.TryResolveNext(id, out int slot) &&
-            world.Characters.Cold(slot) is { } live && live.LastingId == identity && live.Faction == destination.Faction)
-            return live.DiedTick >= 0 || live.Inventory is { } cargo && Units(cargo, item) == 0;
+        if (!id.IsNone && world.Characters.TryResolveNext(id, out int slot))
+        {
+            if (world.Characters.Cold(slot) is not { IsPlayer: false } live ||
+                live.LastingId != identity || live.Faction != destination.Faction)
+                return Unknown;
+            if (live.DiedTick >= 0)
+                return FreightCargoReadiness.Classify(true, true, null);
+            return FreightCargoReadiness.Classify(world.Characters.IsAlive(id), false,
+                live.Inventory is { } cargo ? Units(cargo, item) : null);
+        }
 
-        if (Tagged(world) is not { State: PlatoonState.Unloaded, Stored: { } stored } platoon ||
+        if (!HasRoute(world) || Tagged(world) is not { State: PlatoonState.Unloaded, Stored: { } stored } platoon ||
             !Candidate(world, platoon))
-            return false;
-        if (stored.Dead.Any(m => m.Cold.LastingId == identity && m.Cold.DiedTick >= 0))
-            return true;
-        var matches = stored.Members.Where(m => m.Cold.LastingId == identity).Take(2).ToArray();
-        return matches is [{ Cold: { Faction: var faction, Inventory: { } stock } }] &&
-            faction == destination.Faction && Units(stock, item) == 0;
+            return Unknown;
+        var dead = stored.Dead.Where(m => m.Cold.LastingId == identity).Take(2).ToArray();
+        var living = stored.Members.Where(m => m.Cold.LastingId == identity).Take(2).ToArray();
+        if (dead.Length + living.Length != 1)
+            return Unknown;
+        if (dead is [{ Cold: { IsPlayer: false, DiedTick: >= 0 } corpse }] && corpse.Faction == destination.Faction)
+            return FreightCargoReadiness.Classify(true, true, null);
+        if (living is [{ Cold: { IsPlayer: false, DiedTick: < 0 } member }] && member.Faction == destination.Faction)
+            return FreightCargoReadiness.Classify(true, false,
+                member.Inventory is { } stock ? Units(stock, item) : null);
+        return Unknown;
     }
 
     internal bool HasRoute(World world) => Tagged(world) is { Held: true, HoldOwner: Owner };

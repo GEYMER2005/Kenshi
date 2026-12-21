@@ -105,16 +105,17 @@ internal sealed class ScopedProcurement(ScopedProcurementOrder order, Action<str
         {
             if (carrierInTransit.IsNone)
                 return;
-            if (slow && route is not null && route.ConfirmedLost(world, carrierInTransit, order.Item))
+            if (route is not null)
             {
-                log($"Procurement stopped: confirmed loss of {inTransit} units in transit; warehouse unchanged.");
-                inTransit = 0;
-                carrierInTransit = default;
-                completed = true;
-                replenishing = false;
-                route.Release(world);
-                return;
+                var sample = route.ObserveCargo(world, carrierInTransit, order.Item);
+                if (!FreightCargoReadiness.MayContinue(sample))
+                {
+                    if (slow)
+                        DeliveryNote(world, site, $"cargo custody unresolved ({sample}); pending shipment retained");
+                    return; // No loss receipt: do not clear pending, release the route, or reorder.
+                }
             }
+
             var restoredCarrier = world.LastingIds.Find(carrierInTransit);
             if (restoredCarrier.IsNone)
             {
