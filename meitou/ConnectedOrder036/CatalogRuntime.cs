@@ -19,7 +19,7 @@ internal static class CatalogRuntime
 {
     internal const string ConfigName="connected-order-catalog.json";
     sealed record Licence(string Business,string CounterKey,string OwnerRecord,string[] WarehouseSites,string[]? EscrowSites);
-    sealed record Config(int Schema,string SaveFolder,bool AllowBasePrices,Licence[] Businesses,bool ShowReadOnlyNativeFooter=false,bool ShowReadOnlyNativeStockBadges=false,bool ObserveNativeShelfPurchases=false,bool ShowCombinedQuantityPilot=false);
+    sealed record Config(int Schema,string SaveFolder,bool AllowBasePrices,Licence[] Businesses,bool ShowReadOnlyNativeFooter=false,bool ShowReadOnlyNativeStockBadges=false,bool ObserveNativeShelfPurchases=false,bool ShowCombinedQuantityPilot=false,bool ShowShelfConfirmationBench=false);
     static bool Key(string? x)=>x is {Length:>0 and <=200}&&x==x.Trim()&&!x.Any(char.IsControl);
     static ManagedBusinessStock.Authority? Authorize(Licence r)
     {
@@ -52,7 +52,9 @@ internal static class CatalogRuntime
                 throw new InvalidDataException("invalid or duplicate business catalogue scope");
             var exact=scopes.Select(x=>x!).ToArray();
             if(!CatalogScopeSet.Valid(exact))throw new InvalidDataException("physical site reused across catalogue licences");
-            if(cfg.ShowCombinedQuantityPilot&&(!cfg.ShowReadOnlyNativeStockBadges||!NativeCombinedQuantityPilot.Install(c)))
+            if(cfg.ShowShelfConfirmationBench&&!cfg.ShowCombinedQuantityPilot)
+                throw new InvalidDataException("shelf confirmation bench requires combined quantity pilot");
+            if(cfg.ShowCombinedQuantityPilot&&(!cfg.ShowReadOnlyNativeStockBadges||!NativeCombinedQuantityPilot.Install(c,cfg.ShowShelfConfirmationBench)))
                 throw new InvalidDataException("combined quantity pilot requires verified native stock badges");
             bool nativeUi=cfg.ShowReadOnlyNativeFooter||cfg.ShowReadOnlyNativeStockBadges||cfg.ObserveNativeShelfPurchases;
             var byCounter=exact.ToDictionary(x=>x.CounterKey,StringComparer.Ordinal);

@@ -3,6 +3,7 @@
   "SaveFolder": "D:\\ISOLATED-TEST-PROFILE\\save\\ExampleOnly",
   "AllowBasePrices": true,
   "ShowCombinedQuantityPilot": false,
+  "ShowShelfConfirmationBench": false,
   "ObserveNativeShelfPurchases": false,
   "ShowReadOnlyNativeFooter": false,
   "ShowReadOnlyNativeStockBadges": false,

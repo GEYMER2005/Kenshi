@@ -10,6 +10,7 @@ using Meitou.Data.Ui;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Items;
+using Meitou.Simulation.Player;
 using Meitou.Simulation.Trading;
 
 namespace LivingEconomyBridge.ConnectedOrder;
@@ -21,7 +22,9 @@ internal static class NativeCombinedQuantityPilot
     sealed record Basis(World World,long Epoch,CharacterId Buyer,CharacterId Seller,ulong BuyerStable,
         ulong SellerStable,string Business,string Counter,string Owner,string Depot,TradeItemView Row,
         string Variant,long BuyerCats,long SellerCats);
-    sealed record Frame(Basis Proof,long MeasuredTick);
+    sealed record BenchQuote(Basis Live,long Revision,long Cats,PlayerSeat Seat,PlayerFaction Purse,Shop Shelf,Inventory Depot);
+    sealed record OwnedModal(object Frontend,object Native,ShelfConfirmationBench<BenchQuote>.Prompt Prompt);
+    sealed record Frame(Basis Proof,long MeasuredTick,BenchQuote? Quote);
     const BindingFlags Any=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
     const string Marker="LebPassiveQuantityIntent";
     const string Name="leb-passive-quantity-3-plus-2";
@@ -30,10 +33,17 @@ internal static class NativeCombinedQuantityPilot
     static FieldInfo? player;
     static PropertyInfo? picker,front;
     static FieldInfo? modal;
-    static MethodInfo? ask;
+    static MethodInfo? ask,confirm,nativePurse;
+    static PropertyInfo? filters,filterActive;
+    static bool confirmBench;
+    static readonly ShelfConfirmationBench<BenchQuote> confirmation=new(SameQuote);
+    static OwnedModal? owned;
+    static bool SameQuote(BenchQuote a,BenchQuote b)=>a==b&&ReferenceEquals(a.Live.World,b.Live.World)&&
+        ReferenceEquals(a.Seat,b.Seat)&&ReferenceEquals(a.Purse,b.Purse)&&
+        ReferenceEquals(a.Shelf,b.Shelf)&&ReferenceEquals(a.Depot,b.Depot);
     static Action<string>? log;
 
-    internal static bool Install(ModContext c)
+    internal static bool Install(ModContext c,bool withConfirmationBench)
     {
        var ui=typeof(ModContext).Assembly.GetType("Meitou.Game.Ui.InventoryWindows");
        var lift=ui?.GetMethod("LiftAt",Any,null,[typeof(string),typeof(UiControl),typeof(Vector2)],null);
@@ -45,12 +55,22 @@ internal static class NativeCombinedQuantityPilot
        front=p.GetProperty("Frontend",Any);
        modal=front?.PropertyType.GetField("PendingConfirmation",Any);
        if(ask?.ReturnType!=typeof(void)||modal is null)return false;
+       if(withConfirmationBench){
+         confirm=p.GetMethod("Confirm",Any,null,[typeof(string),typeof(string),typeof(Action),typeof(string),
+             typeof(ValueTuple<string,Action>?),typeof(string),typeof(bool)],null);
+         nativePurse=typeof(PlayerRoster).GetMethod("OfCharacter",Any,null,[typeof(CharacterCold)],null);
+         filters=typeof(World).GetProperty("TradePriceFilters",Any);
+         filterActive=filters?.PropertyType.GetProperty("Active",Any);
+         if(confirm?.ReturnType!=typeof(void)||nativePurse?.ReturnType!=typeof(PlayerFaction)||
+            filters?.PropertyType.FullName!="Meitou.Simulation.Trading.TradePriceFilters"||filterActive?.PropertyType!=typeof(bool))return false;
+       }
+       confirmBench=withConfirmationBench;
        c.Harmony.Patch(lift,prefix:new HarmonyMethod(typeof(NativeCombinedQuantityPilot).GetMethod(nameof(Picked),BindingFlags.Static|BindingFlags.NonPublic)!));
        log=c.Log;
        return true;
     }
 
-    internal static void Clear(){Volatile.Write(ref current,null);state.Clear();}
+    internal static void Clear(){Volatile.Write(ref current,null);state.Clear();confirmation.Clear();Volatile.Write(ref owned,null);}
 
     /// Only the serial catalogue observer calls this after its exact physical
     /// stock sample. Read the actual native actor and scope from that world.
@@ -72,8 +92,41 @@ internal static class NativeCombinedQuantityPilot
        var basis=new Basis(w,f.Epoch,f.Buyer,f.Seller,buyer.LastingId.Value,seller.LastingId.Value,
            rights.Business,rights.CounterKey,rights.OwnerRecord,rights.WarehouseSites[0],row.NativeRow,row.Variant,view.PlayerMoney,view.ShopMoney);
        int answer=state.Observe(basis,w.Tick);
-       Volatile.Write(ref current,new(basis,w.Tick));
+       var quote=confirmBench?ReadBenchQuote(w,rights,f,basis,buyer,seller):null;
+       if(confirmBench){
+          if(confirmation.Observe(quote,w.Tick) is {} evidence)
+              log?.Invoke($"CONNECTED_SHELF_CONFIRMATION answer={(evidence.Yes?"YES":"NO")} epoch={basis.Epoch} qty=3 price={evidence.Prompt.Basis.Cats} nonce={evidence.Prompt.Nonce:N} evidenceOnly=True noBuy=True noWarehouseOrder=True");
+          if(answer==5&&quote is {} exact&&state.TakeCompleted(basis,w.Tick) is {} choice)
+              confirmation.Offer(choice.Selected.Nonce,exact,w,choice.VerifiedTick,w.Tick,choice.Deadline);
+       }
+       Volatile.Write(ref current,new(basis,w.Tick,quote));
        if(answer==5&&ManagedCatalogNativeFooter.EpochFor(w)==basis.Epoch)log?.Invoke($"CONNECTED_COMBINED_QUANTITY selected=5 epoch={basis.Epoch} row={basis.Row.Index} physicalShelf=3 physicalDepot=2 noBuy=True noWarehouseModal=True buyerCats={basis.BuyerCats} sellerCats={basis.SellerCats}");
+    }
+
+    static BenchQuote? ReadBenchQuote(World w,ManagedBusinessStock.Authority rights,WarehouseCatalogPublisher.Frame frame,
+         Basis basis,CharacterCold buyer,CharacterCold seller)
+    {
+       try {
+         if(filters?.GetValue(w) is not {} active||filterActive?.GetValue(active) is not false||
+             w.SystemOf<TradeSystem>() is not {} trade||w.Squads.Find(seller.SquadId) is not {} merchant||
+             merchant.Leader!=basis.Seller||merchant.Faction!=seller.Faction||
+             merchant.Shop is not {Building:{} counter} shop||counter!=rights.CounterKey||
+             buyer.Inventory is not {} bag||w.Machines.Find(basis.Depot) is not {Storage:{} dp}||
+             ReferenceEquals(dp,shop.Stock)||ReferenceEquals(dp,bag)||
+             basis.Row.Index<0||basis.Row.Index>=shop.Stock.Items.Count||
+             basis.Row is {Buyback:true}||basis.Row.BuybackUnits!=0||
+             shop.Stock.Items[basis.Row.Index] is not {} raw||!NativeMergedStockRows.Match(basis.Row,raw)||
+             PreparedNativeCarriedSettlement.Variant(raw)!=basis.Variant||
+             PlainGoodsIdentity.CopyExact(raw) is not {} sample)return null;
+         var seat=w.Players.Seats[0];
+         var purse=nativePurse?.Invoke(w.Players,[buyer]) as PlayerFaction??seat.Faction;
+         if(purse.Money!=basis.BuyerCats||merchant.Money!=basis.SellerCats||!bag.Copy().Add(sample.WithQuantity(3)))return null;
+         var market=trade.Market(w);
+         long unit=market.StackPrice(sample.WithQuantity(1),false,shop.Terms,merchant.Faction);
+         long price=market.StackPrice(sample.WithQuantity(3),false,shop.Terms,merchant.Faction);
+         if(unit<=0||unit!=basis.Row.UnitPrice||price<=0||purse.Money<price||merchant.Money>long.MaxValue-price)return null;
+         return new(basis,frame.Generation,price,seat,purse,shop,dp);
+       }catch(Exception e) when(e is TargetInvocationException or InvalidOperationException or ArgumentException){return null;}
     }
 
     static bool Picked(object __instance,string __0,UiControl __1,ref bool __result)
@@ -96,7 +149,9 @@ internal static class NativeCombinedQuantityPilot
        if(controls.Where(c=>c.Enabled&&c.Name=="trade-item-"+token&&
           c.Properties.TryGetValue("TradeItem",out var text)&&text==token).Take(2).Count()!=1)return;
        try{
-          if(front?.GetValue(uiPlayer) is not {} frontend||modal?.GetValue(frontend) is not null)return;
+          if(front?.GetValue(uiPlayer) is not {} frontend)return;
+          if(confirmBench&&RenderConfirmation(uiPlayer,frontend,packet.Quote))return;
+          if(modal?.GetValue(frontend) is not null)return;
           if(state.TakeOpen(b) is {} pending){
              if(picker?.GetValue(uiPlayer) is not {} panel){state.Clear();return;}
              var display=new HeldItemView(row.Record,row.Name,row.Material,default,"",5,row.Width,row.Height,row.Charge,ItemOwner.Stock,-1){Rotated=row.Rotated};
@@ -150,5 +205,31 @@ internal static class NativeCombinedQuantityPilot
             TextColour:new(.72f,1f,.9f,1f),Pickable:true,Clip:clip));
        }catch(Exception e) when(e is TargetInvocationException or InvalidOperationException or ArgumentException)
        {Clear();}
+    }
+
+    static bool RenderConfirmation(object uiPlayer,object frontend,BenchQuote? quote)
+    {
+       var pending=modal?.GetValue(frontend);
+       if(Volatile.Read(ref owned) is {} prior){
+          if(ReferenceEquals(prior.Frontend,frontend)&&ReferenceEquals(prior.Native,pending))return true;
+          if(ReferenceEquals(Interlocked.CompareExchange(ref owned,null,prior),prior))confirmation.Reply(prior.Prompt,false);
+          return pending is not null;
+       }
+       if(pending is not null||quote is null)return false;
+       if(confirmation.Present(quote) is not {} prompt)return false;
+       Action yes=()=>{
+          if(Volatile.Read(ref owned) is {} expected&&ReferenceEquals(expected.Prompt,prompt)&&
+             ManagedCatalogNativeFooter.IsCurrent(quote.Live.Epoch))
+             confirmation.Reply(prompt,true);
+       };
+       string cats=quote.Cats.ToString(CultureInfo.InvariantCulture);
+       confirm!.Invoke(uiPlayer,["ТЕСТ ПОКУПКИ · БЕЗ СПИСАНИЯ",
+           $"Купить 3 шт. сейчас за {cats} катов? 2 со склада пока не заказаны. В этом тесте «Да» ничего не покупает и не списывает.",
+           yes,"Да",null,"Нет",false]);
+       if(modal?.GetValue(frontend) is {} shown){
+          Volatile.Write(ref owned,new(frontend,shown,prompt));
+          log?.Invoke($"CONNECTED_SHELF_CONFIRMATION opened=True epoch={quote.Live.Epoch} qty=3 price={quote.Cats} noBuy=True noWarehouseOrder=True");
+       }else confirmation.Clear();
+       return true;
     }
 }
