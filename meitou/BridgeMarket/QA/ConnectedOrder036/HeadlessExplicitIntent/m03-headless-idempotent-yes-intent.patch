@@ -1,0 +1,974 @@
+diff --git a/meitou/ConnectedOrder036/ConnectedOrderMod.cs b/meitou/ConnectedOrder036/ConnectedOrderMod.cs
+index 6c85353..1064a26 100644
+--- a/meitou/ConnectedOrder036/ConnectedOrderMod.cs
++++ b/meitou/ConnectedOrder036/ConnectedOrderMod.cs
+@@ -33,0 +34 @@ public sealed class ConnectedOrderMod : IMod
++            NativeMountedPrefixWitness.TryInstall(ctx);
+diff --git a/meitou/ConnectedOrder036/ExplicitPickerHeadlessDriverQa.cs b/meitou/ConnectedOrder036/ExplicitPickerHeadlessDriverQa.cs
+new file mode 100644
+index 0000000..d002548
+--- /dev/null
++++ b/meitou/ConnectedOrder036/ExplicitPickerHeadlessDriverQa.cs
+@@ -0,0 +1,278 @@
++using System;
++using System.Numerics;
++using System.Linq;
++using System.Reflection;
++using System.Threading;
++using HarmonyLib;
++using Meitou.Data.Ui;
++using Meitou.Modding;
++using Meitou.Simulation;
++using Meitou.Simulation.Items;
++using Meitou.Simulation.Trading;
++
++namespace LivingEconomyBridge.ConnectedOrder;
++
++/// Standalone stage QA: only coordinate selection -> actual native TAKE 5 ->
++/// serial exact quote. No payment confirmation, intent export, or command.
++internal static class ExplicitPickerHeadlessDriverQa
++{
++    const BindingFlags Any=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
++    const BindingFlags Local=BindingFlags.Static|BindingFlags.NonPublic;
++    sealed record Ui(object Player,object Frontend,object Host,World World,long Epoch,long Generation);
++    sealed record SeparateModal(object Frontend,object Native,Action Yes);
++    sealed record MessageScope(bool Split,SeparateModal? Confirm,NativeShelfHeadlessYesTransfer.Hit? Hit);
++    static Ui? ui;
++    static NativeShelfHeadlessNoDispatchQa? qa;
++    static NativeShelfExplicitPickerQa.Quote? offeredYes;
++    static SeparateModal? ownedYes;
++    static int openingYes,postedYes;
++    static bool allowIdempotentYesView;
++    static long yesViewCarryTick=-1;
++    static NativeShelfExplicitPickerQa? picker;
++    static PropertyInfo? front,split,callback,splitMode,textInput,screen,widget,action;
++    static FieldInfo? pending,host;
++    static MethodInfo? ask,confirm;
++    static Action<string>? log;
++    static bool ended;
++    static int offered,diagnosticCount,phase,acceptedTake,heldCamera;
++    static readonly System.Collections.Generic.HashSet<string> reported=new(StringComparer.Ordinal);
++    internal static void Diag(string key,long tick=-1,string detail=""){
++       if(Volatile.Read(ref phase)==0)return;
++       try{lock(reported){if(diagnosticCount>=48||!reported.Add(Volatile.Read(ref phase)+":"+key))return;
++          log?.Invoke($"QA_EXPLICIT_PICKER_DIAG n={++diagnosticCount} phase={phase} tick={tick} gate={key} {detail}");}}catch(Exception){}
++    }
++    [ThreadStatic] static object? coordinatePlayer,pointerHost;
++    [ThreadStatic] static UiControl? hit;
++
++    internal static bool Active=>Volatile.Read(ref picker) is not null;
++    internal static bool Live=>Active&&!Volatile.Read(ref ended);
++
++    internal static bool Install(ModContext c,NativeShelfLiveSampler reader,Func<bool> inNormal)
++    {
++        if(!NativeShelfExplicitPickerQa.NativeShape())return false;
++        var inv=typeof(ModContext).Assembly.GetType("Meitou.Game.Ui.InventoryWindows");
++        var p=inv?.GetFields(Any).SingleOrDefault(x=>x.FieldType.Name=="PlayerInterface")?.FieldType;
++        if(p is null)return false;
++        front=p.GetProperty("Frontend",Any);host=p.GetField("FaithfulScreens",Any);
++        split=p.GetProperty("StackSplitDialog",Any);
++        ask=split?.PropertyType.GetMethod("Ask",Any,null,[typeof(HeldItemView),typeof(Action<int>)],null);
++        pending=front?.PropertyType.GetField("PendingConfirmation",Any);
++        callback=pending?.FieldType.GetProperty("Confirm",Any);splitMode=pending?.FieldType.GetProperty("SplitAmount",Any);
++        bool withYes=Environment.GetEnvironmentVariable("BRIDGE_QA_EXPLICIT_PICKER_YES_INTENT")=="1";
++        if(withYes){
++            textInput=pending?.FieldType.GetProperty("TextInput",Any);
++            confirm=p.GetMethod("Confirm",Any,null,[typeof(string),typeof(string),typeof(Action),typeof(string),
++                typeof(ValueTuple<string,Action>?),typeof(string),typeof(bool)],null);
++            if(confirm?.ReturnType!=typeof(void)||textInput is null||Harmony.GetPatchInfo(confirm) is not null)return false;
++        }
++        var msg=front?.PropertyType.GetMethods(Any).SingleOrDefault(x=>x.Name=="MessageAction"&&x.GetParameters().Length==1);
++        var ev=msg?.GetParameters()[0].ParameterType;
++        screen=ev?.GetProperty("Screen",Any);widget=ev?.GetProperty("Widget",Any);action=ev?.GetProperty("Action",Any);
++        var coordinate=p.GetMethod("UiClickAt",Any,null,[typeof(Vector2)],null);
++        var pointer=host?.FieldType.GetMethod("PointerUp",Any,null,[typeof(Vector2)],null);
++        var click=host?.FieldType.GetMethod("Click",Any,null,[typeof(string),typeof(UiControl)],null);
++        if(ask?.ReturnType!=typeof(void)||screen?.PropertyType!=typeof(string)||widget?.PropertyType!=typeof(string)||
++           action?.PropertyType!=typeof(string)||msg?.ReturnType!=typeof(void)||coordinate?.ReturnType!=typeof(void)||
++           pointer?.ReturnType!=typeof(void)||click?.ReturnType!=typeof(void)||callback?.PropertyType!=typeof(Action)||
++           splitMode?.PropertyType!=typeof(bool)||new[]{msg,coordinate,pointer,click}.Any(x=>Harmony.GetPatchInfo(x!) is not null))return false;
++        void Scope(MethodInfo m,string pre,string fin)=>c.Harmony.Patch(m,
++            prefix:new HarmonyMethod(typeof(ExplicitPickerHeadlessDriverQa).GetMethod(pre,Local)!),
++            finalizer:new HarmonyMethod(typeof(ExplicitPickerHeadlessDriverQa).GetMethod(fin,Local)!));
++        Scope(coordinate,nameof(Coordinate),nameof(CoordinateEnd));
++        Scope(pointer,nameof(Pointer),nameof(PointerEnd));
++        Scope(click,nameof(Click),nameof(ClickEnd));
++        Scope(msg,nameof(BeginMessage),nameof(EndMessage));
++        log=c.Log;
++        allowIdempotentYesView=withYes&&Environment.GetEnvironmentVariable("BRIDGE_QA_EXPLICIT_PICKER_YES_IDEMPOTENT_VIEW")=="1";
++        var authority=new NativeShelfPayApproval(new(true,false));
++        if(withYes)qa=new(reader,authority,new(),inNormal,c.Log);
++        Volatile.Write(ref picker,new(true,reader,authority,inNormal));
++        c.Log($"QA_EXPLICIT_PICKER_MODE yesIntentOnly={withYes} idempotentYesView={allowIdempotentYesView} noCommand=True");
++        return true;
++    }
++
++    static void Coordinate(object __instance,out object? __state)
++    {__state=coordinatePlayer;coordinatePlayer=Live?__instance:null;}
++    static void CoordinateEnd(object? __state)=>coordinatePlayer=__state;
++    static void Pointer(object __instance,out object? __state)
++    {__state=pointerHost;pointerHost=coordinatePlayer is not null?__instance:null;}
++    static void PointerEnd(object? __state)=>pointerHost=__state;
++    static void Click(object __instance,string __0,UiControl __1,out UiControl? __state)
++    {
++        __state=hit;hit=null;
++        if(Live&&coordinatePlayer is not null&&ReferenceEquals(pointerHost,__instance)&&__0=="message"&&
++           __1.Name is ("ButtonA" or "ButtonB" or "ButtonC")&&__1.Enabled&&__1.Pickable!=false)hit=__1;
++    }
++    static void ClickEnd(UiControl? __state)=>hit=__state;
++
++    static void BeginMessage(object __instance,object __0,out MessageScope? __state)
++    {
++        __state=null;
++        try{
++            if(!Live||picker is not {} p||Volatile.Read(ref ui) is not {} u||
++               !ReferenceEquals(u.Frontend,__instance)||screen?.GetValue(__0) is not "message"||
++               widget?.GetValue(__0) is not string which||
++               which is not ("ButtonA" or "ButtonB" or "ButtonC")||pending?.GetValue(__instance) is not {} modal)return;
++            bool faithful=hit is {} real&&ReferenceEquals(u.Player,coordinatePlayer)&&ReferenceEquals(u.Host,pointerHost)&&
++                          real.Name==which&&Equals(action?.GetValue(__0),real.Action);
++            if(Volatile.Read(ref ownedYes) is {} own&&ReferenceEquals(own.Frontend,__instance)&&ReferenceEquals(own.Native,modal)){
++                if(which!="ButtonA"||!faithful||splitMode?.GetValue(modal) is not false||textInput?.GetValue(modal) is not null||
++                   !ReferenceEquals(callback?.GetValue(modal),own.Yes)){
++                    __state=new(false,own,null); // cancellation only, never authority
++                    return;
++                }
++                var proof=qa?.EnterFaithfulMessage(__instance,modal,hit!,"message",which,own.Yes);
++                __state=new(false,own,proof);
++                return;
++            }
++            if(faithful&&which=="ButtonA"&&splitMode?.GetValue(modal) is true&&callback?.GetValue(modal) is Action wrapped&&
++               p.EnterExactTake(__instance,modal,wrapped,"message","ButtonA"))__state=new(true,null,null);
++        }catch(Exception){Close();}
++    }
++    static void EndMessage(object __instance,MessageScope? __state,bool __runOriginal,Exception? __exception)
++    {
++        try{
++            if(__state is {Confirm:{} owned}){
++                if(!ReferenceEquals(Volatile.Read(ref ownedYes),owned)||__state.Hit is not {} proof||
++                   qa?.NativeFinalizer(proof,pending?.GetValue(__instance),__runOriginal,__exception)!=true){
++                    Close("separate-no-dismiss-unproven");return;
++                }
++                Volatile.Write(ref phase,3);
++                Volatile.Write(ref postedYes,1);
++                Interlocked.CompareExchange(ref ownedYes,null,owned);
++                log?.Invoke("QA_EXPLICIT_PICKER separateYes=True pendingRemoved=True callbackOnce=True noCommand=True");
++                return;
++            }
++            if(__state?.Split==true&&picker?.FinishExactTake(pending?.GetValue(__instance),__runOriginal,__exception)==true){
++                Volatile.Write(ref heldCamera,0);
++                Volatile.Write(ref acceptedTake,1);
++                Volatile.Write(ref phase,2);
++                log?.Invoke("QA_EXPLICIT_PICKER nativeTake5=True pendingRemoved=True callbackOnce=True noCommand=True");
++            }
++        }catch(Exception){Close();}
++    }
++
++    internal static bool AcceptedTake=>Volatile.Read(ref acceptedTake)==1;
++    internal static bool HoldOneVisualBurst(World w,TradeSystem trade)
++    {
++        if(!AcceptedTake||!Live||picker is not {} p||Volatile.Read(ref ui) is not {} u||
++           !ReferenceEquals(w,u.World)||!p.ExactMountedTake(w,trade,u.Frontend))return false;
++        return Interlocked.CompareExchange(ref heldCamera,1,0)==0&&AcceptedTake;
++    }
++    internal static void FirstEmptyAfterTake(TradeSystem trade,World w)
++    {
++        if(Interlocked.CompareExchange(ref acceptedTake,0,1)!=1)return;
++        Diag("first-empty-after-take",w.Tick,$"heldCamera={Volatile.Read(ref heldCamera)}");
++        Before(trade,w,empty:true);
++        if(Live&&Volatile.Read(ref offeredYes) is null)Close("no-exact-quote-on-first-empty");
++    }
++    internal static void Before(TradeSystem trade,World w,bool empty)
++    {
++        if(!Live||picker is not {} p||Volatile.Read(ref ui) is not {} u||!ReferenceEquals(w,u.World)||
++           !ManagedCatalogNativeFooter.IsCurrent(u.Epoch))return;
++        try{
++            if(Volatile.Read(ref offeredYes) is not null)return; // keep the already prepared native quote
++            p.OnNormalBefore(w,trade,u.Frontend);
++            if(p.PendingQuote() is not {} q){Diag("pending-quote-missing",w.Tick);return;}
++            if(!empty){Diag("pending-quote-but-not-empty",w.Tick);return;}
++            if(qa is {} withYes){
++                if(q.Terms.Native.WorldTick!=w.Tick){Close("qa-modal-preparation-tick-mismatch");return;}
++                if(!withYes.Prepare(w,trade,q.Row,q.Terms)){Close("qa-modal-preparation-fresh-source-denied");return;}
++                if(Interlocked.CompareExchange(ref offeredYes,q,null) is not null){
++                    Close("qa-modal-preparation-already-published");return;
++                }
++                log?.Invoke($"QA_EXPLICIT_PICKER quoteReady=True tick={w.Tick} semanticGeneration={q.Terms.Native.Basis.FrameRevision} qty=3 price={q.Terms.Native.Basis.QuotedShelfCats} separateQaConfirm=True noCommand=True");
++                return;
++            }
++            Volatile.Write(ref ended,true);
++            p.Clear();
++            log?.Invoke($"QA_EXPLICIT_PICKER_END quoteReady=True tick={w.Tick} semanticGeneration={q.Terms.Native.Basis.FrameRevision} qty=3 price={q.Terms.Native.Basis.QuotedShelfCats} noConfirm=True noIntent=True noCommand=True");
++        }catch(Exception){Close();}
++    }
++
++    internal static void AttachUi(object player,World w,long epoch,long generation)
++    {
++        if(!Live||front?.GetValue(player) is not {} frontend||host?.GetValue(player) is not {} faithful)return;
++        Volatile.Write(ref ui,new(player,frontend,faithful,w,epoch,generation));
++    }
++    internal static NativeShelfExplicitPickerQa.RenderOffer? Offer(long epoch,long revision)=>Live?picker?.Offer(epoch,revision):null;
++    internal static void Placed(UiRect bounds){if(Live&&Interlocked.Exchange(ref offered,1)==0)log?.Invoke(FormattableString.Invariant($"QA_EXPLICIT_PICKER placed=True x={bounds.X+bounds.Width/2:0.##} y={bounds.Y+bounds.Height/2:0.##} noCommand=True"));}
++    internal static void PickControl(string surface,UiControl control)
++    {
++        if(!Live||picker is not {} p||Volatile.Read(ref ui) is not {} u||!ReferenceEquals(coordinatePlayer,u.Player))return;
++        if(p.PrivateHeadlessHit(surface,control,u.Epoch,u.Generation,u.Frontend))
++        {
++           Volatile.Write(ref phase,1);
++           log?.Invoke($"QA_EXPLICIT_PICKER coordinateHit=True epoch={u.Epoch} semanticGeneration={u.Generation} noCommand=True");
++        }
++    }
++    internal static bool Open(object player,TradeItemView row)
++    {
++        if(!Live||picker is not {} p||Volatile.Read(ref ui) is not {} u||!ReferenceEquals(u.Player,player)||
++           pending?.GetValue(u.Frontend) is not null||split?.GetValue(player) is not {} panel||
++           false)return false;
++        if(Volatile.Read(ref offeredYes) is {} q)return ShowSeparate(u,row,q);
++        if(p.OpenPicker(u.Frontend,row) is not {} open)return false;
++        var display=new HeldItemView(row.Record,row.Name,row.Material,default,"",5,row.Width,row.Height,row.Charge,ItemOwner.Stock,-1){Rotated=row.Rotated};
++        ask!.Invoke(panel,[display,open.Reply]);
++        if(pending?.GetValue(u.Frontend) is not {} native||splitMode?.GetValue(native) is not true||
++           callback?.GetValue(native) is not Action wrapped||!p.BindNativePicker(u.Frontend,native,wrapped,open.Reply)){
++           Close();return false;
++        }
++        log?.Invoke("QA_EXPLICIT_PICKER nativeAsk=True maximum=5 noCommand=True");
++        return true;
++    }
++    static bool ShowSeparate(Ui u,TradeItemView row,NativeShelfExplicitPickerQa.Quote q)
++    {
++        if(qa is not {} adapter||confirm is null||!ReferenceEquals(u.Frontend,q.Terms.Frontend)||
++           !ReferenceEquals(u.World,q.Row.World)||u.Epoch!=q.Row.Epoch||
++           u.Generation!=q.Terms.Native.Basis.FrameRevision||q.Row.ExactRow!=row||
++           Interlocked.Exchange(ref openingYes,1)!=0)return false;
++        Action? yes=null;
++        yes=()=>adapter.OwnedCallback(u.Frontend,pending?.GetValue(u.Frontend),yes!);
++        try{
++            confirm.Invoke(u.Player,[NativeShelfHeadlessNoDispatchQa.Title,NativeShelfHeadlessNoDispatchQa.Caption(q.Prompt),
++                yes,"ДА",null,"НЕТ",false]);
++            if(pending?.GetValue(u.Frontend) is not {} native||splitMode?.GetValue(native) is not false||
++               textInput?.GetValue(native) is not null||!ReferenceEquals(callback?.GetValue(native),yes)||
++               !adapter.Bind(q.Prompt,q.Terms,native,yes)){
++                Close("separate-qa-bind-failed");return true;
++            }
++            Volatile.Write(ref ownedYes,new(u.Frontend,native,yes));
++            log?.Invoke("QA_EXPLICIT_PICKER separateModal=True nativeSplit=False recipient=QA noCommand=True");
++            return true;
++        }catch(Exception){Close("separate-qa-open-failed");return true;}
++    }
++
++    internal static bool PostedSeparateYes=>Volatile.Read(ref postedYes)==1;
++    internal static bool TryKeepSeparateYesAcrossExactIdempotentView(TradeSystem trade,World w,bool exactIdempotent)
++    {
++        if(!allowIdempotentYesView||!exactIdempotent||!PostedSeparateYes||
++           Interlocked.Read(ref yesViewCarryTick)>=0||qa?.SameMountedPhysicalForOneVisualBatch(w,trade)!=true)return false;
++        return Interlocked.CompareExchange(ref yesViewCarryTick,w.Tick,-1)==-1&&PostedSeparateYes;
++    }
++    internal static void FirstNormalAfterSeparateYes(TradeSystem trade,World w,bool empty,string detail)
++    {
++        if(Interlocked.CompareExchange(ref postedYes,0,1)!=1)return;
++        try{
++            if(!empty){
++                log?.Invoke($"QA_EXPLICIT_PICKER_INTENT_REFUSAL firstNormalNonempty=True tick={w.Tick} {detail} noCommand=True");
++                return;
++            }
++            long carry=Interlocked.Read(ref yesViewCarryTick);
++            if(carry>=0&&w.Tick-carry!=1){
++                log?.Invoke($"QA_EXPLICIT_PICKER_INTENT_REFUSAL firstNormalEmpty=True tick={w.Tick} reason=visual-carry-not-immediate previous={carry} noCommand=True");
++                return;
++            }
++            if(qa?.BeforeOriginal(w,trade)!=true)
++                log?.Invoke($"QA_EXPLICIT_PICKER_INTENT_REFUSAL firstNormalEmpty=True tick={w.Tick} reason=exact-fresh-read-or-authority noCommand=True");
++            else Volatile.Write(ref ended,true);
++        }finally{Close("separate-qa-first-normal-consumed");}
++    }
++    internal static void Close(string why="driver-close")
++    {
++        Diag("clear-"+why);Volatile.Write(ref acceptedTake,0);Volatile.Write(ref heldCamera,0);
++        Volatile.Write(ref offeredYes,null);Volatile.Write(ref ownedYes,null);Volatile.Write(ref postedYes,0);Volatile.Write(ref openingYes,0);Interlocked.Exchange(ref yesViewCarryTick,-1);
++        Volatile.Write(ref ui,null);picker?.Clear();qa?.Close();
++    }
++}
+diff --git a/meitou/ConnectedOrder036/ManagedCatalogNativeFooter.cs b/meitou/ConnectedOrder036/ManagedCatalogNativeFooter.cs
+index 4fd4bee..49e6706 100644
+--- a/meitou/ConnectedOrder036/ManagedCatalogNativeFooter.cs
++++ b/meitou/ConnectedOrder036/ManagedCatalogNativeFooter.cs
+@@ -77 +77 @@ internal static class ManagedCatalogNativeFooter
+-    if(quantityPilot)NativeCombinedQuantityPilot.Clear();
++    if(quantityPilot)NativeCombinedQuantityPilot.Clear("footer-clear");
+@@ -87 +87 @@ internal static class ManagedCatalogNativeFooter
+-       if(quantityPilot)NativeCombinedQuantityPilot.Clear();
++       if(quantityPilot)NativeCombinedQuantityPilot.Clear("footer-clear");
+@@ -99 +99 @@ internal static class ManagedCatalogNativeFooter
+-       if(quantityPilot)NativeCombinedQuantityPilot.Clear();
++       if(quantityPilot)NativeCombinedQuantityPilot.Clear("footer-clear");
+diff --git a/meitou/ConnectedOrder036/NativeCombinedQuantityPilot.cs b/meitou/ConnectedOrder036/NativeCombinedQuantityPilot.cs
+index 752a760..7b7be9f 100644
+--- a/meitou/ConnectedOrder036/NativeCombinedQuantityPilot.cs
++++ b/meitou/ConnectedOrder036/NativeCombinedQuantityPilot.cs
+@@ -27 +27 @@ internal static class NativeCombinedQuantityPilot
+-    sealed record Frame(Basis Proof,long MeasuredTick,BenchQuote? Quote);
++    sealed record Frame(Basis Proof,long MeasuredTick,long Revision,BenchQuote? Quote);
+@@ -73 +73,2 @@ internal static class NativeCombinedQuantityPilot
+-    internal static void Clear(){Volatile.Write(ref current,null);state.Clear();confirmation.Clear();Volatile.Write(ref owned,null);}
++    internal static bool QaAllowed=>log is not null&&!confirmBench;
++    internal static void Clear(string why="pilot-clear"){ExplicitPickerHeadlessDriverQa.Close(why);Volatile.Write(ref current,null);state.Clear();confirmation.Clear();Volatile.Write(ref owned,null);}
+@@ -87 +88 @@ internal static class NativeCombinedQuantityPilot
+-       {Clear();return;}
++       {Clear("pilot-observe-invalid");return;}
+@@ -91 +92 @@ internal static class NativeCombinedQuantityPilot
+-       if(candidates is not [var row]){Clear();return;}
++       if(candidates is not [var row]){Clear("pilot-observe-invalid");return;}
+@@ -102 +103 @@ internal static class NativeCombinedQuantityPilot
+-       Volatile.Write(ref current,new(basis,w.Tick,quote));
++       Volatile.Write(ref current,new(basis,w.Tick,f.Generation,quote));
+@@ -133,0 +135,3 @@ internal static class NativeCombinedQuantityPilot
++       if(__0=="trader"&&__1.Name==NativeShelfExplicitPickerQa.Name&&__1.Properties.ContainsKey(NativeShelfExplicitPickerQa.NonceProperty)){
++          ExplicitPickerHeadlessDriverQa.PickControl(__0,__1);__result=true;return false;
++       }
+@@ -152,0 +157,5 @@ internal static class NativeCombinedQuantityPilot
++          bool explicitQa=ExplicitPickerHeadlessDriverQa.Active;
++          if(explicitQa){
++             ExplicitPickerHeadlessDriverQa.AttachUi(uiPlayer,world,epoch,packet.Revision);
++             if(ExplicitPickerHeadlessDriverQa.Open(uiPlayer,row))return;
++          }
+@@ -155 +164 @@ internal static class NativeCombinedQuantityPilot
+-          if(state.TakeOpen(b) is {} pending){
++          if(!explicitQa&&state.TakeOpen(b) is {} pending){
+@@ -163 +172,5 @@ internal static class NativeCombinedQuantityPilot
+-          if(state.Visible(b) is not {} offer||controls.Any(x=>x.Name==Name))return;
++          var qa=explicitQa?ExplicitPickerHeadlessDriverQa.Offer(epoch,packet.Revision):null;
++          Guid? nonce=explicitQa?qa?.Nonce:state.Visible(b)?.Nonce;
++          string controlName=explicitQa?NativeShelfExplicitPickerQa.Name:Name;
++          string controlMarker=explicitQa?NativeShelfExplicitPickerQa.NonceProperty:Marker;
++          if(nonce is null||qa is not null&&qa.NativeRowIndex!=b.Row.Index||controls.Any(x=>x.Name==controlName))return;
+@@ -202,2 +215,2 @@ internal static class NativeCombinedQuantityPilot
+-          controls.Add(new(Name,arrange.Skin,slot,"Quantity test","","",true,
+-            new Dictionary<string,string>{{Marker,offer.Nonce.ToString("N")},{"TextAlign","Center"},
++          controls.Add(new(controlName,arrange.Skin,slot,explicitQa?"QA 3+2":"Quantity test",explicitQa?NativeShelfExplicitPickerQa.Name:"","",true,
++            new Dictionary<string,string>{{controlMarker,nonce.Value.ToString("N")},{"TextAlign","Center"},
+@@ -205,0 +219 @@ internal static class NativeCombinedQuantityPilot
++          if(explicitQa)ExplicitPickerHeadlessDriverQa.Placed(slot);
+@@ -207 +221 @@ internal static class NativeCombinedQuantityPilot
+-       {Clear();}
++       {Clear("pilot-render-exception");}
+@@ -235 +249 @@ internal static class NativeCombinedQuantityPilot
+-}
+\ No newline at end of file
++}
+diff --git a/meitou/ConnectedOrder036/NativeMountedPrefixWitness.cs b/meitou/ConnectedOrder036/NativeMountedPrefixWitness.cs
+new file mode 100644
+index 0000000..96bfd16
+--- /dev/null
++++ b/meitou/ConnectedOrder036/NativeMountedPrefixWitness.cs
+@@ -0,0 +1,189 @@
++using System;
++using System.Collections.Generic;
++using System.IO;
++using System.Linq;
++using System.Reflection;
++using System.Security.Cryptography;
++using HarmonyLib;
++using Meitou.Modding;
++using Meitou.Simulation;
++using Meitou.Simulation.Bodies;
++using Meitou.Simulation.Trading;
++
++namespace LivingEconomyBridge.ConnectedOrder;
++
++/// Scratch-only passive instrument. Reuses sole ordinary receipt patch: no
++/// competing trade patch, no new system, no command changes. Its only attached
++/// Harmony pair attests the ordinary World.RunInputs thread-local bracket.
++internal sealed class NativeMountedPrefixWitness(string save,NativeShelfLiveSampler sampler,Action<string> log,
++   string owner,MethodInfo input,MethodInfo inputBefore,MethodInfo inputAfter,MethodInfo run,MethodInfo enter,MethodInfo exit)
++{
++   const BindingFlags Any=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
++   const BindingFlags Local=BindingFlags.Static|BindingFlags.NonPublic;
++   sealed record Frame(World World,long Tick,int Thread,CameraViewCommand? ViewAtRunInputsEntry);
++   sealed record Baseline(Frame Normal,TradeSystem Trade,IReadOnlyList<SimCommand> Batch,NativeShelfLiveSampler.CurrentPhysical Physical,
++       NativeShelfLiveSampler.RenderedIdentity Chosen,long? PaintTick,long ChosenAt);
++   static NativeMountedPrefixWitness? installed;
++   [ThreadStatic]static Frame? normal;
++   [ThreadStatic]static Baseline? pending;
++   readonly string exactSave=save;
++   readonly NativeShelfLiveSampler reader=sampler;
++   readonly Action<string> trace=log;
++   readonly HashSet<string> reported=new(StringComparer.Ordinal);
++   bool ended;
++
++
++
++   internal static void TryInstall(ModContext c)
++   {
++      if(Environment.GetEnvironmentVariable("BRIDGE_QA_EXPLICIT_PICKER_ONLY")!="1"||
++         !Environment.GetCommandLineArgs().Contains("--no-gpu",StringComparer.Ordinal)||!Environment.GetCommandLineArgs().Contains("--control-dir",StringComparer.Ordinal)||
++         !NativeCombinedQuantityPilot.QaAllowed||Environment.GetEnvironmentVariable("LEB_LIMIT_SAVE") is not {} path||
++         !Path.IsPathFullyQualified(path)||Path.GetFileName(path)!="Bridge-QA-Limits"||
++         RetailScope.Normalize(path) is not {} exact||installed is not null)return;
++      try{
++         using var stream=File.OpenRead(Path.Combine(exact,"quick.save"));
++         if(Convert.ToHexString(SHA256.HashData(stream))!="CD07C5A5F8CB1CB71EE0D109DF360B6F2E062551052A388172CF109781747CD2"){
++            c.LogError("QA_PREFIX_MOUNTED_REFUSAL source-fingerprint");return;
++         }
++         var chars=typeof(World).GetProperty("Characters",Any)?.PropertyType;
++         var profile=typeof(World).GetProperty("Profile",Any)?.PropertyType;
++         var run=chars is null||profile is null?null:typeof(World).GetMethod("RunInputs",BindingFlags.Instance|BindingFlags.NonPublic,
++            null,[chars,profile],null);
++         var input=typeof(TradeSystem).GetMethod(nameof(TradeSystem.Inputs),BindingFlags.Instance|BindingFlags.Public,null,
++            [typeof(World),typeof(IReadOnlyList<SimCommand>)],null);
++         var before=typeof(NativeShelfPurchaseReceipt).GetMethod("BeforeInput",Local);
++         var after=typeof(NativeShelfPurchaseReceipt).GetMethod("AfterInput",Local);
++         var enter=typeof(NativeMountedPrefixWitness).GetMethod(nameof(Enter),Local);
++         var exit=typeof(NativeMountedPrefixWitness).GetMethod(nameof(Exit),Local);
++         if(run?.ReturnType!=typeof(void)||input?.ReturnType!=typeof(void)||before is null||after is null||enter is null||exit is null||
++            Harmony.GetPatchInfo(run) is not null||!ExactPair(input,before,after,c.Harmony.Id,Priority.Normal,Priority.Normal)){
++             c.LogError("QA_PREFIX_MOUNTED_REFUSAL exact receipt wrapper not sole patch or normal RunInputs unsupported");return;
++         }
++         var host=new NativeMountedPrefixWitness(exact,new(exact,"qa-immutable-native-mounted-prefix"),c.Log,c.Harmony.Id,
++            input,before,after,run,enter,exit);
++         c.Harmony.Patch(run,prefix:new HarmonyMethod(enter){priority=Priority.First},
++                              finalizer:new HarmonyMethod(exit){priority=Priority.Last});
++         if(!host.Exclusive()){c.LogError("QA_PREFIX_MOUNTED_REFUSAL bracket patch order mismatch");return;}
++         if(!ExplicitPickerHeadlessDriverQa.Install(c,host.reader,()=>normal is not null)){c.LogError("QA_EXPLICIT_PICKER_REFUSAL hook-shape");return;}
++         installed=host;
++         c.Log("QA_EXPLICIT_PICKER_INSTALLED exactOrdinaryReceiptWrapper=True noExtraTradePatch=True noConfirmation=True");
++      }catch(Exception e)when(e is IOException or InvalidOperationException or ArgumentException or HarmonyException)
++      {c.LogError("QA_PREFIX_MOUNTED_REFUSAL install:"+e.GetBaseException().GetType().Name);}
++   }
++
++   bool Exclusive()=>ExactPair(input,inputBefore,inputAfter,owner,Priority.Normal,Priority.Normal)&&
++                     ExactPair(run,enter,exit,owner,Priority.First,Priority.Last);
++   static bool ExactPair(MethodInfo m,MethodInfo before,MethodInfo after,string id,int bp,int ap)
++   {
++      if(Harmony.GetPatchInfo(m) is not {} p||p.Prefixes is not [var beforePatch]||
++         p.Finalizers is not [var afterPatch]||p.Postfixes.Count!=0||p.Transpilers.Count!=0)return false;
++      static bool Own(Patch x,MethodInfo expected,string id,int priority)=>x.PatchMethod==expected&&x.owner==id&&
++          x.priority==priority&&(x.before?.Length??0)==0&&(x.after?.Length??0)==0;
++      if(!Own(beforePatch,before,id,bp)||!Own(afterPatch,after,id,ap))return false;
++      foreach(var prop in p.GetType().GetProperties(BindingFlags.Instance|BindingFlags.Public)){
++         if(prop.Name is "Prefixes" or "Finalizers" or "Postfixes" or "Transpilers" or "Owners")continue;
++         if(prop.GetIndexParameters().Length==0&&typeof(IEnumerable<Patch>).IsAssignableFrom(prop.PropertyType)&&
++            prop.GetValue(p) is IEnumerable<Patch> other&&other.Any())return false;
++      }
++      return true;
++   }
++
++   static void Enter(World __instance,out Frame? __state)
++   {
++      __state=null;
++      if(installed is not {ended:false} h||
++         !string.Equals(RetailScope.Normalize(__instance.Start.SaveFolder),h.exactSave,StringComparison.OrdinalIgnoreCase)||
++         __instance.Settings.Server is not null||__instance.Players.Seats.Count!=1)return;
++      try{
++         if(normal is not null||pending is not null||!h.Exclusive()){h.Fail("normal-bracket-nested-or-patch-order");return;}
++         __state=normal=new(__instance,__instance.Tick,Environment.CurrentManagedThreadId,__instance.View as CameraViewCommand);
++      }catch(Exception e){h.Fail("normal-bracket:"+e.GetBaseException().GetType().Name);}
++   }
++   static Exception? Exit(Frame? __state,Exception? __exception)
++   {
++      if(__state is not null&&ReferenceEquals(normal,__state)){
++         if(pending is not null&&installed is {} h)h.Fail("native-finalizer-missing");
++         pending=null;normal=null;
++      }
++      return __exception;
++   }
++
++   static bool InFrame(Frame n,World w,TradeSystem trade)=>
++      ReferenceEquals(n.World,w)&&n.Tick==w.Tick&&n.Thread==Environment.CurrentManagedThreadId&&
++      w.Characters.Phase==TablePhase.Inputs&&ReferenceEquals(w.SystemOf<TradeSystem>(),trade);
++   void Fail(string why){ended=true;trace("QA_PREFIX_MOUNTED_END pass=False reason="+why+" noDispatch=True");}
++   void Refusal(string why,long tick){if(reported.Count<32&&reported.Add(why))trace($"QA_PREFIX_MOUNTED_REFUSAL tick={tick} reason={why}");}
++
++   static (int,int,int,int,int,int,int,int,int,int) Payload(CameraViewCommand c)
++   {
++      static int Bits(float f)=>BitConverter.SingleToInt32Bits(f);
++      return (Bits(c.Eye.X),Bits(c.Eye.Y),Bits(c.Eye.Z),Bits(c.Forward.X),Bits(c.Forward.Y),Bits(c.Forward.Z),
++          Bits(c.FovY),Bits(c.Aspect),Bits(c.NpcRange),Bits(c.FarClip));
++   }
++
++   internal static void Before(TradeSystem trade,World w,IReadOnlyList<SimCommand> batch)
++   {
++      ExplicitPickerHeadlessDriverQa.Diag("ordinary-receipt-prefix-entered-"+batch.Count,w.Tick,$"tablePhase={w.Characters.Phase} firstType={(batch.Count==0?"empty":batch[0].GetType().Name)}");
++      if(installed is not {ended:false} h){ExplicitPickerHeadlessDriverQa.Diag("normal-host-not-installed",w.Tick);return;}
++      if(normal is not {} n){ExplicitPickerHeadlessDriverQa.Diag("normal-tls-missing",w.Tick);return;}
++      if(!InFrame(n,w,trade)){ExplicitPickerHeadlessDriverQa.Diag("normal-tls-mismatch",w.Tick);return;}
++      try{
++         if(!h.Exclusive()){h.Fail("patch-set-changed");return;}
++         if(ExplicitPickerHeadlessDriverQa.PostedSeparateYes){
++            var observed=batch.Take(256).ToArray();
++            string classes=string.Join(",",observed.GroupBy(x=>x.GetType().FullName,StringComparer.Ordinal)
++                .OrderBy(x=>x.Key,StringComparer.Ordinal).Select(x=>$"{x.Key}:{x.Count()}"));
++            string seats=string.Join(",",observed.Select(x=>x.Seat).Distinct().Order());
++            var entry=n.ViewAtRunInputsEntry is {} pre?Payload(pre):((int,int,int,int,int,int,int,int,int,int)?)null;
++            var atTrade=w.View is CameraViewCommand current?Payload(current):((int,int,int,int,int,int,int,int,int,int)?)null;
++            bool exactIdempotent=batch.Count is >=1 and <=64&&observed.Length==batch.Count&&
++                w.Players.Seats.Count==1&&!w.PerPlayerVendorCats&&entry is {} e&&atTrade is {} t&&e==t&&
++                observed.All(x=>x.GetType()==typeof(CameraViewCommand)&&x.Seat==0&&
++                    Payload((CameraViewCommand)x)==e&&Payload((CameraViewCommand)x)==t);
++            if(exactIdempotent&&ExplicitPickerHeadlessDriverQa.TryKeepSeparateYesAcrossExactIdempotentView(trade,w,true)){
++                h.trace($"QA_EXPLICIT_PICKER_YES_IDEMPOTENT_VIEW tick={w.Tick} size={batch.Count} complete=True classes={classes} seats={seats} bothViewsBitSame=True exactPhysical=True originalUnchanged=True noIntent=True noCommand=True");
++                return;
++            }
++            ExplicitPickerHeadlessDriverQa.FirstNormalAfterSeparateYes(trade,w,batch.Count==0,
++                $"size={batch.Count} complete={observed.Length==batch.Count} classes={classes} seats={seats} exactIdempotent={exactIdempotent} entryKnown={entry.HasValue} atTradeKnown={atTrade.HasValue}");
++            return;
++         }
++         if(ExplicitPickerHeadlessDriverQa.AcceptedTake){
++            if(batch.Count==0){ExplicitPickerHeadlessDriverQa.FirstEmptyAfterTake(trade,w);return;}
++            // Confirm ALL exact CLR command types and ALL submitted seats. No
++            // subclass, mixed batch, excess count or other seat is observational.
++            var scanned=batch.Take(256).ToArray(); // diagnostic bound only; admission remains <=64
++            string histogram=string.Join(",",scanned.GroupBy(x=>x.GetType().FullName,StringComparer.Ordinal)
++                .OrderBy(x=>x.Key,StringComparer.Ordinal).Select(x=>$"{x.Key}:{x.Count()}"));
++            string seats=string.Join(",",scanned.Select(x=>x.Seat).Distinct().Order());
++            // Bit-exact payload only: no inherited Seat/Tick in the equality key.
++            // BodySystem assigns the command itself to World.View in original order.
++            var cameras=scanned.Where(x=>x.GetType()==typeof(CameraViewCommand)).Cast<CameraViewCommand>().ToArray();
++            var payloads=cameras.Select(Payload).ToArray();
++            var groups=payloads.GroupBy(x=>x).Select(g=>g.Count()).GroupBy(x=>x)
++                .OrderBy(x=>x.Key).Select(x=>$"{x.Count()}groups:{x.Key}entries");
++            var entry=n.ViewAtRunInputsEntry is {} prior?Payload(prior):((int,int,int,int,int,int,int,int,int,int)?)null;
++            var atTrade=w.View is CameraViewCommand current?Payload(current):((int,int,int,int,int,int,int,int,int,int)?)null;
++            int equalEntry=entry is {} e?payloads.Count(x=>x==e):0;
++            int equalTrade=atTrade is {} t?payloads.Count(x=>x==t):0;
++            bool lastEqualsEntry=payloads.Length>0&&entry is {} e0&&payloads[^1]==e0;
++            bool lastEqualsTrade=payloads.Length>0&&atTrade is {} t0&&payloads[^1]==t0;
++            bool visual=batch.Count is >=1 and <=64&&scanned.Length==batch.Count&&
++                w.Players.Seats.Count==1&&!w.PerPlayerVendorCats&&
++                scanned.All(x=>x.GetType()==typeof(CameraViewCommand)&&x.Seat==0);
++            ExplicitPickerHeadlessDriverQa.Diag("post-take-batch-"+batch.Count,w.Tick,
++                $"complete={scanned.Length==batch.Count} size={batch.Count} classes={histogram} seats={seats} firstSeat={scanned[0].Seat} exactCameraSeat0={visual} acceptCap=64 diagnosticCap=256 cameraSeen={payloads.Length} viewGroups={string.Join(",",groups)} entryViewKnown={entry.HasValue} sameEntry={equalEntry} lastCameraSameEntry={lastEqualsEntry} atTradeViewKnown={atTrade.HasValue} sameAtTrade={equalTrade} lastCameraSameAtTrade={lastEqualsTrade}");
++            if(visual&&ExplicitPickerHeadlessDriverQa.HoldOneVisualBurst(w,trade)){
++                ExplicitPickerHeadlessDriverQa.Diag("post-take-kept-one-camera-burst",w.Tick,"noQuote=True noIntent=True noCommand=True");
++                return;
++            }
++            ExplicitPickerHeadlessDriverQa.Close("post-take-batch-denied");
++            return;
++         }
++         if(batch.Count==0||(batch.Count==1&&batch[0].GetType()==typeof(CameraViewCommand)))
++            ExplicitPickerHeadlessDriverQa.Before(trade,w,batch.Count==0);
++         else ExplicitPickerHeadlessDriverQa.Close("batch-ineligible-"+batch[0].GetType().Name);
++      }catch(Exception e){h.Fail("explicit-native-before:"+e.GetBaseException().GetType().Name);}
++   }
++}
+diff --git a/meitou/ConnectedOrder036/NativeShelfExplicitPickerQa.cs b/meitou/ConnectedOrder036/NativeShelfExplicitPickerQa.cs
+new file mode 100644
+index 0000000..b9124d0
+--- /dev/null
++++ b/meitou/ConnectedOrder036/NativeShelfExplicitPickerQa.cs
+@@ -0,0 +1,210 @@
++using System;
++using System.Linq;
++using System.Reflection;
++using Meitou.Data.Ui;
++using Meitou.Modding;
++using Meitou.Simulation;
++using Meitou.Simulation.Items;
++using Meitou.Simulation.Trading;
++using Native=LivingEconomyBridge.ConnectedOrder.NativeShelfBuySelection;
++using Pay=LivingEconomyBridge.ConnectedOrder.NativeShelfPayApproval;
++using Reader=LivingEconomyBridge.ConnectedOrder.NativeShelfLiveSampler;
++
++namespace LivingEconomyBridge.ConnectedOrder;
++
++/// Source-only producer for a distinct, explicitly opted-in headless diagnostic.
++/// Registration/render placement remain outside this type; never builds a command.
++internal sealed class NativeShelfExplicitPickerQa(
++    bool enabled,Reader reader,Pay authority,Func<bool> inNormalInputs)
++{
++    internal const string Name="leb-explicit-shelf-qa";
++    internal const string NonceProperty="LebExplicitShelfQaNonce";
++    internal const string Caption="Тест 3+2 · без покупки";
++    internal sealed record RenderOffer(long Epoch,long Generation,int NativeRowIndex,Guid Nonce);
++    internal sealed record Quote(Pay.Prompt Prompt,Pay.Live Terms,Reader.RenderedIdentity Row);
++    sealed record Sample(Pay.Live Live,Reader.RenderedIdentity Row,Reader.CurrentPhysical Physical);
++    sealed class Picker(object frontend,object dialog,Action wrapped,Action<int> exact,int thread)
++    {
++        internal readonly object Frontend=frontend,Dialog=dialog;
++        internal readonly Action Wrapped=wrapped;
++        internal readonly Action<int> Exact=exact;
++        internal readonly int Thread=thread;
++        internal bool TakeEntered;
++        internal int Calls,Value;
++    }
++    readonly object gate=new();
++    readonly object ControlSession=new(); // opaque diagnostic control ownership, never a cached UiControl
++    Sample? baseline,latest;
++    Picker? activePicker;
++    bool clicked;
++    Quote? quote;
++    static readonly BindingFlags Any=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
++
++    // Pin signatures without patching anything, for a future headless-only driver.
++    internal static bool NativeShape()
++    {
++        var client=typeof(ModContext).Assembly;
++        var inv=client.GetType("Meitou.Game.Ui.InventoryWindows");
++        var lift=inv?.GetMethod("LiftAt",Any,null,[typeof(string),typeof(UiControl),typeof(System.Numerics.Vector2)],null);
++        var player=inv?.GetFields(Any);
++        var playerType=Array.Find(player??[],x=>x.FieldType.Name=="PlayerInterface")?.FieldType;
++        var split=playerType?.GetProperty("StackSplitDialog",Any)?.PropertyType;
++        var ask=split?.GetMethod("Ask",Any,null,[typeof(HeldItemView),typeof(Action<int>)],null);
++        var front=playerType?.GetProperty("Frontend",Any)?.PropertyType;
++        var pending=front?.GetField("PendingConfirmation",Any);
++        var action=Array.Find(front?.GetMethods(Any)??[],m=>m.Name=="MessageAction"&&m.GetParameters().Length==1);
++        return lift?.ReturnType==typeof(bool)&&ask?.ReturnType==typeof(void)&&action?.ReturnType==typeof(void)&&
++            pending?.FieldType.GetProperty("SplitAmount",Any)?.PropertyType==typeof(bool)&&
++            pending.FieldType.GetProperty("Confirm",Any)?.PropertyType==typeof(Action);
++    }
++
++    /// The caller reaches this before actual TradeSystem.Inputs only, never on a render
++    /// thread. Paint contributes a detached enabled row and genuine catalogue generation,
++    /// not a clock, price authority, stock evidence, or purchase decision.
++    internal void OnNormalBefore(World w,TradeSystem trade,object frontend)
++    {
++        lock(gate){
++            void Trace(string why,string extra="")=>ExplicitPickerHeadlessDriverQa.Diag(why,w.Tick,extra);
++            void Reject(string why,string extra=""){Trace(why,extra);ClearCore();}
++            if(!enabled||!inNormalInputs()){Trace("picker-not-normal");return;}
++            if(NativeShelfPurchaseReceipt.ReadRendered() is not {} paint){Reject("paint-missing");return;}
++            if(paint.FrameRevision<=0){Reject("paint-generation-invalid",$"generation={paint.FrameRevision}");return;}
++            if(!ReferenceEquals(w,paint.World)){Reject("paint-world-changed");return;}
++            if(Reader.EchoRendered(w) is not {} id){Reject("echo-refused",$"generation={paint.FrameRevision} rows={paint.Rows.Count}");return;}
++            if(paint.Rows.WhereExact(id).Length!=1){Reject("rendered-row-absent-or-ambiguous");return;}
++            var read=reader.ReadMountedCurrent(w,trade,id);
++            if(read.Observed is not {} p){Reject("mounted-"+read.Stage);return;}
++            if(p.ObservedWorldTick!=w.Tick){Reject("mounted-tick-changed");return;}
++            if(!ReferenceEquals(paint,NativeShelfPurchaseReceipt.ReadRendered())){Reject("paint-replaced-during-sample");return;}
++            var lic=p.Licensed;
++            var session=new NativeShelfLegProvenance.Session(w,p.NativeWindow,lic.Save,lic.Lineage,lic.Business,lic.Counter,
++                lic.Owner,lic.Depot,p.BuyerStable,p.SellerStable,0,id.Epoch);
++            var mounted=new Native.Mounted(p.Seat,p.Seat,p.BuyerPurseIdentity,p.SellerPurseIdentity,lic.Shop,p.Depot.Identity,1,true,false);
++            var basis=new Native.Basis(Native.Purpose.ExplicitShelfPurchase,new(session,p.NativeToken.Record,p.Variant),mounted,
++                id.Buyer,id.Seller,p.NativeToken,paint.FrameRevision,true,false,3,p.BuyerUnits,
++                p.Shelf,p.DepotUnits,p.BuyerCats,p.SellerCats,p.Stack,p.Stack,(int)p.Fit,true,true);
++            var now=new Sample(new(new(basis,w.Tick,w.Tick),frontend,ControlSession),id,p);
++            if(!Native.Valid(now.Live.Native)){Reject("basis-invalid",$"buyer={p.BuyerCats} seller={p.SellerCats} cap={p.Stack} fit={p.Fit} shelf={p.Shelf} depot={p.DepotUnits}");return;}
++            if(clicked&&baseline is {} accepted){
++               var old=accepted.Live.Native.Basis;
++               if(!Native.Same(old,basis)){
++                  Reject("basis-drift",$"generation={old.FrameRevision}->{basis.FrameRevision} tokenEqual={old.NativeRow==basis.NativeRow} epoch={old.Scope.Session.Epoch}->{id.Epoch} sourceEqual={old.Scope==basis.Scope} buyerCash={old.BuyerCats}->{basis.BuyerCats} sellerCash={old.SellerCats}->{basis.SellerCats} shelfRefEqual={ReferenceEquals(old.Native.PhysicalShelfIdentity,basis.Native.PhysicalShelfIdentity)} depotRefEqual={ReferenceEquals(old.Native.PhysicalDepotIdentity,basis.Native.PhysicalDepotIdentity)} buyerPurseRefEqual={ReferenceEquals(old.Native.BuyerPurse,basis.Native.BuyerPurse)} sellerPurseRefEqual={ReferenceEquals(old.Native.SellerPurse,basis.Native.SellerPurse)}");return;
++               }
++               if(!ReferenceEquals(accepted.Live.Frontend,frontend)){Reject("frontend-reference-drift");return;}
++               if(!Reader.SameObservedPhysical(accepted.Physical,p)){Reject("same-observed-physical-failed");return;}
++            }
++            latest=now;
++            Trace("authority-before-observe",$"clicked={clicked} {authority.QaPhase()}");
++            authority.Observe(now.Live);
++            Trace("authority-after-observe",$"clicked={clicked} {authority.QaPhase()}");
++            quote=clicked&&authority.Pending(now.Live) is {} pending?new(pending,now.Live,id):null;
++        }
++    }
++
++    internal RenderOffer? Offer(long epoch,long nativeGeneration)
++    {
++        lock(gate){
++            if(clicked||latest is not {} f||f.Row.Epoch!=epoch||f.Live.Native.Basis.FrameRevision!=nativeGeneration||
++               authority.Visible(f.Live) is not {} nonce)return null;
++            return new(epoch,nativeGeneration,f.Row.ExactRow.Index,nonce);
++        }
++    }
++    // Host uses Faithful path + exact LiftAt argument for this diagnostic. Only the
++    // stable logical ControlSession is retained; the actual hit is checked here.
++    internal bool PrivateHeadlessHit(string screen,UiControl actual,long epoch,long generation,object frontend)
++    {
++        lock(gate){
++            if(clicked||screen!="trader"||!actual.Enabled||actual.Pickable!=true||actual.Name!=Name||
++               !actual.Properties.TryGetValue(NonceProperty,out var raw)||
++               !Guid.TryParseExact(raw,"N",out var token)||Offer(epoch,generation) is not {} option||
++               token!=option.Nonce||latest is not {} f||!ReferenceEquals(f.Live.Frontend,frontend)||
++               !authority.Click(f.Live,ControlSession,token))return false;
++            baseline=f;clicked=true;return true;
++        }
++    }
++
++    // Only the future renderer invokes native StackSplitDialog.Ask after this.
++    // Ask's wrapped native Confirm is obtained from the mounted pending object,
++    // never replaced, and its own Action<int> is this locally minted delegate.
++    internal (PassiveQuantityIntent<Pay.Live>.Offer Ticket,Action<int> Reply)? OpenPicker(object frontend,TradeItemView row)
++    {
++        lock(gate){
++            if(latest is not {} f||f.Row.ExactRow!=row||!ReferenceEquals(f.Live.Frontend,frontend)||
++               authority.TakePicker(f.Live) is not {} ticket)return null;
++            Action<int>? reply=null;
++            reply=n=>{
++                lock(gate){
++                    if(activePicker is not {} p||!ReferenceEquals(p.Exact,reply)||!p.TakeEntered||
++                       p.Thread!=Environment.CurrentManagedThreadId)return;
++                    p.Calls++;p.Value=n;
++                }
++            };
++            issuedTicket=ticket;issuedReply=reply;
++            return (ticket,reply);
++        }
++    }
++    PassiveQuantityIntent<Pay.Live>.Offer? issuedTicket;
++    Action<int>? issuedReply;
++    internal bool BindNativePicker(object frontend,object mountedDialog,Action wrappedConfirm,Action<int> reply)
++    {
++        lock(gate){
++            if(activePicker is not null||issuedTicket is null||!ReferenceEquals(issuedReply,reply)||
++               latest is not {} f||!ReferenceEquals(f.Live.Frontend,frontend)||
++               mountedDialog is null||wrappedConfirm is null)return false;
++            activePicker=new(frontend,mountedDialog,wrappedConfirm,reply,Environment.CurrentManagedThreadId);
++            return true;
++        }
++    }
++    internal bool EnterExactTake(object frontend,object mountedDialog,Action nativeConfirm,string screen,string widget)
++    {
++        lock(gate){
++            if(activePicker is not {} p||p.Thread!=Environment.CurrentManagedThreadId||p.TakeEntered||
++               screen!="message"||widget!="ButtonA"||!ReferenceEquals(p.Frontend,frontend)||
++               !ReferenceEquals(p.Dialog,mountedDialog)||!ReferenceEquals(p.Wrapped,nativeConfirm))return false;
++            return p.TakeEntered=true;
++        }
++    }
++    internal bool FinishExactTake(object? pendingNow,bool ranOriginal,Exception? failure)
++    {
++        lock(gate){
++            if(activePicker is not {TakeEntered:true} p||issuedTicket is not {} ticket)return false;
++            activePicker=null;issuedTicket=null;issuedReply=null;
++            if(p.Thread!=Environment.CurrentManagedThreadId||pendingNow is not null||!ranOriginal||failure is not null||
++               p.Calls!=1||p.Value!=5||!authority.QuantityReply(ticket,p.Value)){ClearCore();return false;}
++            return true; // only the following native serial sample can produce a Pay.Prompt
++        }
++    }
++    // Does not consume or produce a quote. Exact mount and row only;
++    // the next empty serial call re-samples the entire physical/purse baseline.
++    internal bool ExactMountedTake(World w,TradeSystem trade,object frontend)
++    {
++        lock(gate){
++            return enabled&&inNormalInputs()&&clicked&&activePicker is null&&issuedTicket is null&&
++                baseline is {} b&&ReferenceEquals(frontend,b.Live.Frontend)&&ReferenceEquals(w,b.Row.World)&&
++                ManagedCatalogNativeFooter.ReadNativeMount(w,b.Row.Epoch) is {} mount&&
++                ReferenceEquals(mount.SessionIdentity,b.Row.NativeSession)&&ReferenceEquals(mount.Window,b.Row.NativeWindow)&&
++                ReferenceEquals(mount.Seat,b.Row.Seat)&&ReferenceEquals(mount.Seat,w.Players.Seats[0])&&
++                trade.PublishTrade() is {Held:null} active&&active.Customer==b.Row.Buyer&&active.Trader==b.Row.Seller&&
++                active.PlayerMoney==b.Live.Native.Basis.BuyerCats&&active.ShopMoney==b.Live.Native.Basis.SellerCats&&
++                active.Stock.Where(x=>x.Index==b.Row.ExactRow.Index||x.Token==b.Row.ExactRow.Token).Take(2).ToArray()
++                    is [var row]&&row==b.Row.ExactRow;
++        }
++    }
++    internal Quote? PendingQuote(){lock(gate)return quote;}
++    void ClearCore()
++    {authority.Clear();baseline=latest=null;activePicker=null;issuedTicket=null;issuedReply=null;quote=null;clicked=false;}
++    internal void Clear(){lock(gate)ClearCore();}
++}
++internal static class NativeShelfExactRenderedRowQa
++{
++    internal static NativeMergedStockRows.WitnessRow[] WhereExact(this System.Collections.Generic.IReadOnlyList<NativeMergedStockRows.WitnessRow> rows,
++        Reader.RenderedIdentity id)
++    {
++        var found=new System.Collections.Generic.List<NativeMergedStockRows.WitnessRow>(2);
++        foreach(var row in rows)
++            if(row.Shelf==3&&row.Depot==2&&row.NativeRow==id.ExactRow&&row.Variant==id.Variant){
++                found.Add(row);if(found.Count==2)break;
++            }
++        return found.ToArray();
++    }
++}
+diff --git a/meitou/ConnectedOrder036/NativeShelfHeadlessNoDispatchQa.cs b/meitou/ConnectedOrder036/NativeShelfHeadlessNoDispatchQa.cs
+new file mode 100644
+index 0000000..a6e7c8b
+--- /dev/null
++++ b/meitou/ConnectedOrder036/NativeShelfHeadlessNoDispatchQa.cs
+@@ -0,0 +1,135 @@
++using System;
++using Meitou.Simulation;
++using Meitou.Simulation.Trading;
++using Pay=LivingEconomyBridge.ConnectedOrder.NativeShelfPayApproval;
++using Native=LivingEconomyBridge.ConnectedOrder.NativeShelfBuySelection;
++using Reader=LivingEconomyBridge.ConnectedOrder.NativeShelfLiveSampler;
++using Transfer=LivingEconomyBridge.ConnectedOrder.NativeShelfHeadlessYesTransfer;
++
++namespace LivingEconomyBridge.ConnectedOrder;
++
++/// Source-only headless QA seam. Registration is deliberately absent. An independent
++/// explicit QA picker owns Pay.Prompt, not the existing ShelfConfirmationBench.
++/// No command is built, retained, queued or sent.
++internal sealed class NativeShelfHeadlessNoDispatchQa(
++    Reader reader,Pay authority,Native selection,Func<bool> normalInputs,Action<string> log)
++{
++    internal static string Title=>"ТЕСТ ПОДТВЕРЖДЕНИЯ · БЕЗ ПОКУПКИ";
++    internal static string Caption(Pay.Prompt p)=>FormattableString.Invariant(
++        $"Проверить согласие на 3 шт. за {p.Quote.Native.Basis.QuotedShelfCats} катов? «Да» только проверяет подтверждение. Команды не отправляются, деньги не списываются, 2 шт. со склада не заказываются.");
++    readonly Transfer transfer=new(authority,selection,normalInputs);
++    readonly object gate=new();
++    sealed record Prepared(Reader.RenderedIdentity Chosen,Reader.CurrentPhysical Before,Pay.Live Terms);
++    sealed record Mounted(Prepared Evidence,Pay.Prompt Prompt,object Dialog,Action Callback);
++    Prepared? prepared;
++    Mounted? mounted;
++
++    // First read is on normal serial engine boundary, not from UI. 'terms' are
++    // separately authorized scope + candidate quote, not an accepted approval.
++    // The host must supply genuine catalogue generation and exact runtime identities.
++    internal bool Prepare(World w,TradeSystem trade,Reader.RenderedIdentity chosen,Pay.Live terms)
++    {
++        lock(gate){
++            if(prepared is not null||mounted is not null||!normalInputs()||terms.Native.WorldTick!=w.Tick||
++               !Native.Valid(terms.Native)||reader.ReadMountedCurrent(w,trade,chosen).Observed is not {} p||
++               !Fits(chosen,p,terms.Native.Basis))return false;
++            prepared=new(chosen,p,terms);
++            return true;
++        }
++    }
++
++    static bool Fits(Reader.RenderedIdentity c,Reader.CurrentPhysical p,Native.Basis b)
++    {
++        var scope=b.Scope.Session;
++        var licensed=p.Licensed;
++        return scope.Save==licensed.Save&&scope.Lineage==licensed.Lineage&&scope.Business==licensed.Business&&
++            scope.Counter==licensed.Counter&&scope.Owner==licensed.Owner&&scope.Depot==licensed.Depot&&
++            ReferenceEquals(licensed.Shop,b.Native.PhysicalShelfIdentity)&&ReferenceEquals(c.World,p.World)&&ReferenceEquals(p.World,scope.World)&&
++            ReferenceEquals(c.NativeSession,p.NativeSession)&&ReferenceEquals(c.NativeWindow,p.NativeWindow)&&
++            ReferenceEquals(p.NativeWindow,scope.Window)&&ReferenceEquals(c.Seat,p.Seat)&&
++            ReferenceEquals(p.Seat,b.Native.WorldSeat)&&ReferenceEquals(p.Seat,b.Native.NativeWindowSeat)&&
++            c.Epoch==scope.Epoch&&c.Buyer==b.Buyer&&c.Seller==b.Seller&&
++            p.BuyerStable==scope.Buyer&&p.SellerStable==scope.Seller&&
++            ReferenceEquals(p.BuyerPurseIdentity,b.Native.BuyerPurse)&&ReferenceEquals(p.SellerPurseIdentity,b.Native.SellerPurse)&&
++            ReferenceEquals(p.Depot.Identity,b.Native.PhysicalDepotIdentity)&&
++            c.ExactRow==p.CurrentRow&&p.NativeToken==b.NativeRow&&p.NativeToken==p.CurrentRow.Token&&
++            p.CurrentRow.Record==b.Scope.Record&&p.Variant==c.Variant&&p.Variant==b.Scope.Variant&&
++            p.Shelf==b.Shelf&&p.DepotUnits==b.Depot&&p.BuyerUnits==b.BuyerUnits&&p.Fit==b.VerifiedFits&&
++            p.BuyerCats==b.BuyerCats&&p.SellerCats==b.SellerCats&&p.Stack==b.QuotedShelfCats&&p.Stack==b.ConfirmedShelfCap;
++    }
++
++    // Only the explicit QA prompt uses this, after Confirm returned an exact
++    // mounted native object; caller supplies the actual PendingConfirmation.
++    internal bool Bind(Pay.Prompt prompt,Pay.Live live,object nativeDialog,Action callback)
++    {
++        lock(gate){
++            if(prepared is not {} p||mounted is not null||!Native.Same(p.Terms.Native.Basis,live.Native.Basis)||
++               !ReferenceEquals(p.Terms.Frontend,live.Frontend)||!ReferenceEquals(p.Terms.ExplicitControl,live.ExplicitControl)||
++               !authority.BindDisplayed(prompt,live,nativeDialog))return false;
++            mounted=new(p,prompt,nativeDialog,callback);
++            return true;
++        }
++    }
++
++    // The caller must pass the exact *current* Click UiControl ref from the
++    // owner's PointerUp scope. Don't compare against old layout clones.
++    internal Transfer.Hit? EnterFaithfulMessage(object frontend,object actualPending,object actualClicked,
++        string screen,string widget,Action mountedCallback)
++    {
++        lock(gate){
++            if(mounted is not {} m||screen!="message"||widget!="ButtonA"||
++               !ReferenceEquals(frontend,m.Evidence.Terms.Frontend)||!ReferenceEquals(actualPending,m.Dialog)||
++               !ReferenceEquals(mountedCallback,m.Callback))return null;
++            var exact=new Transfer.Mount(Transfer.Route.ExplicitHeadlessOnly,m.Prompt,frontend,actualPending,actualClicked,m.Callback);
++            return transfer.Arm(exact)?
++                transfer.EnterButtonA(frontend,actualPending,actualClicked,screen,widget,mountedCallback,m.Prompt.Nonce):null;
++        }
++    }
++    internal void OwnedCallback(object frontend,object? actualPending,Action exactCallback)
++    {
++        lock(gate){
++            if(mounted is {} m)transfer.Callback(frontend,actualPending,exactCallback,m.Prompt.Nonce);
++        }
++    }
++    internal bool NativeFinalizer(Transfer.Hit hit,object? actualPending,bool ranOriginal,Exception? failure)
++    {lock(gate)return transfer.Leave(hit,actualPending,ranOriginal,failure);}
++
++    // This does not consume, publish, clear or extend any capability.
++    // The caller has already attested the entire batch zero-effect view payload.
++    internal bool SameMountedPhysicalForOneVisualBatch(World w,TradeSystem trade)
++    {
++        lock(gate){
++            if(!normalInputs()||mounted is not {} m||!transfer.WitnessFresh())return false;
++            var p=m.Evidence;
++            return ReferenceEquals(w,p.Chosen.World)&&
++                reader.ReadMountedCurrent(w,trade,p.Chosen).Observed is {} current&&
++                current.ObservedWorldTick==w.Tick&&Fits(p.Chosen,current,p.Terms.Native.Basis)&&
++                Reader.SameObservedPhysical(p.Before,current)&&normalInputs()&&transfer.WitnessFresh();
++        }
++    }
++
++    // Required on the first actual normal prefix, even when no fresh current is
++    // available. The predicate must resolve to the already-existing engine scope.
++    internal bool BeforeOriginal(World w,TradeSystem trade)
++    {
++        lock(gate){
++            if(!normalInputs()||mounted is not {} m)return false;
++            var p=m.Evidence;
++            var intent=transfer.TakeAtNormalInputs(()=>{
++                if(!ReferenceEquals(w,p.Chosen.World)||reader.ReadMountedCurrent(w,trade,p.Chosen).Observed is not {} current||
++                   current.ObservedWorldTick!=w.Tick||!Fits(p.Chosen,current,p.Terms.Native.Basis)||
++                   !Reader.SameObservedPhysical(p.Before,current))return null;
++                // Keep the original independently approved basis; never derive
++                // price permission from a view or use Tick as stock revision.
++                return p.Terms with {Native=new(p.Terms.Native.Basis,w.Tick,w.Tick)};
++            });
++            if(intent is null)return false;
++            // QA discards the capability immediately. This path does not even
++            // call TakeApprovedForImmediateInputs, which would create BuyItem.
++            selection.Clear();transfer.Close();prepared=null;mounted=null;
++            log($"CONNECTED_NATIVE_HEADLESS_NO_DISPATCH intent=True tick={intent.IssuedTick} qty=3 price={intent.Selected.QuotedShelfCats} noCommand=True noWarehouse=True");return true;
++        }
++    }
++    internal void Close()
++    {lock(gate){prepared=null;mounted=null;selection.Clear();transfer.Close();}}
++}
+diff --git a/meitou/ConnectedOrder036/NativeShelfHeadlessYesTransfer.cs b/meitou/ConnectedOrder036/NativeShelfHeadlessYesTransfer.cs
+index 2e30603..45a3afd 100644
+--- a/meitou/ConnectedOrder036/NativeShelfHeadlessYesTransfer.cs
++++ b/meitou/ConnectedOrder036/NativeShelfHeadlessYesTransfer.cs
+@@ -70 +70 @@ internal sealed class NativeShelfHeadlessYesTransfer(
+-    internal void Leave(Hit entered,object? pendingNow,bool ranOriginal,Exception? failure)
++    internal bool Leave(Hit entered,object? pendingNow,bool ranOriginal,Exception? failure)
+@@ -73 +73 @@ internal sealed class NativeShelfHeadlessYesTransfer(
+-            if(!ReferenceEquals(active,entered))return;
++            if(!ReferenceEquals(active,entered))return false;
+@@ -75 +75 @@ internal sealed class NativeShelfHeadlessYesTransfer(
+-               entered.Thread!=Environment.CurrentManagedThreadId){CancelCore();return;}
++               entered.Thread!=Environment.CurrentManagedThreadId){CancelCore();return false;}
+@@ -77 +77 @@ internal sealed class NativeShelfHeadlessYesTransfer(
+-            ready=new(entered.Mount,clock.GetTimestamp());
++            ready=new(entered.Mount,clock.GetTimestamp());return true;
+@@ -86,0 +87,10 @@ internal sealed class NativeShelfHeadlessYesTransfer(
++    // Pure check for the optional, already-classified idempotent native visual
++    // batch. Never refreshes the UI witness's clock or usable lifetime.
++    internal bool WitnessFresh()
++    {
++        lock(gate){
++            return ready is {} w&&clock.GetElapsedTime(w.Created) is var age&&
++                age>=TimeSpan.Zero&&age<Limit;
++        }
++    }
++
+diff --git a/meitou/ConnectedOrder036/NativeShelfMountedCurrentReader.cs b/meitou/ConnectedOrder036/NativeShelfMountedCurrentReader.cs
+index a02a381..8e1c087 100644
+--- a/meitou/ConnectedOrder036/NativeShelfMountedCurrentReader.cs
++++ b/meitou/ConnectedOrder036/NativeShelfMountedCurrentReader.cs
+@@ -23 +23,2 @@ internal sealed partial class NativeShelfLiveSampler
+-   internal sealed record CurrentPhysical(World World,long ObservedWorldTick,object NativeSession,object NativeWindow,PlayerSeat Seat,
++   internal sealed record LicensedIdentity(string Save,string Lineage,string Business,string Counter,string Owner,string Depot,object Shop);
++   internal sealed record CurrentPhysical(LicensedIdentity Licensed,World World,long ObservedWorldTick,object NativeSession,object NativeWindow,PlayerSeat Seat,
+@@ -99 +100,3 @@ internal sealed partial class NativeShelfLiveSampler
+-         return new(new(w,w.Tick,surface.SessionIdentity,surface.Window,surface.Seat,
++         var rights=b.Receipt.Rights;
++         var licensed=new LicensedIdentity(save,independentlyVerifiedLineage,rights.Business,rights.CounterKey,rights.OwnerRecord,rights.WarehouseSites[0],b.Receipt.Shop);
++         return new(new(licensed,w,w.Tick,surface.SessionIdentity,surface.Window,surface.Seat,
+@@ -129 +132 @@ internal sealed partial class NativeShelfLiveSampler
+-      return ReferenceEquals(a.World,b.World)&&ReferenceEquals(a.NativeSession,b.NativeSession)&&
++      return a.Licensed==b.Licensed&&ReferenceEquals(a.Licensed.Shop,b.Licensed.Shop)&&ReferenceEquals(a.World,b.World)&&ReferenceEquals(a.NativeSession,b.NativeSession)&&
+diff --git a/meitou/ConnectedOrder036/NativeShelfPayApproval.cs b/meitou/ConnectedOrder036/NativeShelfPayApproval.cs
+index e2abfc9..420096a 100644
+--- a/meitou/ConnectedOrder036/NativeShelfPayApproval.cs
++++ b/meitou/ConnectedOrder036/NativeShelfPayApproval.cs
+@@ -101,0 +102 @@ internal sealed class NativeShelfPayApproval
++    internal string QaPhase(){lock(gate)return $"clicked={clicked is not null} prompt={prompt is not null} dialog={dialog is not null} answered={answered is not null} handoff={handoff is not null} picker={picker.QaPhase()} last={last}";}
+diff --git a/meitou/ConnectedOrder036/NativeShelfPurchaseReceipt.cs b/meitou/ConnectedOrder036/NativeShelfPurchaseReceipt.cs
+index a8806d3..b0f2e8e 100644
+--- a/meitou/ConnectedOrder036/NativeShelfPurchaseReceipt.cs
++++ b/meitou/ConnectedOrder036/NativeShelfPurchaseReceipt.cs
+@@ -96 +96,4 @@ internal sealed class NativeShelfPurchaseReceipt:ITickSystem,ITradeObserver
+-        =>__state=BeginObservation(__instance,__0,__1);
++    {
++        NativeMountedPrefixWitness.Before(__instance,__0,__1);
++        __state=BeginObservation(__instance,__0,__1);
++    }
+diff --git a/meitou/ConnectedOrder036/PassiveQuantityIntent.cs b/meitou/ConnectedOrder036/PassiveQuantityIntent.cs
+index 5492e27..19e51c0 100644
+--- a/meitou/ConnectedOrder036/PassiveQuantityIntent.cs
++++ b/meitou/ConnectedOrder036/PassiveQuantityIntent.cs
+@@ -16,0 +17 @@ internal sealed class PassiveQuantityIntent<T> where T:notnull
++    internal string QaPhase(){lock(gate)return $"{phase}/offer={offer is not null}/answer={answer}/expiry={expiry}/last={lastTick}";}
