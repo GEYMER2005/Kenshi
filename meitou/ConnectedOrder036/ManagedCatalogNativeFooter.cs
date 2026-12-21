@@ -21,6 +21,19 @@ internal static class ManagedCatalogNativeFooter
   static long next;
   static Session? current;
   internal static long EpochFor(World world)=>Volatile.Read(ref current) is {} s&&ReferenceEquals(s.World,world)?s.Epoch:0;
+  internal sealed record NativeMount(object SessionIdentity,object Window,Meitou.Simulation.Player.PlayerSeat Seat,long Epoch);
+  // Only return a window already opened by the engine. WindowOf would
+  // allocate native windows on demand, so the sampler never invokes it.
+  internal static NativeMount? ReadNativeMount(World w,long epoch)
+  {
+    var s=Volatile.Read(ref current);
+    if(epoch<=0||s is null||!ReferenceEquals(s.World,w)||s.Epoch!=epoch||
+       w.Settings.Server is not null||w.Players.Seats.Count!=1||
+       nativeOpen?.GetValue(s.NativeWindow) is not true||
+       nativeSeat?.GetValue(s.NativeWindow) is not Meitou.Simulation.Player.PlayerSeat seat||
+       seat.Id!=0||!ReferenceEquals(seat,w.Players.Seats[0])||!ReferenceEquals(s,Volatile.Read(ref current)))return null;
+    return new(s,s.NativeWindow,seat,s.Epoch);
+  }
   internal static bool IsCurrent(long epoch)=>epoch>0&&Volatile.Read(ref current)?.Epoch==epoch;
   static Func<WarehouseCatalogPublisher.Frame?>? read;
   static FieldInfo? actualTrader,player;

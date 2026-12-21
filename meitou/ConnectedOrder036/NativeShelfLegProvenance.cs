@@ -15,7 +15,8 @@ internal sealed class NativeShelfLegProvenance
         string Counter,string Owner,string Depot,ulong Buyer,ulong Seller,int Seat,long Epoch);
     internal sealed record Source(Session Session,string Record,string Variant);
     // Token must be the full native token or a lossless canonical encoding thereof.
-    internal sealed record Row(int Index,string Token,long Revision);
+    internal interface IExactRowToken { int Index { get; } string Record { get; } int Quantity { get; } }
+    internal sealed record Row(int Index,string Token,long Revision,IExactRowToken? ExactNative=null);
     internal sealed record Stamp(Source Source,long Tick,long StockRevision,long BuyerUnits,long Shelf,
         long Depot,long BuyerCats,long SellerCats,bool Held);
     internal sealed record Spec(Guid ProposedOrder,int Immediate,int Deferred,long Expires);
@@ -77,6 +78,8 @@ internal sealed class NativeShelfLegProvenance
              spec.Deferred is <=0 or >4096||spec.Immediate+spec.Deferred>4096||
              selected.Shelf!=spec.Immediate||selected.Depot<spec.Deferred||nativeDispatch is null||
              row.Index<0||row.Revision!=selected.StockRevision||!Key(row.Token,4096)||
+             (row.ExactNative is {} native&&(row.Token!="native-typed"||native.Index!=row.Index||native.Record!=selected.Source.Record||native.Quantity!=spec.Immediate))||
+             (row.ExactNative is null&&row.Token=="native-typed")||
              spec.Expires<=selected.Tick||spec.Expires-selected.Tick>4500)return null;
           if(current is {} prior){
              if(selected.Tick<prior.Ticket.Spec.Expires)return null;
@@ -95,6 +98,7 @@ internal sealed class NativeShelfLegProvenance
           // A failed observation can never be retried under the same ticket.
           current=null;
           if(!ReferenceEquals(slot.Dispatch,observed.NativeDispatch)||observed.Selected!=expected.Row||
+             expected.Row.ExactNative is {} exact&&!ReferenceEquals(exact,observed.Selected.ExactNative)||
              !Valid(observed.Before)||!Valid(observed.After)||!Same(expected.Source,observed.Before.Source)||
              !Same(expected.Source,observed.After.Source))return false;
           var before=observed.Before;var after=observed.After;var sale=observed.Event;

@@ -82,4 +82,22 @@ var race=Arm();Check(f.Submit(race,actual),"one-shot concurrency setup");
 Check(Enumerable.Range(0,20).AsParallel().Count(_=>f.Take(race,after) is not null)==1,"one concurrent consumer");
 Check(after.Depot==before.Depot&&before.BuyerCats==1000&&before.SellerCats==200,
     "input values immutable; no physical, wallet or consent action");
+var typed=new PortableToken(4,"sku",3);
+var typedRow=row with {Token="native-typed",ExactNative=typed};
+var observedTyped=actual with {Selected=typedRow};
+Check(f.Arm(spec,before,typedRow with {ExactNative=null},dispatch) is null,"opaque marker cannot stand in for native typed token");
+Check(f.Arm(spec,before,typedRow with {ExactNative=typed with {Quantity=2}},dispatch) is null,"typed quantity mismatch at arm");
+Check(f.Arm(spec,before,typedRow with {ExactNative=typed with {Record="other"}},dispatch) is null,"typed record mismatch at arm");
+Check(f.Arm(spec,before,typedRow with {ExactNative=typed with {Index=5}},dispatch) is null,"typed index mismatch at arm");
+Check(f.Arm(spec,before,typedRow with {Token="string-bypass"},dispatch) is null,"native typed value cannot use text-only mode");
+var typedBad=f.Arm(spec,before,typedRow,dispatch)??throw new Exception("typed setup");
+var equalClone=typed with {};
+Check(equalClone==typed&&!ReferenceEquals(equalClone,typed),"synthetic typed value clone is semantically equal");
+Check(!f.Submit(typedBad,observedTyped with {Selected=typedRow with {ExactNative=equalClone}})&&
+      !f.Submit(typedBad,observedTyped),"substituted reference rejects and consumes typed receipt attempt");
+var typedGood=f.Arm(spec,before,typedRow,dispatch)??throw new Exception("typed success setup");
+Check(f.Submit(typedGood,observedTyped)&&f.Take(typedGood,after) is not null,
+    "only exact armed opaque typed token can attest receipt");
 Console.WriteLine($"NATIVE_SHELF_LEG_CHECKS pass=True assertions={count} runtimeOnly=True game=False");
+
+sealed record PortableToken(int Index,string Record,int Quantity):Fence.IExactRowToken;

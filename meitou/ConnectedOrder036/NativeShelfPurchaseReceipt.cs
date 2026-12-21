@@ -21,9 +21,9 @@ namespace LivingEconomyBridge.ConnectedOrder;
 internal sealed class NativeShelfPurchaseReceipt:ITickSystem,ITradeObserver
 {
     internal sealed record Visible(World World,long Epoch,long UiTick,CharacterId Buyer,CharacterId Seller,
-        IReadOnlyList<NativeMergedStockRows.WitnessRow> Rows);
+        IReadOnlyList<NativeMergedStockRows.WitnessRow> Rows){internal long FrameRevision { get; init; }=-1;}
     sealed record Scope(string Save,IReadOnlyDictionary<string,ManagedBusinessStock.Authority> Licences,Action<string> Log);
-    sealed record Mounted(ManagedBusinessStock.Authority Rights,TradeParty Buyer,TradeParty Seller,ulong BuyerStable,
+    internal sealed record Mounted(ManagedBusinessStock.Authority Rights,TradeParty Buyer,TradeParty Seller,ulong BuyerStable,
         ulong SellerStable,Inventory Bag,Inventory[] Fixtures,Shop Shop,Meitou.Simulation.Factions.Squad Payee,PlayerFaction Purse);
     sealed record State(World World,long Tick,long Epoch,BuyItem Buy,NativeMergedStockRows.WitnessRow Witness,
         Mounted Native,ItemInstance Lot,long BuyerMoney,long SellerMoney,long BuyerUnits,long Shelf,long Depot)
@@ -53,7 +53,7 @@ internal sealed class NativeShelfPurchaseReceipt:ITickSystem,ITradeObserver
            if(controls.Where(c=>c.Enabled&&c.Name==name&&c.Bounds.Width>0&&c.Bounds.Height>0&&
                c.Properties.TryGetValue("TradeItem",out var text)&&text==token).Take(2).Count()==1)rows.Add(proof);
         }
-        Paint(rows.Count>0?new(world,epoch,uiTick,frame.Buyer,frame.Seller,Array.AsReadOnly(rows.ToArray())):null);
+        Paint(rows.Count>0?new(world,epoch,uiTick,frame.Buyer,frame.Seller,Array.AsReadOnly(rows.ToArray())){FrameRevision=frame.Generation}:null);
     }
     internal static bool Install(ModContext c,string path,IReadOnlyDictionary<string,ManagedBusinessStock.Authority> rights)
         =>Configure(c,path,rights,standalone:true);
@@ -97,6 +97,29 @@ internal sealed class NativeShelfPurchaseReceipt:ITickSystem,ITradeObserver
 
     static Exception? AfterInput(TradeSystem __instance,World __0,object? __state,Exception? __exception)
         =>EndObservation(__instance,__0,__state,__exception);
+    internal static Visible? ReadRendered()=>Volatile.Read(ref visible);
+    internal static Mounted? BindObserved(World world,TradeSystem trade,Visible exact)
+        =>scope is {} configured?Bind(world,trade,exact,configured):null;
+    internal static Inventory? Projection(Mounted mount)=>nativeWindow?.GetValue(mount.Shop) as Inventory;
+    // Same pure purse resolver called by native Buy: PlayerRoster.OfCharacter,
+    // or the actual open TradeWindow.Seat.Faction if the roster returns null.
+    // No guessed purse fallback: compare the returned native object by reference.
+    internal static bool NativeBuyer(World world,Mounted m,ManagedCatalogNativeFooter.NativeMount exact,out CharacterCold? buyer)
+    {
+       buyer=null;
+       var purseOf=typeof(TradeSystem).GetMethod("PurseOf",BindingFlags.Static|BindingFlags.NonPublic,null,
+           [typeof(World),exact.Window.GetType(),typeof(CharacterCold)],null);
+       if(world.Players.Seats.Count!=1||!ReferenceEquals(world.Players.Seats[0],exact.Seat)||
+          nativePurse is null||Harmony.GetPatchInfo(nativePurse) is not null||
+          purseOf?.ReturnType!=typeof(PlayerFaction)||Harmony.GetPatchInfo(purseOf) is not null||
+          !world.Characters.TryResolveNext(m.Buyer.Character,out int i)||
+          world.Characters.Cold(i) is not {IsPlayer:true,Medical:{Dead:false,Incapacitated:false}} c||
+          c.LastingId.Value!=m.BuyerStable||!ReferenceEquals(c.Inventory,m.Bag)||
+          purseOf.Invoke(null,[world,exact.Window,c]) is not PlayerFaction resolved||
+          !ReferenceEquals(resolved,m.Purse)||!ReferenceEquals(resolved,exact.Seat.Faction))return false;
+       buyer=c;
+       return true;
+    }
     static Mounted? Bind(World world,TradeSystem trade,Visible paint,Scope ctx)
     {
        var cmp=OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal;
@@ -130,7 +153,7 @@ internal sealed class NativeShelfPurchaseReceipt:ITickSystem,ITradeObserver
            buyer.LastingId.Value,seller.LastingId.Value,bag,fixtures.ToArray(),shop,payee,purse);
     }
 
-    static long? Count(Inventory grid,ItemInstance variant)
+    internal static long? Count(Inventory grid,ItemInstance variant)
     {
        long n=0;int scanned=0;
        foreach(var item in grid.All()){
@@ -140,7 +163,7 @@ internal sealed class NativeShelfPurchaseReceipt:ITickSystem,ITradeObserver
        return n;
     }
 
-    static (long Shelf,long Depot)? Stock(World world,Mounted native,ItemInstance variant)
+    internal static (long Shelf,long Depot)? Stock(World world,Mounted native,ItemInstance variant)
     {
        if(ManagedBusinessStock.Read(world,native.Rights) is not {Attested:true,Stock:{} attested}||
           attested.Rows.Where(x=>x.Variant.Record==variant.Record&&x.Variant.MaterialId==variant.MaterialId).
