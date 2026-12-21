@@ -20,6 +20,8 @@ public sealed class ConnectedOrderMod : IMod
     const string Name = "connected-order.json";
     public void Initialize(ModContext ctx)
     {
+        string custody = Path.Combine(ctx.Folder,CustodyPreflight.ConfigName);
+        if (File.Exists(custody)) CustodyPreflight.Register(ctx,custody);
         string file = Path.Combine(ctx.Folder, Name);
         string observe=Path.Combine(ctx.Folder,"connected-order-observe.json");
         string cat=Path.Combine(ctx.Folder,CatalogRuntime.ConfigName);
