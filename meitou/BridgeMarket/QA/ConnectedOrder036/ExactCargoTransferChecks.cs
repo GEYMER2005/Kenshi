@@ -45,4 +45,25 @@ static void Run(){
  P("clean native worn handoff still succeeds",ExactCargoTransfer.Try(backpackOwner,buyer,mod,tag,2)==ExactCargoTransfer.Result.Moved&&
     !satchel.Items.Contains(original)&&Tagged(buyer)==2&&buyer.Items.Contains(ordinary));
  P("aliased worn grid rejected",ExactCargoTransfer.Try(backpackOwner,satchel,mod,tag,1)==ExactCargoTransfer.Result.NotEligible);
+ var depot=new Inventory(3,1);var depotUnit=I("pickup",0);depotUnit.Quantity=2;
+ depot.Items.Add(depotUnit);
+ var porter=new Inventory(1,1);var cargoPack=new ItemInstance{Record="pack",Name="Pack",Quantity=1,Width=1,Height=1,Section="backpack_attach",Contents=new Inventory(1,1)};
+ var blocker=I("blocker",0);porter.Items.AddRange([blocker,cargoPack]);
+ var wornGrid=porter.Backpack?.Contents??throw new InvalidOperationException("receiver worn grid missing");
+ var tx=InventoryGridTransaction.Prepare(depot,porter)??throw new InvalidOperationException("pickup transaction missing");
+ bool picked=false,failedSecond=false;
+ var finished=tx.Commit((f,to)=>{
+    var before=f.Items.Single();
+    var marked=before.Copy().WithQuantity(1);marked.SetTag(mod,tag);
+    var worn=to.Backpack?.Contents??throw new InvalidOperationException("receiver scratch worn grid missing");
+    if(!worn.Add(marked))throw new InvalidOperationException("first native insertion should succeed");
+    before.Quantity--;
+    picked=ReferenceEquals(worn,wornGrid)&&Tagged(worn)==1&&depotUnit.Quantity==1;
+    var oversized=new ItemInstance{Record="cannot-fit",Quantity=1,Width=2,Height=1,Section="main"};
+    failedSecond=!worn.Add(oversized);
+    return !failedSecond;
+ });
+ P("native second insert rejects after first pickup reaches worn grid",!finished&&picked&&failedSecond);
+ P("pickup rollback restores source and worn receiver identities and counts",depot.Items.SequenceEqual([depotUnit])&&depotUnit.Quantity==2&&
+    ReferenceEquals(porter.Backpack?.Contents,wornGrid)&&wornGrid.Items.Count==0&&porter.Items.SequenceEqual([blocker,cargoPack]));
 }

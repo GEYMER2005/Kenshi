@@ -91,7 +91,9 @@ internal sealed class PreparedNativeCarriedReservation
           foreach(var i in f.Items.Where(x=>string.IsNullOrEmpty(x.TagOf(Marker))&&
                      PlainGoodsIdentity.CanCompare(t.QuotedUnmarkedVariant,x)).ToArray()){
              int count=Math.Min(todo,i.Quantity);
-             var marked=i.WithQuantity(count);marked.SetTag(Marker,key);
+             var marked=PlainGoodsIdentity.CopyExact(i);
+             if(marked is null)return false;
+             marked=marked.WithQuantity(count);marked.SetTag(Marker,key);
              if(!to.Add(marked))return false;
              if(count==i.Quantity)f.Remove(i);else i.Quantity-=count;
              todo-=count;if(todo==0)break;
@@ -100,22 +102,13 @@ internal sealed class PreparedNativeCarriedReservation
           return todo==0&&Stock(f)==initial-quote.Units&&check.Sum(i=>(long)i.Quantity)==quote.Units&&
                    check.All(i=>PreparedNativeCarriedSettlement.Variant(i)==quote.Variant);
        }
-       if(!Load(source.Copy(),receiver.Copy()))return Stop(Outcome.NoCapacity);
+       var tx=InventoryGridTransaction.Prepare(source,receiver);
+       if(tx is null)return Stop(Outcome.Invalid);
+       if(!tx.Probe(Load))return Stop(Outcome.NoCapacity);
        if(!commit)return new(Outcome.Prepared,recorded);
-       var sourceBefore=source.Copy();var receiverBefore=receiver.Copy();
-       bool changed=false;
-       try{
-          if(!Load(source,receiver))return Stop(Outcome.NoCapacity);
-          changed=true;
-          completed.Add(quote.Order);
-          w.Machines.Touch();
-          return new(Outcome.Reserved,recorded);
-       }catch(InvalidOperationException){return Stop(Outcome.NoCapacity);}
-       finally{
-          if(!changed){
-             source.Items.Clear();source.Items.AddRange(sourceBefore.Items);
-             receiver.Items.Clear();receiver.Items.AddRange(receiverBefore.Items);
-          }
-       }
+       if(!tx.Commit(Load))return Stop(Outcome.NoCapacity);
+       completed.Add(quote.Order);
+       w.Machines.Touch();
+       return new(Outcome.Reserved,recorded);
     }
 }

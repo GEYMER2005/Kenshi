@@ -9,13 +9,8 @@ namespace LivingEconomyBridge.ConnectedOrder;
 internal static class ExactCargoTransfer
 {
     internal enum Result { Moved, NotEligible, InsufficientTagged, CannotFit, Diverged }
-    static IEnumerable<Inventory> Grids(Inventory root)
-    {
-        yield return root;
-        if(root.Backpack?.Contents is {} worn)yield return worn;
-    }
     static IEnumerable<(Inventory Grid,ItemInstance Native)> Lots(Inventory inv,string origin,string tag)
-       => Grids(inv).SelectMany(g=>g.Items.Where(x=>string.Equals(x.TagOf(origin),tag,StringComparison.Ordinal)).Select(x=>(g,x)));
+       => InventoryGridTransaction.Grids(inv).SelectMany(g=>g.Items.Where(x=>string.Equals(x.TagOf(origin),tag,StringComparison.Ordinal)).Select(x=>(g,x)));
     static long Count(Inventory inv,string origin,string tag)=>Lots(inv,origin,tag).Sum(x=>(long)x.Native.Quantity);
     static bool SameManifest(Inventory inv,ItemInstance pattern,string origin,string tag)
        => Lots(inv,origin,tag).All(x=>PlainGoodsIdentity.CanCompare(pattern,x.Native));
@@ -34,8 +29,41 @@ internal static class ExactCargoTransfer
         }
         return false;
     }
-    // Add mutates the quantity of existing stacks. Restore the original entries
-    // and quantities in every touched grid, retaining inventory and item identity.
+    internal static Result Try(Inventory from,Inventory into,string modId,string tag,int quantity,
+        Func<bool>? verifyAdditionalReadOnlyState=null)
+    {
+        if(quantity<=0||quantity>4096||string.IsNullOrWhiteSpace(modId)||string.IsNullOrWhiteSpace(tag))return Result.NotEligible;
+        var tx=InventoryGridTransaction.Prepare(from,into);
+        if(tx is null)return Result.NotEligible;
+        var source=Lots(from,modId,tag).ToArray();
+        if(source.Length==0)return Result.InsufficientTagged;
+        var pattern=source[0].Native.Copy();
+        if(!PlainGoodsIdentity.Eligible(pattern)||!SameManifest(from,pattern,modId,tag)||
+           !SameManifest(into,pattern,modId,tag))return Result.NotEligible;
+        long sourceCount=Count(from,modId,tag), receiverCount=Count(into,modId,tag);
+        if(sourceCount<quantity)return Result.InsufficientTagged;
+        bool Verify(Inventory s,Inventory d)=>SameManifest(s,pattern,modId,tag)&&SameManifest(d,pattern,modId,tag)&&
+          Count(s,modId,tag)==sourceCount-quantity&&Count(d,modId,tag)==receiverCount+quantity;
+        if(!SameManifest(tx.Source,pattern,modId,tag)||!SameManifest(tx.Receiver,pattern,modId,tag)||
+           Count(tx.Source,modId,tag)!=sourceCount||Count(tx.Receiver,modId,tag)!=receiverCount)return Result.NotEligible;
+        bool Transfer(Inventory s,Inventory d)=>Apply(s,d,pattern,modId,tag,quantity)&&Verify(s,d);
+        if(!tx.Probe(Transfer))return Result.CannotFit;
+        return tx.Commit((s,d)=>Transfer(s,d)&&(verifyAdditionalReadOnlyState?.Invoke()??true))
+           ?Result.Moved:Result.Diverged;
+    }
+}
+
+/// Serial inventory-list transaction for quantity/membership changes on main and worn
+/// grids. Callers must mutate only detached incoming items and original stack quantities.
+internal sealed class InventoryGridTransaction(Inventory from,Inventory into,Inventory sourceProbe,Inventory receiverProbe,Inventory[] liveGrids)
+{
+    internal Inventory Source => sourceProbe;
+    internal Inventory Receiver => receiverProbe;
+    internal static IEnumerable<Inventory> Grids(Inventory root)
+    {
+        yield return root;
+        if(root.Backpack?.Contents is {} worn)yield return worn;
+    }
     sealed class GridSnapshot(Inventory grid)
     {
         readonly (ItemInstance Item,int Units)[] entries=grid.Items.Select(i=>(i,i.Quantity)).ToArray();
@@ -52,43 +80,29 @@ internal static class ExactCargoTransfer
         var items=new HashSet<ItemInstance>(ReferenceEqualityComparer.Instance);
         return grids.All(g=>seen.Add(g)&&g.Items.All(items.Add));
     }
-    internal static Result Try(Inventory from,Inventory into,string modId,string tag,int quantity,
-        Func<bool>? verifyAdditionalReadOnlyState=null)
+    internal static InventoryGridTransaction? Prepare(Inventory from,Inventory into)
     {
-        if(quantity<=0||quantity>4096||string.IsNullOrWhiteSpace(modId)||string.IsNullOrWhiteSpace(tag))return Result.NotEligible;
-        var sourceGrids=Grids(from).ToArray();var targetGrids=Grids(into).ToArray();
-        Inventory[] liveGrids=[..sourceGrids,..targetGrids];
-        if(!Independent(liveGrids))return Result.NotEligible;
-        var source=Lots(from,modId,tag).ToArray();
-        if(source.Length==0)return Result.InsufficientTagged;
-        var pattern=source[0].Native.Copy();
-        if(!PlainGoodsIdentity.Eligible(pattern)||!SameManifest(from,pattern,modId,tag)||
-           !SameManifest(into,pattern,modId,tag))return Result.NotEligible;
-        long sourceCount=Count(from,modId,tag), receiverCount=Count(into,modId,tag);
-        if(sourceCount<quantity)return Result.InsufficientTagged;
-        bool Verify(Inventory s,Inventory d)=>SameManifest(s,pattern,modId,tag)&&SameManifest(d,pattern,modId,tag)&&
-          Count(s,modId,tag)==sourceCount-quantity&&Count(d,modId,tag)==receiverCount+quantity;
+        var source=Grids(from).ToArray();var receiver=Grids(into).ToArray();
+        Inventory[] live=[..source,..receiver];
+        if(!Independent(live))return null;
         var testS=from.Copy();var testD=into.Copy();
         var copySource=Grids(testS).ToArray();var copyReceiver=Grids(testD).ToArray();
-        if(copySource.Length!=sourceGrids.Length||copyReceiver.Length!=targetGrids.Length||
-           !Independent([..liveGrids,..copySource,..copyReceiver])||
-           !SameManifest(testS,pattern,modId,tag)||!SameManifest(testD,pattern,modId,tag)||
-           Count(testS,modId,tag)!=sourceCount||Count(testD,modId,tag)!=receiverCount)return Result.NotEligible;
-        if(!Apply(testS,testD,pattern,modId,tag,quantity)||!Verify(testS,testD))return Result.CannotFit;
-
+        return copySource.Length==source.Length&&copyReceiver.Length==receiver.Length&&
+           Independent([..live,..copySource,..copyReceiver])?new(from,into,testS,testD,live):null;
+    }
+    internal bool Probe(Func<Inventory,Inventory,bool> action)
+    {
+        try{return action(sourceProbe,receiverProbe);}
+        catch(Exception e) when(e is InvalidOperationException or ArgumentException){return false;}
+    }
+    internal bool Commit(Func<Inventory,Inventory,bool> action)
+    {
+        if(!Grids(from).Concat(Grids(into)).SequenceEqual(liveGrids,ReferenceEqualityComparer.Instance)||
+           !Independent(liveGrids))return false;
         var backups=liveGrids.Select(g=>new GridSnapshot(g)).ToArray();
         bool committed=false;
-        try
-        {
-            committed=Apply(from,into,pattern,modId,tag,quantity)&&Verify(from,into)&&
-                (verifyAdditionalReadOnlyState?.Invoke()??true);
-            return committed?Result.Moved:Result.Diverged;
-        }
-        catch(Exception e) when(e is InvalidOperationException or ArgumentException)
-        {return Result.Diverged;}
-        finally
-        {
-            if(!committed)foreach(var backup in backups)backup.Restore();
-        }
+        try{return committed=action(from,into);}
+        catch(Exception e) when(e is InvalidOperationException or ArgumentException){return false;}
+        finally{if(!committed)foreach(var backup in backups)backup.Restore();}
     }
 }
