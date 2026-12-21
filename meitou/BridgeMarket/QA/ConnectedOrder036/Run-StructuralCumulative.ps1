@@ -24,6 +24,7 @@ $projects = @(
     'meitou/qa/WarehouseRemainderHandoff/WarehouseRemainderHandoff.Checks.csproj',
     "$qa/CliFinalizerStructural/NativeCliShelfFinalizerRules.csproj",
     "$qa/FiveTerminalOrdersStructural/FiveTerminalOrders.csproj",
+    "$qa/M04SharedPhysicalAdmission/M04SharedPhysicalAdmission.csproj",
     "$qa/M02RefillOriginStructural/OriginStructural.csproj",
     "$qa/MtmdShadowMergeStructural/Test.csproj",
     "$qa/M08ScopedProcurementStructural/ScopedProcurementPlanStructural.csproj"

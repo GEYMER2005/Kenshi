@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../../ConnectedOrder036/BusinessCustodyEnvelope.cs" Link="BusinessCustodyEnvelope.cs" />
+    <Compile Include="../../../../ConnectedOrder036/CarriedCheckoutEnvelope.cs" Link="CarriedCheckoutEnvelope.cs" />
+  </ItemGroup>
+</Project>
