@@ -381,3 +381,5 @@ M07: реальный собственный склад и выбранный и
 CE5F actual configured release: t156 A/B уже due, оба Fills=1, физика 212/37 и кошельки неизменны; B окно t201 и без архивного товара. C естественно 2→3 и 34→47, t76236 после due76233; до точки t76236 по шагу 15. Все 71 файл без изменений, 0 stderr.
 
 M07 exact own-native: t241 одна проверенная команда Slot -1 Count1, источник 1→0, main 0→1, та же ссылка и полный вариант, кошелёк0/остальные предметы неизменны; все107 файлов совпали.
+
+M28 actual fault isolation: duplicate Schema periodic disabled with expected InvalidDataException; actual read-only catalogue registered, Admag native view 3@52 total156 and 0 trades continued. All206 unchanged. Not post-debit or cold save recovery.
