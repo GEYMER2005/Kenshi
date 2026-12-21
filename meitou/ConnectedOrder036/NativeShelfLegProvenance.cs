@@ -49,7 +49,7 @@ internal sealed class NativeShelfLegProvenance
         internal NativeSale Sale { get; }
     }
 
-    sealed record Slot(Ticket Ticket,object Dispatch,Receipt? Proof);
+    sealed record Slot(Ticket Ticket,object Dispatch,Receipt? Proof,PhysicalHandshake.Snapshot? Manifest=null,long ProofExpires=0,object? Depot=null);
     readonly object gate=new();
     Slot? current;
 
@@ -82,7 +82,7 @@ internal sealed class NativeShelfLegProvenance
              (row.ExactNative is null&&row.Token=="native-typed")||
              spec.Expires<=selected.Tick||spec.Expires-selected.Tick>4500)return null;
           if(current is {} prior){
-             if(selected.Tick<prior.Ticket.Spec.Expires)return null;
+             if(selected.Tick<(prior.Manifest is null?prior.Ticket.Spec.Expires:prior.ProofExpires))return null;
              current=null;
           }
           var ticket=new Ticket(Guid.NewGuid(),spec,selected,row);
@@ -117,13 +117,47 @@ internal sealed class NativeShelfLegProvenance
        }
     }
 
+    // Host-only entry: sample sealed synchronously inside the observed sale invocation.
+    // The supplied opaque physical depot must have been resolved in that invocation.
+    internal bool SubmitWithManifest(Ticket ticket,Observation observed,PhysicalHandshake.Snapshot manifest,object depot,long lifetime)
+    {
+       lock(gate){
+          if(current is not {Proof:null} slot||!ReferenceEquals(slot.Ticket,ticket))return false;
+          var a=observed.After;var s=a.Source.Session;
+          if(lifetime is <1 or >90||a.Tick>long.MaxValue-lifetime||manifest is null||depot is null||
+             manifest.Context.Tick!=a.Tick||!ReferenceEquals(manifest.Context.World,s.World)||
+             !ReferenceEquals(manifest.Context.Mount,s.Window)||!manifest.Owns(s.Depot,s.Owner,depot)){
+             current=null;return false;
+          }
+          if(!Submit(ticket,observed)||current is not {Proof:not null} proof)return false;
+          current=proof with {Manifest=manifest,ProofExpires=a.Tick+lifetime,Depot=depot};
+          return true;
+       }
+    }
+    // No UI-frame or synthetic stock revisions are compared here. The dispatch
+    // remains bound to its original deadline; only proof pickup gets a new bound.
+    internal Receipt? TakeComplete(Ticket ticket,Stamp fresh,PhysicalHandshake.Snapshot manifest,object depot,PhysicalHandshake.Policy policy)
+    {
+       lock(gate){
+          if(current is not {Proof:{} r,Manifest:{} post,Depot:{} actual} slot||!ReferenceEquals(slot.Ticket,ticket))return null;
+          current=null;
+          var a=r.After;var s=a.Source.Session;
+          if(policy!=PhysicalHandshake.Policy.SnapshotEqualityOnly||!Valid(fresh)||!Same(fresh.Source,a.Source)||
+             !ReferenceEquals(actual,depot)||manifest is null||!manifest.Owns(s.Depot,s.Owner,depot)||
+             fresh.Tick<a.Tick||fresh.Tick>=slot.ProofExpires||manifest.Context.Tick!=fresh.Tick||
+             fresh.BuyerUnits!=a.BuyerUnits||fresh.Shelf!=a.Shelf||fresh.Depot!=a.Depot||
+             fresh.BuyerCats!=a.BuyerCats||fresh.SellerCats!=a.SellerCats||
+             !PhysicalHandshake.Matches(post,manifest,policy,slot.ProofExpires-a.Tick))return null;
+          return r;
+       }
+    }
     // Stamp is a fresh post-sale source/actor/stock observation, using the same
     // authoritative revision series as the after-stamp. The original clicked
     // row may have vanished; only the sealed after-stamp must still match.
     internal Receipt? Take(Ticket expected,Stamp fresh)
     {
        lock(gate){
-          if(current is not {Proof:{} proof} slot||!ReferenceEquals(slot.Ticket,expected))return null;
+          if(current is not {Proof:{} proof,Manifest:null} slot||!ReferenceEquals(slot.Ticket,expected))return null;
           current=null;
           var a=proof.After;
           if(!Valid(fresh)||!Same(expected.Source,fresh.Source)||!Current(expected,fresh.Tick)||fresh.Tick<a.Tick||

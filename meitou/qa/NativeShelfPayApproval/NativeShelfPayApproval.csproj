@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../ConnectedOrder036/NativeShelfLegProvenance.cs" Link="NativeShelfLegProvenance.cs" />
+    <Compile Include="../../ConnectedOrder036/PhysicalHandshake.cs" Link="PhysicalHandshake.cs" />
     <Compile Include="../../ConnectedOrder036/PassiveQuantityIntent.cs" Link="PassiveQuantityIntent.cs" />
     <Compile Include="../../ConnectedOrder036/NativeShelfBuySelection.cs" Link="NativeShelfBuySelection.cs" />
     <Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll"/>

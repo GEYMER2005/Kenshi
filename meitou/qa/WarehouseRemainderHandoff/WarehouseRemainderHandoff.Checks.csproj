@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../ConnectedOrder036/NativeShelfLegProvenance.cs" Link="NativeShelfLegProvenance.cs" />
+    <Compile Include="../../ConnectedOrder036/PhysicalHandshake.cs" Link="PhysicalHandshake.cs" />
     <Compile Include="../../ConnectedOrder036/WarehouseConsentBridge.cs" Link="WarehouseConsentBridge.cs" />
     <Compile Include="../../ConnectedOrder036/WarehouseRemainderHandoff.cs" Link="WarehouseRemainderHandoff.cs" />
   </ItemGroup>
