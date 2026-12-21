@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>LivingEconomyBridge.Meitou</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ProbeFile Condition="'$(ProbeFile)' == ''">LimitsProbe.cs</ProbeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ProbeFile)" />
+    <Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll" Private="false"/>
+    <Reference Include="MeitouClient" HintPath="$(MeitouClientDirectory)/MeitouClient.dll" Private="false"/>
+    <Reference Include="Meitou.Simulation" HintPath="$(MeitouClientDirectory)/Meitou.Simulation.dll" Private="false"/>
+    <Reference Include="Meitou.Data" HintPath="$(MeitouClientDirectory)/Meitou.Data.dll" Private="false"/>
+  </ItemGroup>
+  <Target Name="VerifyClient" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(MeitouClientDirectory)/MeitouClient.dll')" Text="Point MeitouClientDirectory to a copied Meitou 0.36.0 install." />
+  </Target>
+</Project>
