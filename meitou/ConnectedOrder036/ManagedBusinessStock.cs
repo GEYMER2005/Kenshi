@@ -49,10 +49,10 @@ internal static class ManagedBusinessStock
         foreach(string key in rights.WarehouseSites.Concat(rights.EscrowSites))
         {
             bool escrow=rights.EscrowSites.Contains(key,StringComparer.Ordinal);
-            if(fixtureKeys.Contains(key)||w.Buildings.Find(key) is not {Complete:true,Destroyed:false} site||
-               p.FactionId(site.Owner)!=rights.OwnerRecord||!active.Contains(site.Zone)||
-               w.Machines.Find(key) is not {Data.IsStorage:true,Storage:{} g,ShopStock:false}||!objects.Add(g))
-               return Fail("warehouse outside active authority or aliased");
+            if(fixtureKeys.Contains(key))return Fail("warehouse aliases a native fixture key");
+            var observed=PhysicalDepotRead.Read(w,key,head.Faction,objects);
+            if(observed is not {State:PhysicalDepotRead.Status.Exact,Grid:{} g}||!objects.Add(g))
+               return Fail("physical warehouse unattested: "+observed.State);
             // Do not infer access rights to another faction's stock or present an
             // unknown count as zero. Escrow cannot become merchandise here.
             stocks.Add(new(rights.Business,"site:"+key,escrow?OfferCatalog.Kind.Reserved:OfferCatalog.Kind.Depot,
