@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../ConnectedOrder036/NativeShelfLegProvenance.cs" Link="NativeShelfLegProvenance.cs" />
+    <Compile Include="../../ConnectedOrder036/WarehouseConsentBridge.cs" Link="WarehouseConsentBridge.cs" />
+    <Compile Include="../../ConnectedOrder036/WarehouseRemainderHandoff.cs" Link="WarehouseRemainderHandoff.cs" />
+  </ItemGroup>
+</Project>
