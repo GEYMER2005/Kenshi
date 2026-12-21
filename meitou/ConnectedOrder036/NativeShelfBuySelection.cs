@@ -34,6 +34,7 @@ internal sealed class NativeShelfBuySelection
 
     readonly object gate=new();
     Intent? pending;
+    (NativeShelfPayApproval Owner,NativeShelfPayApproval.Approval Approval)? approved;
     static bool Key(string? x,int max=512)=>x is {Length:>0}&&x.Length<=max&&x.Trim()==x;
     internal static bool Valid(Current c)
     {
@@ -71,7 +72,7 @@ internal sealed class NativeShelfBuySelection
           if(!Valid(fresh))return null;
           if(pending is {} old){
              if(fresh.WorldTick<old.Deadline)return null;
-             pending=null;
+             DropPending();
           }
           if(selector.TakeCompleted(fresh.Basis,fresh.WorldTick) is not {} choice||
              choice.Selected.Nonce==Guid.Empty||!Same(choice.Selected.Basis,fresh.Basis))return null;
@@ -79,6 +80,38 @@ internal sealed class NativeShelfBuySelection
           long deadline=Math.Min(choice.Deadline,next);
           if(deadline<=fresh.WorldTick)return null;
           return pending=new(choice.Selected.Nonce,fresh.Basis,fresh.WorldTick,deadline);
+       }
+    }
+
+    // Explicit, one-use native Yes; no replay of the private picker and no new nonce.
+    // The verified tick must still be current when creating the immediate dispatch lease.
+    internal Intent? IssueApproved(NativeShelfPayApproval owner,NativeShelfPayApproval.Approval expected,
+        NativeShelfPayApproval.Live fresh)
+    {
+       lock(gate){
+          if(!owner.TryIssueHandoff(expected,fresh))return null;
+          if(pending is {} old&&fresh.Native.WorldTick<old.Deadline){
+             owner.RevokeHandoff(expected);return null;
+          }
+          DropPending();
+          long tick=fresh.Native.WorldTick;
+          long cap=tick>long.MaxValue-2?long.MaxValue:tick+2;
+          long deadline=Math.Min(cap,expected.Prompt.Expires);
+          if(deadline<=tick){owner.RevokeHandoff(expected);return null;}
+          approved=(owner,expected);
+          return pending=new(expected.Prompt.SelectionNonce,fresh.Native.Basis,tick,deadline);
+       }
+    }
+
+    // Only the future serial owner can call this with a newly attested Live.
+    // Materializes one ordinary command, but never sends or queues it.
+    internal BuyItem? TakeApprovedForImmediateInputs(Intent expected,NativeShelfPayApproval.Live fresh)
+    {
+       lock(gate){
+          if(!ReferenceEquals(pending,expected)||approved is not {} grant)return null;
+          pending=null;approved=null;
+          bool authority=grant.Owner.UseIssuedHandoff(grant.Approval,fresh);
+          return authority?Materialize(expected,fresh.Native):null;
        }
     }
 
@@ -90,14 +123,24 @@ internal sealed class NativeShelfBuySelection
     internal BuyItem? TakeForImmediateInputs(Intent expected,Current beforeInputs)
     {
        lock(gate){
-          if(!ReferenceEquals(pending,expected))return null;
+          if(!ReferenceEquals(pending,expected)||approved is not null)return null;
           pending=null;
-          if(!Valid(beforeInputs)||beforeInputs.WorldTick<expected.IssuedTick||
-             beforeInputs.WorldTick>=expected.Deadline||!Same(expected.Selected,beforeInputs.Basis))return null;
-          var b=beforeInputs.Basis;
-          return new BuyItem(b.NativeRow,3){Tick=beforeInputs.WorldTick,Seat=0,Into=b.Buyer,Equip=false,IntoBag=false};
+          return Materialize(expected,beforeInputs);
        }
     }
 
-    internal void Clear(){lock(gate){pending=null;}}
+    static BuyItem? Materialize(Intent expected,Current beforeInputs)
+    {
+       if(!Valid(beforeInputs)||beforeInputs.WorldTick<expected.IssuedTick||
+          beforeInputs.WorldTick>=expected.Deadline||!Same(expected.Selected,beforeInputs.Basis))return null;
+       var b=beforeInputs.Basis;
+       return new BuyItem(b.NativeRow,3){Tick=beforeInputs.WorldTick,Seat=0,Into=b.Buyer,Equip=false,IntoBag=false};
+    }
+
+    void DropPending()
+    {
+       if(approved is {} old)old.Owner.RevokeHandoff(old.Approval);
+       approved=null;pending=null;
+    }
+    internal void Clear(){lock(gate)DropPending();}
 }

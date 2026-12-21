@@ -27,6 +27,8 @@ internal sealed class NativeShelfPayApproval
     readonly PassiveQuantityIntent<Live> picker=new();
     Live? clicked,answered;
     Prompt? prompt;
+    Approval? handoff;
+    bool issued;
     object? dialog;
     long last=-1;
 
@@ -38,11 +40,13 @@ internal sealed class NativeShelfPayApproval
     static bool Same(Live x,Live y)=>ReferenceEquals(x.Frontend,y.Frontend)&&
         ReferenceEquals(x.ExplicitControl,y.ExplicitControl)&&Native.Same(x.Native.Basis,y.Native.Basis);
     // Purse, stock, owner, variant, native row token and exact semantic frame never roll forward.
-    void ClearCore(){picker.Clear();clicked=answered=null;prompt=null;dialog=null;}
+    void ClearCore(){picker.Clear();clicked=answered=null;prompt=null;dialog=null;handoff=null;issued=false;}
     internal void Clear(){lock(gate)ClearCore();}
     bool Check(Live? live)
     {
         if(!enabled||live is null||!Valid(live)||Tick(live)<last||
+           (handoff is {} h&&(!Same(h.Verified,live)||Tick(live)>=h.Prompt.Expires||
+            Tick(live)-Tick(h.Verified)>(issued?1:0)))||
            (clicked is {} c&&(!Same(c,live)||Tick(live)-Tick(c)>=300))||(prompt is {} p&&Tick(live)>=p.Expires)){
             ClearCore();return false;
         }
@@ -53,11 +57,12 @@ internal sealed class NativeShelfPayApproval
     {
         lock(gate){
             if(!Check(live)||live is null)return null;
+            if(handoff is not null)return null;
             if(prompt is {} p){
                 if(answered is not {} a)return null;
                 long age=Tick(live)-Tick(a);
                 ClearCore();
-                return age<=1?new(p,a,live):null;
+                return age<=1?handoff=new(p,a,live):null;
             }
             // Current includes the engine tick; the picker key is the click snapshot while
             // Check independently verifies all immutable facts and current exact tick.
@@ -69,6 +74,31 @@ internal sealed class NativeShelfPayApproval
             return null;
         }
     }
+    // The minted object is only evidence; a constructed object or a reference
+    // retained after Clear never acquires the private slot. Caller is the native
+    // intent gate under its lock; this owner never calls back into that gate.
+    internal bool TryIssueHandoff(Approval expected,Live fresh)
+    {
+        lock(gate){
+            if(!ReferenceEquals(handoff,expected)||issued||!Check(fresh))return false;
+            if(expected.Prompt.SelectionNonce==Guid.Empty||expected.Prompt.Expires<=Tick(fresh)){
+                ClearCore();return false;
+            }
+            issued=true;return true;
+        }
+    }
+    internal bool UseIssuedHandoff(Approval expected,Live fresh)
+    {
+        lock(gate){
+            if(!ReferenceEquals(handoff,expected)||!issued)return false;
+            bool valid=Check(fresh);
+            ClearCore();
+            return valid;
+        }
+    }
+    internal void RevokeHandoff(Approval expected)
+    {lock(gate){if(ReferenceEquals(handoff,expected))ClearCore();}}
+
     internal Guid? Visible(Live live)
     {
         lock(gate)return Check(live)&&clicked is null?picker.Visible(live)?.Nonce:null;

@@ -70,4 +70,49 @@ var timeout=Gate();var old=Setup(timeout);
 Check(!timeout.RecordNativeReply(old.Prompt,At(420),old.Dialog,true)&&timeout.Observe(At(420)) is null,"timeout inclusive");
 var close=Gate();var stale=Setup(close);
 Check(close.Observe(null) is null&&!close.RecordNativeReply(stale.Prompt,At(123),stale.Dialog,true),"close invalidates callback");
+
+Pay.Approval Accepted(Pay gate)
+{
+    var t=Setup(gate);
+    Check(gate.RecordNativeReply(t.Prompt,At(123),t.Dialog,true),"real typed Yes");
+    return gate.Observe(At(124))??throw new Exception("missing serial approval");
+}
+var auth=Gate(); var verified=Accepted(auth);var native=new Bridge();
+var fabricated=new Pay.Approval(verified.Prompt,verified.Answered,verified.Verified);
+Check(native.IssueApproved(auth,fabricated,At(124)) is null,"manufactured evidence cannot claim opaque slot");
+Check(native.IssueApproved(Gate(),verified,At(124)) is null,"approval belongs to one owner gate");
+var intent=native.IssueApproved(auth,verified,At(124))??throw new Exception("issue approved");
+Check(intent.SelectionNonce==verified.Prompt.SelectionNonce&&intent.Deadline==126&&
+    intent.Selected.QuotedShelfCats==90&&intent.Selected==exact,"preserve original nonce and short dispatch TTL");
+Check(new Bridge().IssueApproved(auth,verified,At(124)) is null,"two target gates cannot redeem same approval");
+Check(native.TakeForImmediateInputs(intent,At(124).Native) is null,"legacy selector take cannot bypass approval lease");
+var item=native.TakeApprovedForImmediateInputs(intent,At(125));
+Check(item is {Quantity:3,Seat:0,Tick:125,Equip:false,IntoBag:false}&&item.Item==token&&item.Into==exact.Buyer,"one exact native command materialized, not dispatched");
+Check(native.TakeApprovedForImmediateInputs(intent,At(125)) is null&&native.IssueApproved(auth,verified,At(125)) is null,
+    "one command and one issue");
+void RejectHandoff(Pay.Live changed,string why)
+{
+    var g=Gate();var x=Accepted(g);var h=new Bridge();
+    Check(h.IssueApproved(g,x,changed) is null&&h.IssueApproved(g,x,At(124)) is null,why);
+}
+RejectHandoff(At(125),"later serial tick cannot mint immediate lease");
+RejectHandoff(B(exact with{BuyerCats=999}),"dirty cash before issuance");
+RejectHandoff(At(124) with{ExplicitControl=new object()},"foreign pick control before issuance");
+RejectHandoff(At(124) with{Frontend=new object()},"foreign UI before issuance");
+var c1=Gate();var a1=Accepted(c1);Check(c1.Observe(null) is null&&new Bridge().IssueApproved(c1,a1,At(124)) is null,"closed after Yes");
+void RejectTake(Pay.Live after,string why)
+{
+    var g=Gate();var a=Accepted(g);var h=new Bridge();var i=h.IssueApproved(g,a,At(124))!;
+    Check(i is not null&&h.TakeApprovedForImmediateInputs(i,after) is null&&h.TakeApprovedForImmediateInputs(i,At(124)) is null,why);
+}
+RejectTake(At(126),"dispatch expired independently of original modal");
+RejectTake(B(exact with{Depot=1}),"stock drift after issuance");
+RejectTake(B(exact with{FrameRevision=32}),"semantic frame drift after issuance");
+RejectTake(B(exact with{Scope=scope with{Session=session with{Window=new object(),Epoch=10}}}),"reopened after issuance");
+var c2=Gate();var a2=Accepted(c2);var h2=new Bridge();var i2=h2.IssueApproved(c2,a2,At(124))!;
+Check(i2 is not null&&c2.Observe(null) is null&&h2.TakeApprovedForImmediateInputs(i2,At(124)) is null,"close poisons issued lease even if old snapshot is replayed");
+var c3=Gate();var a3=Accepted(c3);var h3=new Bridge();var i3=h3.IssueApproved(c3,a3,At(124))!;
+Check(i3 is not null&&c3.Observe(B(exact with{BuyerCats=999})) is null&&
+    h3.TakeApprovedForImmediateInputs(i3,At(124)) is null,"intermediate dirty observation poisons issued lease");
+
 Console.WriteLine($"PASS {checks} structural assertions; never dispatches.");
