@@ -40,7 +40,8 @@ $projects = @(
     "$qa/M21TreasuryStructural/TreasuryBudget.csproj",
     "$qa/M20ParityStructural/Parity.csproj",
     "$qa/M28QueuedAfterFreeze/QueuedAfterFreeze.csproj",
-    "$qa/M23BasketCrisisStructural/Guard.csproj"
+    "$qa/M23BasketCrisisStructural/Guard.csproj",
+    "$qa/M19ImportVsMakeStructural/ComparePlan.csproj"
 )
 $gitArgs = @('-c', "safe.directory=$($repository.Replace('\','/'))", '-C', $repository)
 $production = 'meitou/ConnectedOrder036'
