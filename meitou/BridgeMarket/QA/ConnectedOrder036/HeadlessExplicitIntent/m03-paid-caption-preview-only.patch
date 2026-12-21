@@ -1,0 +1,234 @@
+diff --git a/meitou/ConnectedOrder036/ExplicitPickerHeadlessDriverQa.cs b/meitou/ConnectedOrder036/ExplicitPickerHeadlessDriverQa.cs
+index d002548..a4c62c5 100644
+--- a/meitou/ConnectedOrder036/ExplicitPickerHeadlessDriverQa.cs
++++ b/meitou/ConnectedOrder036/ExplicitPickerHeadlessDriverQa.cs
+@@ -23 +23 @@ internal static class ExplicitPickerHeadlessDriverQa
+-    sealed record MessageScope(bool Split,SeparateModal? Confirm,NativeShelfHeadlessYesTransfer.Hit? Hit);
++    sealed record MessageScope(bool Split,SeparateModal? Confirm,bool Entered);
+@@ -25 +25,3 @@ internal static class ExplicitPickerHeadlessDriverQa
+-    static NativeShelfHeadlessNoDispatchQa? qa;
++    static PaidShelfDialogWitnessQa? qa;
++    static NativeShelfLiveSampler? sampler;
++    static NativeShelfLiveSampler.CurrentPhysical? serialBefore;
+@@ -61 +63,2 @@ internal static class ExplicitPickerHeadlessDriverQa
+-        bool withYes=Environment.GetEnvironmentVariable("BRIDGE_QA_EXPLICIT_PICKER_YES_INTENT")=="1";
++        bool withYes=Environment.GetEnvironmentVariable(PaidShelfDialogWitnessQa.Mode)=="1";
++        if(!withYes||Environment.GetEnvironmentVariable("BRIDGE_QA_EXPLICIT_PICKER_YES_INTENT")=="1")return false;
+@@ -86 +89 @@ internal static class ExplicitPickerHeadlessDriverQa
+-        allowIdempotentYesView=withYes&&Environment.GetEnvironmentVariable("BRIDGE_QA_EXPLICIT_PICKER_YES_IDEMPOTENT_VIEW")=="1";
++        allowIdempotentYesView=false;
+@@ -88 +91 @@ internal static class ExplicitPickerHeadlessDriverQa
+-        if(withYes)qa=new(reader,authority,new(),inNormal,c.Log);
++        sampler=reader;
+@@ -121 +124,2 @@ internal static class ExplicitPickerHeadlessDriverQa
+-                    __state=new(false,own,null); // cancellation only, never authority
++                    log?.Invoke($"QA_PAID_DIALOG_ENTER deny=driver-precheck widget={which} faithful={faithful} split={splitMode?.GetValue(modal)} callbackExact={ReferenceEquals(callback?.GetValue(modal),own.Yes)}");
++                    __state=new(false,own,false); // cancellation only, never authority
+@@ -124 +128 @@ internal static class ExplicitPickerHeadlessDriverQa
+-                var proof=qa?.EnterFaithfulMessage(__instance,modal,hit!,"message",which,own.Yes);
++                bool proof=Volatile.Read(ref offeredYes) is {} paid&&qa?.Begin(u.Player,__instance,modal,own.Yes,paid.Terms,"message",which,faithful)==true;
+@@ -129 +133 @@ internal static class ExplicitPickerHeadlessDriverQa
+-               p.EnterExactTake(__instance,modal,wrapped,"message","ButtonA"))__state=new(true,null,null);
++               p.EnterExactTake(__instance,modal,wrapped,"message","ButtonA"))__state=new(true,null,false);
+@@ -136,4 +140,3 @@ internal static class ExplicitPickerHeadlessDriverQa
+-                if(!ReferenceEquals(Volatile.Read(ref ownedYes),owned)||__state.Hit is not {} proof||
+-                   qa?.NativeFinalizer(proof,pending?.GetValue(__instance),__runOriginal,__exception)!=true){
+-                    Close("separate-no-dismiss-unproven");return;
+-                }
++                bool yes=ReferenceEquals(Volatile.Read(ref ownedYes),owned)&&__state.Entered&&
++                    Volatile.Read(ref offeredYes) is {} paid&&qa?.End(__instance,__runOriginal,__exception,paid.Terms)==true&&
++                    qa.Take() is not null;
+@@ -143,2 +146,2 @@ internal static class ExplicitPickerHeadlessDriverQa
+-                log?.Invoke("QA_EXPLICIT_PICKER separateYes=True pendingRemoved=True callbackOnce=True noCommand=True");
+-                return;
++                log?.Invoke($"QA_PAID_DIALOG replyYes={yes} pendingRemoved={pending?.GetValue(__instance) is null} witnessDiscarded={yes} noCommand=True noPayment=True");
++                                return;
+@@ -178 +181 @@ internal static class ExplicitPickerHeadlessDriverQa
+-            if(qa is {} withYes){
++            if(sampler is not null){
+@@ -180 +183,2 @@ internal static class ExplicitPickerHeadlessDriverQa
+-                if(!withYes.Prepare(w,trade,q.Row,q.Terms)){Close("qa-modal-preparation-fresh-source-denied");return;}
++                if(q.Terms.Native.Basis.QuotedShelfCats!=90||sampler?.ReadMountedCurrent(w,trade,q.Row).Observed is not {} sample){Close("qa-modal-preparation-fresh-source-denied");return;}
++                serialBefore=sample;
+@@ -227 +231 @@ internal static class ExplicitPickerHeadlessDriverQa
+-        if(qa is not {} adapter||confirm is null||!ReferenceEquals(u.Frontend,q.Terms.Frontend)||
++        if(confirm is null||!ReferenceEquals(u.Frontend,q.Terms.Frontend)||
+@@ -231,2 +235,2 @@ internal static class ExplicitPickerHeadlessDriverQa
+-        Action? yes=null;
+-        yes=()=>adapter.OwnedCallback(u.Frontend,pending?.GetValue(u.Frontend),yes!);
++        var adapter=new PaidShelfDialogWitnessQa();
++        Volatile.Write(ref qa,adapter);
+@@ -234,6 +238,3 @@ internal static class ExplicitPickerHeadlessDriverQa
+-            confirm.Invoke(u.Player,[NativeShelfHeadlessNoDispatchQa.Title,NativeShelfHeadlessNoDispatchQa.Caption(q.Prompt),
+-                yes,"ДА",null,"НЕТ",false]);
+-            if(pending?.GetValue(u.Frontend) is not {} native||splitMode?.GetValue(native) is not false||
+-               textInput?.GetValue(native) is not null||!ReferenceEquals(callback?.GetValue(native),yes)||
+-               !adapter.Bind(q.Prompt,q.Terms,native,yes)){
+-                Close("separate-qa-bind-failed");return true;
++            if(picker is not {} p||!adapter.Open(u.Player,u.Frontend,p,q,msg=>log?.Invoke(msg))||
++               pending?.GetValue(u.Frontend) is not {} native||callback?.GetValue(native) is not Action yes){
++                Close("paid-modal-open-failed");return true;
+@@ -242 +243 @@ internal static class ExplicitPickerHeadlessDriverQa
+-            log?.Invoke("QA_EXPLICIT_PICKER separateModal=True nativeSplit=False recipient=QA noCommand=True");
++            log?.Invoke("QA_PAID_DIALOG preview=True nativeSplit=False qty=3 price=90 noCommand=True noPayment=True");
+@@ -244 +245 @@ internal static class ExplicitPickerHeadlessDriverQa
+-        }catch(Exception){Close("separate-qa-open-failed");return true;}
++        }catch(Exception e){log?.Invoke("QA_PAID_DIALOG_OPEN deny=outer-"+e.GetBaseException().GetType().Name);Close("paid-modal-open-failed");return true;}
+@@ -246 +246,0 @@ internal static class ExplicitPickerHeadlessDriverQa
+-
+@@ -251 +251 @@ internal static class ExplicitPickerHeadlessDriverQa
+-           Interlocked.Read(ref yesViewCarryTick)>=0||qa?.SameMountedPhysicalForOneVisualBatch(w,trade)!=true)return false;
++           Interlocked.Read(ref yesViewCarryTick)>=0||true)return false;
+@@ -258,13 +258,6 @@ internal static class ExplicitPickerHeadlessDriverQa
+-            if(!empty){
+-                log?.Invoke($"QA_EXPLICIT_PICKER_INTENT_REFUSAL firstNormalNonempty=True tick={w.Tick} {detail} noCommand=True");
+-                return;
+-            }
+-            long carry=Interlocked.Read(ref yesViewCarryTick);
+-            if(carry>=0&&w.Tick-carry!=1){
+-                log?.Invoke($"QA_EXPLICIT_PICKER_INTENT_REFUSAL firstNormalEmpty=True tick={w.Tick} reason=visual-carry-not-immediate previous={carry} noCommand=True");
+-                return;
+-            }
+-            if(qa?.BeforeOriginal(w,trade)!=true)
+-                log?.Invoke($"QA_EXPLICIT_PICKER_INTENT_REFUSAL firstNormalEmpty=True tick={w.Tick} reason=exact-fresh-read-or-authority noCommand=True");
+-            else Volatile.Write(ref ended,true);
+-        }finally{Close("separate-qa-first-normal-consumed");}
++            bool same=Volatile.Read(ref offeredYes) is {} q&&serialBefore is {} prior&&
++                sampler?.ReadMountedCurrent(w,trade,q.Row).Observed is {} after&&after.ObservedWorldTick==w.Tick&&
++                NativeShelfLiveSampler.SameObservedPhysical(prior,after);
++            log?.Invoke($"QA_PAID_DIALOG_END sourceAndPursesUnchanged={same} originalBatchEmpty={empty} noCommand=True noPayment=True noIntent=True");
++            Volatile.Write(ref ended,true);
++                    }finally{Close("separate-qa-first-normal-consumed");}
+@@ -276 +269 @@ internal static class ExplicitPickerHeadlessDriverQa
+-        Volatile.Write(ref ui,null);picker?.Clear();qa?.Close();
++        Volatile.Write(ref ui,null);picker?.Clear();Interlocked.Exchange(ref qa,null)?.Close();serialBefore=null;
+diff --git a/meitou/ConnectedOrder036/PaidShelfDialogWitnessQa.cs b/meitou/ConnectedOrder036/PaidShelfDialogWitnessQa.cs
+new file mode 100644
+index 0000000..453a3f2
+--- /dev/null
++++ b/meitou/ConnectedOrder036/PaidShelfDialogWitnessQa.cs
+@@ -0,0 +1,124 @@
++using System;
++using System.Linq;
++using System.Reflection;
++using HarmonyLib;
++
++namespace LivingEconomyBridge.ConnectedOrder;
++
++/// Source-only headless experiment. Caller must attest real standalone TAKE 5 and
++/// original MessageAction coordinate hit. No install or scheduler entry exists.
++internal sealed class PaidShelfDialogWitnessQa
++{
++    internal const string Mode="BRIDGE_QA_PAID_SHELF_DIALOG_WITNESS";
++    internal const string Title="QA: только предварительный просмотр. Деньги не списываются.";
++    internal const string Caption="Купить 3 сейчас за 90 катов? 2 со склада не заказываются";
++    const BindingFlags Any=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
++    internal sealed class Witness {}
++    readonly object gate=new();
++    sealed record Dialog(object Player,object Frontend,object Native,Action Callback,
++        NativeShelfExplicitPickerQa.Quote Quote,int Thread);
++    Dialog? active,entered;
++    int calls,enteredThread;
++    bool callbackInvalid;
++    Action<string>? trace;
++    bool closed;
++    Witness? ready;
++    FieldInfo? pending;
++    internal bool Open(object player,object frontend,NativeShelfExplicitPickerQa picker,NativeShelfExplicitPickerQa.Quote live,Action<string> info)
++    {
++        lock(gate){
++            bool Deny(string reason){info($"QA_PAID_DIALOG_OPEN deny={reason}");return false;}
++            if(closed||active is not null)return Deny("closed-or-active");
++            if(Environment.GetEnvironmentVariable(Mode)!="1")return Deny("paid-mode-off");
++            if(Environment.GetEnvironmentVariable("BRIDGE_QA_EXPLICIT_PICKER_YES_INTENT")=="1")return Deny("old-mode-conflict");
++            if(!ReferenceEquals(picker.PendingQuote(),live))return Deny("quote-reference");
++            if(!ReferenceEquals(live.Terms.Frontend,frontend))return Deny("quote-frontend-reference");
++            if(live.Terms.Native.Basis.QuotedShelfCats!=90||live.Terms.Native.Basis.ConfirmedShelfCap!=90)
++                return Deny($"unexpected-terms quote={live.Terms.Native.Basis.QuotedShelfCats} cap={live.Terms.Native.Basis.ConfirmedShelfCap}");
++            var t=player.GetType();
++            var front=t.GetProperty("Frontend",Any);
++            pending=frontend.GetType().GetField("PendingConfirmation",Any);
++            var modal=pending?.FieldType;
++            var callback=modal?.GetProperty("Confirm",Any);
++            var split=modal?.GetProperty("SplitAmount",Any);
++            var input=modal?.GetProperty("TextInput",Any);
++            var confirm=t.GetMethod("Confirm",Any,null,[typeof(string),typeof(string),typeof(Action),typeof(string),
++                typeof(ValueTuple<string,Action>?),typeof(string),typeof(bool)],null);
++            if(front is null)return Deny("runtime-frontend-property-missing");
++            if(!ReferenceEquals(front.GetValue(player),frontend))return Deny("owner-frontend-reference");
++            if(pending is null)return Deny($"runtime-pending-field-missing declared={front.PropertyType.Name} actual={frontend.GetType().Name}");
++            if(pending.GetValue(frontend) is not null)return Deny("pending-already-mounted");
++            if(callback?.PropertyType!=typeof(Action))return Deny("pending-confirm-type");
++            if(split?.PropertyType!=typeof(bool))return Deny("pending-split-type");
++            if(input is null)return Deny("pending-text-missing");
++            if(confirm?.ReturnType!=typeof(void))return Deny("confirm-overload-missing");
++            if(Harmony.GetPatchInfo(confirm) is not null)return Deny("foreign-confirm-patch");
++            trace=info;
++            void Yes(){lock(gate){
++                bool exactScope=ReferenceEquals(active,entered)&&entered is not null;
++                bool sameHitThread=enteredThread==Environment.CurrentManagedThreadId;
++                bool dismissed=pending.GetValue(frontend) is null;
++                bool accepted=exactScope&&sameHitThread&&dismissed&&calls==0;
++                trace?.Invoke($"QA_PAID_DIALOG_CALLBACK exactScope={exactScope} hitThread={sameHitThread} pendingRemoved={dismissed} priorCalls={calls} accepted={accepted}");
++                if(!accepted){callbackInvalid=true;return;}
++                calls++;
++            }}
++            Action exact=Yes;
++            try {
++                confirm.Invoke(player,[Title,Caption,exact,"Да",null,"Нет",false]);
++                if(pending.GetValue(frontend) is not {} native){CloseInside();return Deny("invoke-no-pending");}
++                if(!ReferenceEquals(callback.GetValue(native),exact)){CloseInside();return Deny("invoke-callback-reference");}
++                if(split.GetValue(native) is not false){CloseInside();return Deny("invoke-split-mode");}
++                if(input.GetValue(native) is not null){CloseInside();return Deny("invoke-text-input");}
++                active=new(player,frontend,native,exact,live,Environment.CurrentManagedThreadId); info("QA_PAID_DIALOG_OPEN mounted=True");
++                return true;
++            }catch(TargetInvocationException e){CloseInside();return Deny("native-call-"+e.GetBaseException().GetType().Name);}
++        }
++    }
++    // Native driver must call before MessageAction using the actual hit, never
++    // inferred label text or Lua/console invocation.
++    internal bool Begin(object player,object frontend,object mountedDialog,Action callback, NativeShelfPayApproval.Live fresh,
++        string screen,string widget,bool exactCoordinateHit)
++    {
++        lock(gate){
++            bool Deny(string reason){trace?.Invoke($"QA_PAID_DIALOG_ENTER deny={reason}");CloseInside();return false;}
++            if(closed||active is not {} a||entered is not null)return Deny("inactive-or-reused");
++            if(!exactCoordinateHit||screen!="message"||widget!="ButtonA")return Deny("not-exact-button-a-coordinate");
++            if(!StillExact(a,fresh))return Deny("quote-not-exact");
++            if(!ReferenceEquals(a.Player,player)||!ReferenceEquals(a.Frontend,frontend))return Deny("wrong-player-or-frontend");
++            if(!ReferenceEquals(a.Native,mountedDialog)||!ReferenceEquals(a.Callback,callback)||
++               !ReferenceEquals(pending?.GetValue(frontend),a.Native))return Deny("wrong-native-modal-or-callback");
++            enteredThread=Environment.CurrentManagedThreadId;
++            entered=a;
++            trace?.Invoke($"QA_PAID_DIALOG_ENTER accepted=True openSameThread={a.Thread==enteredThread}");
++            return true;
++        }
++    }
++    internal bool End(object frontend,bool ranOriginal,Exception? failure,NativeShelfPayApproval.Live fresh)
++    {
++        lock(gate){
++            bool owned=!closed&&entered is {} a&&ReferenceEquals(a,active)&&ReferenceEquals(a.Frontend,frontend);
++            bool exact=owned&&StillExact(entered!,fresh);
++            bool sameThread=enteredThread==Environment.CurrentManagedThreadId;
++            bool dismissed=pending is not null&&pending.GetValue(frontend) is null;
++            bool ok=owned&&exact&&sameThread&&ranOriginal&&failure is null&&calls==1&&!callbackInvalid&&dismissed;
++            trace?.Invoke($"QA_PAID_DIALOG_FINAL exactOwner={owned} exactQuote={exact} hitThread={sameThread} original={ranOriginal} exception={failure is not null} calls={calls} callbackInvalid={callbackInvalid} pendingRemoved={dismissed} accepted={ok}");
++            CloseInside();
++            if(ok)ready=new Witness();
++            return ok;
++        }
++    }
++    static bool StillExact(Dialog a,NativeShelfPayApproval.Live fresh)
++    {
++        if(fresh is null)return false;
++        var q=a.Quote.Terms;var b=fresh.Native.Basis;
++        return ReferenceEquals(q.Frontend,fresh.Frontend)&&ReferenceEquals(q.ExplicitControl,fresh.ExplicitControl)&&
++            NativeShelfBuySelection.Valid(fresh.Native)&&b.QuotedShelfCats==90&&b.ConfirmedShelfCap==90&&
++            fresh.Native.WorldTick>=q.Native.WorldTick&&fresh.Native.WorldTick<a.Quote.Prompt.Expires&&
++            NativeShelfBuySelection.Same(q.Native.Basis,b);
++    }
++
++    internal Witness? Take(){lock(gate){var x=ready;ready=null;return x;}}
++    void CloseInside(){closed=true;active=entered=null;ready=null;calls=0;enteredThread=0;callbackInvalid=false;}
++    internal void Close(){lock(gate)CloseInside();}
++}
