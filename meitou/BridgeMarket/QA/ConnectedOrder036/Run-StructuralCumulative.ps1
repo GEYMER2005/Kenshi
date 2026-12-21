@@ -25,7 +25,8 @@ $projects = @(
     "$qa/CliFinalizerStructural/NativeCliShelfFinalizerRules.csproj",
     "$qa/FiveTerminalOrdersStructural/FiveTerminalOrders.csproj",
     "$qa/M02RefillOriginStructural/OriginStructural.csproj",
-    "$qa/MtmdShadowMergeStructural/Test.csproj"
+    "$qa/MtmdShadowMergeStructural/Test.csproj",
+    "$qa/M08ScopedProcurementStructural/ScopedProcurementPlanStructural.csproj"
 )
 $gitArgs = @('-c', "safe.directory=$($repository.Replace('\','/'))", '-C', $repository)
 $production = 'meitou/ConnectedOrder036'
