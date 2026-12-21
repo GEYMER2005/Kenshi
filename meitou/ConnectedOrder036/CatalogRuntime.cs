@@ -19,7 +19,7 @@ internal static class CatalogRuntime
 {
     internal const string ConfigName="connected-order-catalog.json";
     sealed record Licence(string Business,string CounterKey,string OwnerRecord,string[] WarehouseSites,string[]? EscrowSites);
-    sealed record Config(int Schema,string SaveFolder,bool AllowBasePrices,Licence[] Businesses,bool ShowReadOnlyNativeFooter=false,bool ShowReadOnlyNativeStockBadges=false,bool ObserveNativeShelfPurchases=false);
+    sealed record Config(int Schema,string SaveFolder,bool AllowBasePrices,Licence[] Businesses,bool ShowReadOnlyNativeFooter=false,bool ShowReadOnlyNativeStockBadges=false,bool ObserveNativeShelfPurchases=false,bool ShowCombinedQuantityPilot=false);
     static bool Key(string? x)=>x is {Length:>0 and <=200}&&x==x.Trim()&&!x.Any(char.IsControl);
     static ManagedBusinessStock.Authority? Authorize(Licence r)
     {
@@ -52,12 +52,14 @@ internal static class CatalogRuntime
                 throw new InvalidDataException("invalid or duplicate business catalogue scope");
             var exact=scopes.Select(x=>x!).ToArray();
             if(!CatalogScopeSet.Valid(exact))throw new InvalidDataException("physical site reused across catalogue licences");
+            if(cfg.ShowCombinedQuantityPilot&&(!cfg.ShowReadOnlyNativeStockBadges||!NativeCombinedQuantityPilot.Install(c)))
+                throw new InvalidDataException("combined quantity pilot requires verified native stock badges");
             bool nativeUi=cfg.ShowReadOnlyNativeFooter||cfg.ShowReadOnlyNativeStockBadges||cfg.ObserveNativeShelfPurchases;
             var byCounter=exact.ToDictionary(x=>x.CounterKey,StringComparer.Ordinal);
-            var runtime=new Observer(save,byCounter,nativeUi,cfg.ShowReadOnlyNativeStockBadges,cfg.ObserveNativeShelfPurchases);
+            var runtime=new Observer(save,byCounter,nativeUi,cfg.ShowReadOnlyNativeStockBadges,cfg.ObserveNativeShelfPurchases,cfg.ShowCombinedQuantityPilot);
             if(cfg.ObserveNativeShelfPurchases&&!NativeShelfPurchaseReceipt.Install(c,save,byCounter))
                 throw new InvalidDataException("native shelf purchase observer API unsupported");
-            if(nativeUi&&!ManagedCatalogNativeFooter.Install(c,runtime.Current,cfg.ShowReadOnlyNativeFooter,cfg.ShowReadOnlyNativeStockBadges,cfg.ObserveNativeShelfPurchases))
+            if(nativeUi&&!ManagedCatalogNativeFooter.Install(c,runtime.Current,cfg.ShowReadOnlyNativeFooter,cfg.ShowReadOnlyNativeStockBadges,cfg.ObserveNativeShelfPurchases,cfg.ShowCombinedQuantityPilot))
                 throw new InvalidDataException("native catalogue footer API unsupported");
             c.AddSystem("connected-warehouse-readonly",_=>runtime,SystemAnchor.End);
             c.AddConsoleCommand("connected-warehouse","connected-warehouse [page]",
@@ -68,15 +70,15 @@ internal static class CatalogRuntime
         catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException or HarmonyException)
         {c.LogError("CONNECTED_WAREHOUSE disabled: "+e.GetType().Name);}
     }
-    sealed class Observer(string save,IReadOnlyDictionary<string,ManagedBusinessStock.Authority> licences,bool nativeFooter,bool stockBadges,bool shelfWitness):ITickSystem
+    sealed class Observer(string save,IReadOnlyDictionary<string,ManagedBusinessStock.Authority> licences,bool nativeFooter,bool stockBadges,bool shelfWitness,bool quantityPilot):ITickSystem
     {
-       readonly WarehouseCatalogPublisher catalogue=new(includeMerged:stockBadges,includeShelfWitness:shelfWitness);
+       readonly WarehouseCatalogPublisher catalogue=new(includeMerged:stockBadges,includeShelfWitness:shelfWitness||quantityPilot);
        WarehouseCatalogPublisher.Frame? published;
        CharacterId buyer,seller;
        string? counter;
        long epoch;
        internal WarehouseCatalogPublisher.Frame? Current()=>Volatile.Read(ref published);
-       void Clear(){counter=null;catalogue.Invalidate();Volatile.Write(ref published,null);}
+       void Clear(){counter=null;catalogue.Invalidate();Volatile.Write(ref published,null);if(quantityPilot)NativeCombinedQuantityPilot.Clear();}
        public void SlowWorld(World w)
        {
            if(w.Settings.Server is not null||w.Players.Seats.Count!=1||w.PerPlayerVendorCats||
@@ -94,6 +96,7 @@ internal static class CatalogRuntime
            }
            var frame=catalogue.Sample(w,rights,verifiedEpoch,true);
            if(nativeFooter&&ManagedCatalogNativeFooter.EpochFor(w)!=verifiedEpoch){Clear();return;}
+           if(quantityPilot)NativeCombinedQuantityPilot.Observe(w,rights,frame);
            Volatile.Write(ref published,frame);
        }
        internal string Read(IReadOnlyList<string> args)

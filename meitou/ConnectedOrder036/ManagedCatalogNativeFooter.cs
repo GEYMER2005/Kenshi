@@ -25,11 +25,11 @@ internal static class ManagedCatalogNativeFooter
   static Func<WarehouseCatalogPublisher.Frame?>? read;
   static FieldInfo? actualTrader,player;
   static PropertyInfo? session,snapshot,nativeSeat,nativeOpen;
-  static bool footer,badges,witness;
+  static bool footer,badges,witness,quantityPilot;
   static (long Epoch,long Generation)? lastBadge;
   static Action<string>? log;
   static (CharacterId Seller,long Epoch,long Generation)? last;
-  internal static bool Install(ModContext c,Func<WarehouseCatalogPublisher.Frame?> frame,bool showFooter,bool showBadges,bool witnessShelf){
+  internal static bool Install(ModContext c,Func<WarehouseCatalogPublisher.Frame?> frame,bool showFooter,bool showBadges,bool witnessShelf,bool showQuantityPilot){
     const BindingFlags all=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
     var ui=typeof(ModContext).Assembly.GetType("Meitou.Game.Ui.TradeWindows");
     var paint=ui?.GetMethod("AddTraderContent",all,null,[typeof(List<UiControl>)],null);
@@ -55,12 +55,13 @@ internal static class ManagedCatalogNativeFooter
     c.Harmony.Patch(open,postfix:H(nameof(Opened)));
     c.Harmony.Patch(close,prefix:H(nameof(Closing)));
     c.Harmony.Patch(paint,prefix:H(nameof(BeforePaint)),postfix:H(nameof(Paint)));
-    footer=showFooter;badges=showBadges;witness=witnessShelf;read=frame;log=c.Log;
+    footer=showFooter;badges=showBadges;witness=witnessShelf;quantityPilot=showQuantityPilot;read=frame;log=c.Log;
     return true;
   }
   static void Opened(World __0,object __1){
     long epoch=Interlocked.Increment(ref next);
     if(witness)NativeShelfPurchaseReceipt.Paint(null);
+    if(quantityPilot)NativeCombinedQuantityPilot.Clear();
     Volatile.Write(ref current,epoch>0&&__0.Settings.Server is null&&__0.Players.Seats.Count==1&&
        nativeOpen?.GetValue(__1) is true&&ReferenceEquals(nativeSeat?.GetValue(__1),__0.Players.Seats[0])?
        new Session(__0,__1,epoch):null);
@@ -70,6 +71,7 @@ internal static class ManagedCatalogNativeFooter
     if(p is not null&&ReferenceEquals(p.NativeWindow,__instance)){
        Interlocked.CompareExchange(ref current,null,p);
        if(witness)NativeShelfPurchaseReceipt.Paint(null);
+       if(quantityPilot)NativeCombinedQuantityPilot.Clear();
     }
   }
   static WorldSnapshot? Snapshot(object ui)=>player?.GetValue(ui) is {} p&&session?.GetValue(p) is {} s?
@@ -80,7 +82,9 @@ internal static class ManagedCatalogNativeFooter
     var f=read?.Invoke();
     if(f is null||s is null||f.Epoch!=s.Epoch||
        actualTrader?.GetValue(__instance) is not CharacterId who||who!=f.Seller){
-       if(witness)NativeShelfPurchaseReceipt.Paint(null);return;
+       if(witness)NativeShelfPurchaseReceipt.Paint(null);
+       if(quantityPilot)NativeCombinedQuantityPilot.Clear();
+       return;
     }
     // Meitou 0.36 publishes completed world tick T as UI snapshot T+1.
     // Accept that exact transition only, never a generic age allowance.
@@ -90,6 +94,8 @@ internal static class ManagedCatalogNativeFooter
     {
        if(witness)NativeShelfPurchaseReceipt.Publish(__0,trade,f,s.World,s.Epoch,captured.Tick);
        if(badges)PaintBadges(__0,trade,f,s,captured.Tick);
+       if(quantityPilot&&player?.GetValue(__instance) is {} uiPlayer)
+          NativeCombinedQuantityPilot.Render(uiPlayer,s.World,s.Epoch,captured,__0);
     }else if(witness)NativeShelfPurchaseReceipt.Paint(null);
     if(!footer||f.Rows.Count==0)return;
     const string name="leb-catalog-native-readonly-footer";
@@ -100,7 +106,7 @@ internal static class ManagedCatalogNativeFooter
     if(arrange is null||scroll is null)return;
     var b=arrange.Bounds;
     var blockers=__0.Where(c=>c.Enabled&&(c.Properties.ContainsKey("TradeItem")||
-       c.Name.Contains("Button",StringComparison.OrdinalIgnoreCase)||c.Name.Contains("Edit",StringComparison.OrdinalIgnoreCase)||
+       c.Name=="leb-passive-quantity-3-plus-2"||c.Name.Contains("Button",StringComparison.OrdinalIgnoreCase)||c.Name.Contains("Edit",StringComparison.OrdinalIgnoreCase)||
        c.Name.Contains("@VScroll#",StringComparison.OrdinalIgnoreCase))).ToArray();
     float width=MathF.Min(150,scroll.Bounds.X-b.X-8),height=20,x=0,y=0;
     bool chosen=false;
