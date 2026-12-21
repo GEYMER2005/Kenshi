@@ -1,0 +1,7 @@
+city,period,phase,item,quality,category,weight,quoteMinor,availability
+capital,100,normal,flour,std,food,60,100,available
+capital,100,normal,cloth,std,materials,40,100,available
+capital,200,disruption,flour,std,food,60,160,available
+capital,200,disruption,cloth,std,materials,40,150,available
+capital,300,recovery,flour,std,food,60,101,available
+capital,300,recovery,cloth,std,materials,40,100,available
