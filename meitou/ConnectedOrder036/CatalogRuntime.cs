@@ -19,7 +19,7 @@ internal static class CatalogRuntime
 {
     internal const string ConfigName="connected-order-catalog.json";
     sealed record Licence(string Business,string CounterKey,string OwnerRecord,string[] WarehouseSites,string[]? EscrowSites);
-    sealed record Config(int Schema,string SaveFolder,bool AllowBasePrices,Licence[] Businesses,bool ShowReadOnlyNativeFooter=false);
+    sealed record Config(int Schema,string SaveFolder,bool AllowBasePrices,Licence[] Businesses,bool ShowReadOnlyNativeFooter=false,bool ShowReadOnlyNativeStockBadges=false);
     static bool Key(string? x)=>x is {Length:>0 and <=200}&&x==x.Trim()&&!x.Any(char.IsControl);
     static ManagedBusinessStock.Authority? Authorize(Licence r)
     {
@@ -52,8 +52,9 @@ internal static class CatalogRuntime
                 throw new InvalidDataException("invalid or duplicate business catalogue scope");
             var exact=scopes.Select(x=>x!).ToArray();
             if(!CatalogScopeSet.Valid(exact))throw new InvalidDataException("physical site reused across catalogue licences");
-            var runtime=new Observer(save,exact.ToDictionary(x=>x.CounterKey,StringComparer.Ordinal),cfg.ShowReadOnlyNativeFooter);
-            if(cfg.ShowReadOnlyNativeFooter&&!ManagedCatalogNativeFooter.Install(c,runtime.Current))
+            bool nativeUi=cfg.ShowReadOnlyNativeFooter||cfg.ShowReadOnlyNativeStockBadges;
+            var runtime=new Observer(save,exact.ToDictionary(x=>x.CounterKey,StringComparer.Ordinal),nativeUi,cfg.ShowReadOnlyNativeStockBadges);
+            if(nativeUi&&!ManagedCatalogNativeFooter.Install(c,runtime.Current,cfg.ShowReadOnlyNativeFooter,cfg.ShowReadOnlyNativeStockBadges))
                 throw new InvalidDataException("native catalogue footer API unsupported");
             c.AddSystem("connected-warehouse-readonly",_=>runtime,SystemAnchor.End);
             c.AddConsoleCommand("connected-warehouse","connected-warehouse [page]",
@@ -64,9 +65,9 @@ internal static class CatalogRuntime
         catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException or HarmonyException)
         {c.LogError("CONNECTED_WAREHOUSE disabled: "+e.GetType().Name);}
     }
-    sealed class Observer(string save,IReadOnlyDictionary<string,ManagedBusinessStock.Authority> licences,bool nativeFooter):ITickSystem
+    sealed class Observer(string save,IReadOnlyDictionary<string,ManagedBusinessStock.Authority> licences,bool nativeFooter,bool stockBadges):ITickSystem
     {
-       readonly WarehouseCatalogPublisher catalogue=new();
+       readonly WarehouseCatalogPublisher catalogue=new(includeMerged:stockBadges);
        WarehouseCatalogPublisher.Frame? published;
        CharacterId buyer,seller;
        string? counter;

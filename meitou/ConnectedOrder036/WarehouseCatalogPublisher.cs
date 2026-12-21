@@ -13,17 +13,18 @@ internal sealed class WarehouseCatalogPublisher
 {
     internal sealed record Row(Guid Token,string Record,string Name,string? Material,long Units,long BaseUnit);
     internal sealed record Frame(long Epoch,long Generation,long MeasuredTick,CharacterId Buyer,CharacterId Seller,
-        IReadOnlyList<Row> Rows);
+        IReadOnlyList<Row> Rows,IReadOnlyList<NativeMergedStockRows.Badge>? Merged=null);
     internal sealed record Page(int Index,int Count,int Total,IReadOnlyList<Row> Rows);
     sealed record Tracked(Row View,ItemInstance Physical);
     readonly int refresh;
+    readonly bool merged;
     World? owner;
     ManagedBusinessStock.Authority? policy;
     Tracked[] tracked=[];
     Frame? frame;
     long movementGeneration,next;
-    internal WarehouseCatalogPublisher(int refreshTicks=6)
-    { refresh=Math.Clamp(refreshTicks,1,15); }
+    internal WarehouseCatalogPublisher(int refreshTicks=6,bool includeMerged=false)
+    { merged=includeMerged;refresh=merged?1:Math.Clamp(refreshTicks,1,15); }
     static bool Same(ManagedBusinessStock.Authority a,ManagedBusinessStock.Authority b)=>
        a.Business==b.Business&&a.CounterKey==b.CounterKey&&a.OwnerRecord==b.OwnerRecord&&
        a.WarehouseSites.Order(StringComparer.Ordinal).SequenceEqual(b.WarehouseSites.Order(StringComparer.Ordinal),StringComparer.Ordinal)&&
@@ -67,9 +68,11 @@ internal sealed class WarehouseCatalogPublisher
        var ordered=list.OrderBy(x=>x.View.Name,StringComparer.OrdinalIgnoreCase).ThenBy(x=>x.View.Record,StringComparer.Ordinal)
          .ThenBy(x=>x.View.Material,StringComparer.Ordinal).ToArray();
        var display=ordered.Select(x=>x.View).ToArray();
-       if(frame is not {} last||!last.Rows.SequenceEqual(display))movementGeneration++;
+       var badges=merged?NativeMergedStockRows.Read(window,shop,catalog):null;
+       if(frame is not {} last||!last.Rows.SequenceEqual(display)||
+          last.Merged is {} prior&&badges is {} current&&!prior.SequenceEqual(current))movementGeneration++;
        tracked=ordered;
-       return frame=new(epoch,movementGeneration,world.Tick,window.Customer,window.Trader,Array.AsReadOnly(display));
+       return frame=new(epoch,movementGeneration,world.Tick,window.Customer,window.Trader,Array.AsReadOnly(display),badges);
     }
 
     /// The published UI token is only an intent. Re-read native authority, price and stock.

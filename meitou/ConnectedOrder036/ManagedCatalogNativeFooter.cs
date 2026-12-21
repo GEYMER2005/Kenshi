@@ -23,10 +23,13 @@ internal static class ManagedCatalogNativeFooter
   internal static long EpochFor(World world)=>Volatile.Read(ref current) is {} s&&ReferenceEquals(s.World,world)?s.Epoch:0;
   internal static bool IsCurrent(long epoch)=>epoch>0&&Volatile.Read(ref current)?.Epoch==epoch;
   static Func<WarehouseCatalogPublisher.Frame?>? read;
-  static FieldInfo? actualTrader;
+  static FieldInfo? actualTrader,player;
+  static PropertyInfo? session,snapshot;
+  static bool footer,badges;
+  static (long Epoch,long Generation)? lastBadge;
   static Action<string>? log;
   static (CharacterId Seller,long Epoch,long Generation)? last;
-  internal static bool Install(ModContext c,Func<WarehouseCatalogPublisher.Frame?> frame){
+  internal static bool Install(ModContext c,Func<WarehouseCatalogPublisher.Frame?> frame,bool showFooter,bool showBadges){
     const BindingFlags all=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
     var ui=typeof(ModContext).Assembly.GetType("Meitou.Game.Ui.TradeWindows");
     var paint=ui?.GetMethod("AddTraderContent",all,null,[typeof(List<UiControl>)],null);
@@ -38,11 +41,17 @@ internal static class ManagedCatalogNativeFooter
     var close=open.GetParameters()[1].ParameterType.GetMethod("Close",all,null,Type.EmptyTypes,null);
     if(paint?.ReturnType!=typeof(void)||actualTrader?.FieldType!=typeof(CharacterId)||
        close?.ReturnType!=typeof(void)||read is not null)return false;
+    if(showBadges){
+      player=ui?.GetFields(all).SingleOrDefault(x=>x.FieldType.Name=="PlayerInterface");
+      session=player?.FieldType.GetProperty("Session",all);
+      snapshot=session?.PropertyType.GetProperty("CurrentSnapshot",all);
+      if(snapshot?.PropertyType!=typeof(WorldSnapshot))return false;
+    }
     HarmonyMethod H(string n)=>new(typeof(ManagedCatalogNativeFooter).GetMethod(n,BindingFlags.Static|BindingFlags.NonPublic)!);
     c.Harmony.Patch(open,postfix:H(nameof(Opened)));
     c.Harmony.Patch(close,prefix:H(nameof(Closing)));
-    c.Harmony.Patch(paint,postfix:H(nameof(Paint)));
-    read=frame;log=c.Log;
+    c.Harmony.Patch(paint,prefix:H(nameof(BeforePaint)),postfix:H(nameof(Paint)));
+    footer=showFooter;badges=showBadges;read=frame;log=c.Log;
     return true;
   }
   static void Opened(World __0,object __1,int __2){
@@ -53,11 +62,21 @@ internal static class ManagedCatalogNativeFooter
     var p=Volatile.Read(ref current);
     if(p is not null&&ReferenceEquals(p.NativeWindow,__instance))Interlocked.CompareExchange(ref current,null,p);
   }
-  static void Paint(object __instance,List<UiControl> __0){
+  static WorldSnapshot? Snapshot(object ui)=>player?.GetValue(ui) is {} p&&session?.GetValue(p) is {} s?
+    snapshot?.GetValue(s) as WorldSnapshot:null;
+  static void BeforePaint(object __instance,out WorldSnapshot? __state)=>__state=badges?Snapshot(__instance):null;
+  static void Paint(object __instance,List<UiControl> __0,WorldSnapshot? __state){
     var s=Volatile.Read(ref current);
     var f=read?.Invoke();
-    if(f is not {Rows.Count:>0}||s is null||f.Epoch!=s.Epoch||
+    if(f is null||s is null||f.Epoch!=s.Epoch||
        actualTrader?.GetValue(__instance) is not CharacterId who||who!=f.Seller)return;
+    // Meitou 0.36 publishes completed world tick T as UI snapshot T+1.
+    // Accept that exact transition only, never a generic age allowance.
+    if(badges&&__state is {} captured&&captured.Tick>0&&captured.Tick-1==f.MeasuredTick&&
+       ReferenceEquals(captured,Snapshot(__instance))&&captured.Trade is {} trade&&
+       trade.Trader==f.Seller&&trade.Customer==f.Buyer&&ReferenceEquals(s,Volatile.Read(ref current)))
+       PaintBadges(__0,trade,f,s,captured.Tick);
+    if(!footer||f.Rows.Count==0)return;
     const string name="leb-catalog-native-readonly-footer";
     if(__0.Any(c=>c.Name==name))return;
     var arrange=__0.FirstOrDefault(c=>c.Enabled&&c.Name=="ArrangeButton");
@@ -87,5 +106,26 @@ internal static class ManagedCatalogNativeFooter
           new Vector4(.10f,.17f,.20f,.9f),TextColour:new(.72f,1f,.9f,1f),Pickable:false));
     var witness=(f.Seller,f.Epoch,f.Generation);
     if(last!=witness){last=witness;log?.Invoke($"CONNECTED_CATALOG_NATIVE displayed=True rows={f.Rows.Count} firstPhysical={row.Units} readOnly=True");}
+  }
+  static void PaintBadges(List<UiControl> controls,TradeView trade,WarehouseCatalogPublisher.Frame frame,Session exact,long uiTick){
+    if(frame.Merged is not {Count:>0} rows||trade.Stock.Count>2048)return;
+    foreach(var item in rows){
+      var expected=item.NativeRow;
+      var native=trade.Stock.Where(x=>x.Index==expected.Index).Take(2).ToArray();
+      if(native is not [var live]||live.Token!=expected.Token||live!=expected)continue;
+      string token=expected.Index.ToString(CultureInfo.InvariantCulture);
+      string cellName="trade-item-"+token;
+      var cells=controls.Where(c=>c.Enabled&&c.Name==cellName&&
+          c.Properties.TryGetValue("TradeItem",out var text)&&text==token).Take(2).ToArray();
+      if(cells is not [var cell]||cell.Bounds.Width<=0||cell.Bounds.Height<=0||
+         !ReferenceEquals(exact,Volatile.Read(ref current)))continue;
+      string name=cellName+"-leb-stock-readonly";
+      if(controls.Any(x=>x.Name==name))continue;
+      controls.Add(new(name,"TextBox",cell.Bounds,$"{item.Shelf}+{item.Depot}={item.Shelf+item.Depot}","","",true,
+          new Dictionary<string,string>{{"TextAlign","Left Top"},{"FontName","Kenshi_StandardFont_Medium"}},Vector4.Zero,
+          TextColour:new(.5f,1f,.87f,1f),Pickable:false,TextScale:cell.TextScale,Clip:cell.Clip));
+      var key=(frame.Epoch,frame.Generation);
+      if(lastBadge!=key){lastBadge=key;log?.Invoke($"CONNECTED_MERGED_NATIVE epoch={frame.Epoch} tick={frame.MeasuredTick} uiTick={uiTick} seller={frame.Seller} row={expected.Index} shelf={item.Shelf} depot={item.Depot} readOnly=True");}
+    }
   }
 }
