@@ -365,3 +365,5 @@ M30: черновая офлайн-сборка tracked 8cfa787, три файл
 M20 open-only нативный факт: Squin 6×51, нативная итоговая строка 306; Admag 3×52, строка 156. Оба окна измерены дважды, физика/кошельки неизменны, 0 торговых событий и по 75/206 файлов без изменений.
 
 M24 positive non-army: The Hub t14402, 4 игровых часа, 13 092 скана, 4231 естественных снижений Hunger при Fed=0 до/после, 0 смен AI. Оригинал и копия 21 файл неизменны, stderr пуст.
+
+M12+M20 actual product: Admag exact active barrel/unknown live одновременно с native shelf 3@52; 2 archive do not appear in connected-warehouse. 3 loaded, 206 файлов без изменений, 0 покупок.
