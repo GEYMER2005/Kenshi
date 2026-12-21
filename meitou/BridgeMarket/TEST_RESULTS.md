@@ -369,3 +369,5 @@ M24 positive non-army: The Hub t14402, 4 игровых часа, 13 092 ска�
 M12+M20 actual product: Admag exact active barrel/unknown live одновременно с native shelf 3@52; 2 archive do not appear in connected-warehouse. 3 loaded, 206 файлов без изменений, 0 покупок.
 
 M12: повтор после правки текста реально возвращает neutral warehouse unknown при уже открытом native окне, не 0 и не offer. Release +24/1447 без действий; отдельное игровое наблюдение не переписало ни один из 206 файлов.
+
+M26: отдельная нативная 0.39 копия запустила реальный новый Wanderer только с данными Moisture Farming, 55 159 записей, 1 loaded/0 проблем, state save=null, штатный quit. Ноль сохранений, открытий 0.36 продукта или иных code mods.
