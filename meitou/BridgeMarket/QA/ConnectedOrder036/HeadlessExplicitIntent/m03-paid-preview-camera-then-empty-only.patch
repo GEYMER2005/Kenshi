@@ -1,0 +1,158 @@
+diff --git a/meitou/ConnectedOrder036/ExplicitPickerHeadlessDriverQa.cs b/meitou/ConnectedOrder036/ExplicitPickerHeadlessDriverQa.cs
+index a4c62c5..91a58a1 100644
+--- a/meitou/ConnectedOrder036/ExplicitPickerHeadlessDriverQa.cs
++++ b/meitou/ConnectedOrder036/ExplicitPickerHeadlessDriverQa.cs
+@@ -23 +23,2 @@ internal static class ExplicitPickerHeadlessDriverQa
+-    sealed record MessageScope(bool Split,SeparateModal? Confirm,bool Entered);
++    sealed record MessageScope(bool Split,SeparateModal? Confirm,bool Entered,string? Widget=null,bool Faithful=false);
++    sealed record PassivePreview(NativeShelfLiveSampler.RenderedIdentity Row,NativeShelfLiveSampler.CurrentPhysical Before,object Frontend);
+@@ -31 +32,2 @@ internal static class ExplicitPickerHeadlessDriverQa
+-    static bool allowIdempotentYesView;
++    static PassivePreview? passivePreview;
++    static int cameraFinalized;
+@@ -89 +90,0 @@ internal static class ExplicitPickerHeadlessDriverQa
+-        allowIdempotentYesView=false;
+@@ -93 +94 @@ internal static class ExplicitPickerHeadlessDriverQa
+-        c.Log($"QA_EXPLICIT_PICKER_MODE yesIntentOnly={withYes} idempotentYesView={allowIdempotentYesView} noCommand=True");
++        c.Log($"QA_EXPLICIT_PICKER_MODE yesIntentOnly={withYes} passiveCameraThenEmpty=True noCommand=True");
+@@ -125 +126 @@ internal static class ExplicitPickerHeadlessDriverQa
+-                    __state=new(false,own,false); // cancellation only, never authority
++                    __state=new(false,own,false,which,faithful); // cancellation only, never authority
+@@ -129 +130 @@ internal static class ExplicitPickerHeadlessDriverQa
+-                __state=new(false,own,proof);
++                __state=new(false,own,proof,which,faithful);
+@@ -142,0 +144,17 @@ internal static class ExplicitPickerHeadlessDriverQa
++                bool removed=pending?.GetValue(__instance) is null;
++                Interlocked.CompareExchange(ref ownedYes,null,owned);
++                var quote=Interlocked.Exchange(ref offeredYes,null);
++                var sample=serialBefore;serialBefore=null;
++                Interlocked.Exchange(ref qa,null)?.Close();
++                picker?.Clear();
++                log?.Invoke($"QA_PAID_DIALOG replyYes={yes} pendingRemoved={removed} witnessDiscarded={yes} noCommand=True noPayment=True");
++                if(!yes||!removed||quote is null||sample is null){
++                    bool actualNo=__state.Widget=="ButtonB"&&__state.Faithful&&removed&&__runOriginal&&__exception is null;
++                    log?.Invoke($"QA_PAID_DIALOG_NEGATIVE exactNo={actualNo} widget={__state.Widget??"unknown"} noFollowUp=True noIntent=True noCommand=True noPayment=True");
++                    Volatile.Write(ref ended,true);
++                    Close("paid-preview-negative");
++                    return;
++                }
++                // The Witness, Quote/Prompt and picker are gone. Only observed
++                // stock facts and an emitted row identity survive.
++                Interlocked.Exchange(ref passivePreview,new(quote.Row,sample,owned.Frontend));
+@@ -145,3 +163 @@ internal static class ExplicitPickerHeadlessDriverQa
+-                Interlocked.CompareExchange(ref ownedYes,null,owned);
+-                log?.Invoke($"QA_PAID_DIALOG replyYes={yes} pendingRemoved={pending?.GetValue(__instance) is null} witnessDiscarded={yes} noCommand=True noPayment=True");
+-                                return;
++                return;
+@@ -248 +264,7 @@ internal static class ExplicitPickerHeadlessDriverQa
+-    internal static bool TryKeepSeparateYesAcrossExactIdempotentView(TradeSystem trade,World w,bool exactIdempotent)
++    static bool ReadPreviewUnchanged(TradeSystem trade,World w)
++    {
++        return Volatile.Read(ref passivePreview) is {} p&&pending?.GetValue(p.Frontend) is null&&
++            sampler?.ReadMountedCurrent(w,trade,p.Row).Observed is {} after&&after.ObservedWorldTick==w.Tick&&
++            NativeShelfLiveSampler.SameObservedPhysical(p.Before,after);
++    }
++    internal static bool TryBeginPassiveCamera(TradeSystem trade,World w)
+@@ -250,2 +272 @@ internal static class ExplicitPickerHeadlessDriverQa
+-        if(!allowIdempotentYesView||!exactIdempotent||!PostedSeparateYes||
+-           Interlocked.Read(ref yesViewCarryTick)>=0||true)return false;
++        if(!PostedSeparateYes||Interlocked.Read(ref yesViewCarryTick)>=0||!ReadPreviewUnchanged(trade,w))return false;
+@@ -254 +275,11 @@ internal static class ExplicitPickerHeadlessDriverQa
+-    internal static void FirstNormalAfterSeparateYes(TradeSystem trade,World w,bool empty,string detail)
++    internal static bool FinishPassiveCamera(TradeSystem trade,World w)=>
++        PostedSeparateYes&&Interlocked.Read(ref yesViewCarryTick)==w.Tick&&ReadPreviewUnchanged(trade,w)&&
++        Interlocked.CompareExchange(ref cameraFinalized,1,0)==0;
++    internal static void RefusePassivePreview(World w,string detail)
++    {
++        if(Interlocked.CompareExchange(ref postedYes,0,1)!=1)return;
++        log?.Invoke($"QA_PAID_DIALOG_REFUSED tick={w.Tick} {detail} witnessAlreadyDiscarded=True noIntent=True noCommand=True noPayment=True");
++        Volatile.Write(ref ended,true);
++        Close("paid-preview-passive-denied");
++    }
++    internal static void FirstEmptyAfterPassiveCamera(TradeSystem trade,World w)
+@@ -255,0 +287,6 @@ internal static class ExplicitPickerHeadlessDriverQa
++        if(!PostedSeparateYes)return;
++        long cameraTick=Interlocked.Read(ref yesViewCarryTick);
++        if(cameraTick<0||Volatile.Read(ref cameraFinalized)!=1||w.Tick-cameraTick!=1){
++            RefusePassivePreview(w,$"reason=missing-or-not-immediately-prior-camera cameraTick={cameraTick} finalized={Volatile.Read(ref cameraFinalized)}");
++            return;
++        }
+@@ -258,4 +295,3 @@ internal static class ExplicitPickerHeadlessDriverQa
+-            bool same=Volatile.Read(ref offeredYes) is {} q&&serialBefore is {} prior&&
+-                sampler?.ReadMountedCurrent(w,trade,q.Row).Observed is {} after&&after.ObservedWorldTick==w.Tick&&
+-                NativeShelfLiveSampler.SameObservedPhysical(prior,after);
+-            log?.Invoke($"QA_PAID_DIALOG_END sourceAndPursesUnchanged={same} originalBatchEmpty={empty} noCommand=True noPayment=True noIntent=True");
++            bool same=ReadPreviewUnchanged(trade,w);
++            log?.Invoke($"QA_PAID_DIALOG_END tick={w.Tick} cameraTick={cameraTick} sourceAndPursesUnchanged={same} originalBatchEmpty=True cameraOriginalVerified=True witnessAlreadyDiscarded=True noCommand=True noPayment=True noIntent=True");
++        }finally{
+@@ -263 +299,2 @@ internal static class ExplicitPickerHeadlessDriverQa
+-                    }finally{Close("separate-qa-first-normal-consumed");}
++            Close("paid-preview-passive-first-empty");
++        }
+@@ -268 +305 @@ internal static class ExplicitPickerHeadlessDriverQa
+-        Volatile.Write(ref offeredYes,null);Volatile.Write(ref ownedYes,null);Volatile.Write(ref postedYes,0);Volatile.Write(ref openingYes,0);Interlocked.Exchange(ref yesViewCarryTick,-1);
++        Volatile.Write(ref offeredYes,null);Volatile.Write(ref ownedYes,null);Volatile.Write(ref postedYes,0);Volatile.Write(ref openingYes,0);Interlocked.Exchange(ref yesViewCarryTick,-1);Volatile.Write(ref cameraFinalized,0);Volatile.Write(ref passivePreview,null);
+diff --git a/meitou/ConnectedOrder036/NativeMountedPrefixWitness.cs b/meitou/ConnectedOrder036/NativeMountedPrefixWitness.cs
+index 96bfd16..f20cc0c 100644
+--- a/meitou/ConnectedOrder036/NativeMountedPrefixWitness.cs
++++ b/meitou/ConnectedOrder036/NativeMountedPrefixWitness.cs
+@@ -25,0 +26,2 @@ internal sealed class NativeMountedPrefixWitness(string save,NativeShelfLiveSamp
++   sealed record PassiveCamera(Frame Normal,TradeSystem Trade,IReadOnlyList<SimCommand> Original,SimCommand[] Order,CameraViewCommand Entry);
++   [ThreadStatic]static PassiveCamera? passiveCamera;
+@@ -99 +101 @@ internal sealed class NativeMountedPrefixWitness(string save,NativeShelfLiveSamp
+-         if(normal is not null||pending is not null||!h.Exclusive()){h.Fail("normal-bracket-nested-or-patch-order");return;}
++         if(normal is not null||pending is not null||passiveCamera is not null||!h.Exclusive()){h.Fail("normal-bracket-nested-or-patch-order");return;}
+@@ -107 +109,2 @@ internal sealed class NativeMountedPrefixWitness(string save,NativeShelfLiveSamp
+-         pending=null;normal=null;
++         if(passiveCamera is {} lost)ExplicitPickerHeadlessDriverQa.RefusePassivePreview(lost.Normal.World,"reason=missing-camera-finalizer");
++         passiveCamera=null;pending=null;normal=null;
+@@ -133,0 +137 @@ internal sealed class NativeMountedPrefixWitness(string save,NativeShelfLiveSamp
++            if(batch.Count==0){ExplicitPickerHeadlessDriverQa.FirstEmptyAfterPassiveCamera(trade,w);return;}
+@@ -138,4 +142,3 @@ internal sealed class NativeMountedPrefixWitness(string save,NativeShelfLiveSamp
+-            var entry=n.ViewAtRunInputsEntry is {} pre?Payload(pre):((int,int,int,int,int,int,int,int,int,int)?)null;
+-            var atTrade=w.View is CameraViewCommand current?Payload(current):((int,int,int,int,int,int,int,int,int,int)?)null;
+-            bool exactIdempotent=batch.Count is >=1 and <=64&&observed.Length==batch.Count&&
+-                w.Players.Seats.Count==1&&!w.PerPlayerVendorCats&&entry is {} e&&atTrade is {} t&&e==t&&
++            bool exact=batch.Count is >=1 and <=64&&observed.Length==batch.Count&&
++                w.Players.Seats.Count==1&&!w.PerPlayerVendorCats&&n.ViewAtRunInputsEntry is {} entry&&
++                w.View is CameraViewCommand current&&Payload(entry)==Payload(current)&&
+@@ -143,3 +146,4 @@ internal sealed class NativeMountedPrefixWitness(string save,NativeShelfLiveSamp
+-                    Payload((CameraViewCommand)x)==e&&Payload((CameraViewCommand)x)==t);
+-            if(exactIdempotent&&ExplicitPickerHeadlessDriverQa.TryKeepSeparateYesAcrossExactIdempotentView(trade,w,true)){
+-                h.trace($"QA_EXPLICIT_PICKER_YES_IDEMPOTENT_VIEW tick={w.Tick} size={batch.Count} complete=True classes={classes} seats={seats} bothViewsBitSame=True exactPhysical=True originalUnchanged=True noIntent=True noCommand=True");
++                    Payload((CameraViewCommand)x)==Payload(entry)&&Payload((CameraViewCommand)x)==Payload(current));
++            if(exact&&passiveCamera is null&&n.ViewAtRunInputsEntry is {} sameEntry&&
++               ExplicitPickerHeadlessDriverQa.TryBeginPassiveCamera(trade,w)){
++                passiveCamera=new(n,trade,batch,observed,sameEntry);
+@@ -148,2 +152,2 @@ internal sealed class NativeMountedPrefixWitness(string save,NativeShelfLiveSamp
+-            ExplicitPickerHeadlessDriverQa.FirstNormalAfterSeparateYes(trade,w,batch.Count==0,
+-                $"size={batch.Count} complete={observed.Length==batch.Count} classes={classes} seats={seats} exactIdempotent={exactIdempotent} entryKnown={entry.HasValue} atTradeKnown={atTrade.HasValue}");
++            ExplicitPickerHeadlessDriverQa.RefusePassivePreview(w,
++                $"reason=camera-package-or-source size={batch.Count} complete={observed.Length==batch.Count} classes={classes} seats={seats} exactIdempotent={exact}");
+@@ -188,0 +193,17 @@ internal sealed class NativeMountedPrefixWitness(string save,NativeShelfLiveSamp
++   internal static void After(TradeSystem trade,World w,IReadOnlyList<SimCommand> batch,bool ran,Exception? failure)
++   {
++      if(passiveCamera is not {} camera||installed is not {} h)return;
++      passiveCamera=null;
++      try{
++         if(!ran||failure is not null||normal is not {} n||!ReferenceEquals(n,camera.Normal)||
++            !InFrame(n,w,trade)||!h.Exclusive()||!ReferenceEquals(trade,camera.Trade)||
++            !ReferenceEquals(batch,camera.Original)||batch.Count!=camera.Order.Length||
++            !batch.SequenceEqual(camera.Order,ReferenceEqualityComparer.Instance)||
++            w.View is not CameraViewCommand after||Payload(camera.Entry)!=Payload(after)||
++            !ExplicitPickerHeadlessDriverQa.FinishPassiveCamera(trade,w)){
++            ExplicitPickerHeadlessDriverQa.RefusePassivePreview(w,"reason=camera-original-view-or-physical-mismatch");
++            return;
++         }
++         h.trace($"QA_PAID_DIALOG_PASSIVE_CAMERA tick={w.Tick} size={batch.Count} sameOriginalListAndOrder=True originalRan=True bothViewsBitSame=True physicalUnchanged=True witnessAlreadyDiscarded=True noIntent=True noCommand=True noPayment=True");
++      }catch(Exception e){ExplicitPickerHeadlessDriverQa.RefusePassivePreview(w,"reason=camera-finalizer-"+e.GetBaseException().GetType().Name);}
++   }
+diff --git a/meitou/ConnectedOrder036/NativeShelfPurchaseReceipt.cs b/meitou/ConnectedOrder036/NativeShelfPurchaseReceipt.cs
+index b0f2e8e..f6453e4 100644
+--- a/meitou/ConnectedOrder036/NativeShelfPurchaseReceipt.cs
++++ b/meitou/ConnectedOrder036/NativeShelfPurchaseReceipt.cs
+@@ -101,2 +101,2 @@ internal sealed class NativeShelfPurchaseReceipt:ITickSystem,ITradeObserver
+-    static Exception? AfterInput(TradeSystem __instance,World __0,object? __state,Exception? __exception)
+-        =>EndObservation(__instance,__0,__state,__exception);
++    static Exception? AfterInput(TradeSystem __instance,World __0,IReadOnlyList<SimCommand> __1,object? __state,bool __runOriginal,Exception? __exception)
++        { var outcome=EndObservation(__instance,__0,__state,__exception);NativeMountedPrefixWitness.After(__instance,__0,__1,__runOriginal,__exception);return outcome; }
