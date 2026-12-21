@@ -371,3 +371,5 @@ M12+M20 actual product: Admag exact active barrel/unknown live одноврем�
 M12: повтор после правки текста реально возвращает neutral warehouse unknown при уже открытом native окне, не 0 и не offer. Release +24/1447 без действий; отдельное игровое наблюдение не переписало ни один из 206 файлов.
 
 M26: отдельная нативная 0.39 копия запустила реальный новый Wanderer только с данными Moisture Farming, 55 159 записей, 1 loaded/0 проблем, state save=null, штатный quit. Ноль сохранений, открытий 0.36 продукта или иных code mods.
+
+M12 actual known zero: на t0 неактивная точная Water Tower unknown, затем t30–3000 100 живых замеров строгого helper Exact, 0 cells/0 units, неверный владелец и алиас без доступа, 7 исходных файлов и копий совпали.
