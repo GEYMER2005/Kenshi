@@ -383,3 +383,5 @@ CE5F actual configured release: t156 A/B уже due, оба Fills=1, физик�
 M07 exact own-native: t241 одна проверенная команда Slot -1 Count1, источник 1→0, main 0→1, та же ссылка и полный вариант, кошелёк0/остальные предметы неизменны; все107 файлов совпали.
 
 M28 actual fault isolation: duplicate Schema periodic disabled with expected InvalidDataException; actual read-only catalogue registered, Admag native view 3@52 total156 and 0 trades continued. All206 unchanged. Not post-debit or cold save recovery.
+
+M15 native cold QA: t1200/1230 exact 5090 и MissionTarget прежнего живого владельца, кошельки 3525/0 и custody без дрейфа; два действительно прочитанных пустых Queue/Jobs, 67 файлов совпали. Не замена и не миграция.
