@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
+using Meitou.Data.World;
+using Meitou.Simulation.Production;
 using System.Security.Cryptography;
 using Meitou.Modding;
 using Meitou.Simulation;
@@ -52,7 +55,8 @@ public sealed class M17PassiveFarm : IMod
         readonly Dictionary<string,Sample> last=new(StringComparer.Ordinal);
         long nextTick;
         string? lastEmpty;
-        sealed record InputEvent(World World,long Tick,string Site,int Owner,string Item,float Amount,bool Indoors,bool? WetPositive);
+        string? lastRiceweedScope;
+        sealed record InputEvent(World World,long Tick,string Site,int Owner,string Item,float Amount,bool Indoors,bool? WetPositive,bool TownWork);
         readonly List<InputEvent> inputEvents=new(32);
         long eventTick=-1;
         World? eventWorld;
@@ -60,16 +64,81 @@ public sealed class M17PassiveFarm : IMod
         bool Scoped(World w)=>w.Settings.Server is null&&w.Players.Seats.Count==1&&!w.PerPlayerVendorCats&&
             w.Start.Kind==WorldStartKind.Load&&string.Equals(w.Start.SaveFolder,save,
                 OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal);
+        const string TownPrefix="townwork:";
+        sealed record TownBinding(string Key,string Record,int Town,int Owner,string OwnerRecord,Machine Machine);
+        string? townBarrier;
+        TownBinding? BindTown(World w,string key,out string barrier)
+        {
+            if(w.SystemOf<PopulationSystem>() is not {} p||w.SystemOf<ProductionSystem>() is not {} production||
+                w.ActiveZones is not {} active||w.LoadedZones is not {} loaded)
+            {barrier="native-systems-or-zones-unknown";return null;}
+            var rows=(from t in p.Data.Sites from h in t.Buildings where h.Key==key select (Town:t,Place:h)).Take(2).ToArray();
+            if(rows is not [var row]){barrier=rows.Length==0?"authored-key-absent":"authored-key-ambiguous";return null;}
+            var (town,place)=row;
+            if(p.StatusOf(town.Index).ToString()!="Loaded"){barrier="authored-town-not-loaded";return null;}
+            if(!active.Contains(place.Zone)||!loaded.Contains(place.Zone)){barrier="authored-zone-not-active-and-loaded";return null;}
+            if(w.Fixtures.IsDestroyed(place)){barrier="authored-building-destroyed";return null;}
+            int owner=p.Data.LevelOwnerOf(place,p.Data.FactionOfSite(town.Index));
+            var ownerRecord=p.Data.FactionId(owner);
+            if(owner<0||owner==w.Player.Faction||ownerRecord is not {Length:>0}){barrier="authored-npc-owner-unknown-or-player";return null;}
+            string machineKey=TownPrefix+key;
+            if(w.Machines.Find(machineKey) is not {} m){barrier="authored-only-exact-townwork-machine-absent";return null;}
+            if(m.Site!=machineKey||m.Data.Id!=place.BuildingId||m.ShopStock||w.Machines.Find(key) is not null)
+            {barrier="townwork-site-record-shop-or-plain-alias-mismatch";return null;}
+            if(!float.IsFinite(m.Position.X)||!float.IsFinite(place.Position.X)||!float.IsFinite(place.Position.Y)||!float.IsFinite(place.Position.Z)||!float.IsFinite(m.Position.Y)||!float.IsFinite(m.Position.Z)||
+                Vector3.DistanceSquared(m.Position,place.Position)>0.25f||WorldLayout.ZoneOf(m.Position.X,m.Position.Z)!=place.Zone)
+            {barrier="townwork-position-mismatch";return null;}
+            if(production.OwnTownMachineOf(w,key,owner)!=machineKey){barrier="native-townwork-owner-binding-unconfirmed";return null;}
+            if(m.Farm is null||m.Data.Farm is null){barrier="exact-machine-not-native-farm";return null;}
+            barrier="bound";
+            return new(key,place.BuildingId,town.Index,owner,ownerRecord,m);
+        }
+        void SampleTown(World w,string focusKey)
+        {
+            var b=BindTown(w,focusKey[TownPrefix.Length..],out string barrier);
+            if(b is null||b.Machine.Farm is not {} f||!float.IsFinite(f.Growth))
+            {
+                if(b is not null)barrier="invalid-native-farm-state";
+                last.Remove(focusKey);
+                if(barrier!=townBarrier)log($"M17_NATIVE_TOWN_FARM_UNKNOWN tick={w.Tick} machineSite={focusKey} reason={barrier} stock=unknown passive=True");
+                townBarrier=barrier;
+                return;
+            }
+            townBarrier=null;
+            var m=b.Machine;
+            var inputs=m.Inputs.Select((x,i)=>FormattableString.Invariant($"{i}:{x.Item}:{x.Count}+{x.Level:R}"));
+            var wetness=w.Weather?.At(m.Position.X,m.Position.Z)?.Wetness;
+            string wet=wetness is { } v&&float.IsFinite(v)?FormattableString.Invariant($"{v:R}"):"unknown";
+            bool? wetGate=m.Inputs.Length==0||m.Indoors?false:wetness is {} n&&float.IsFinite(n)?n>0:null;
+            var o=m.Output;
+            var s=new Sample(f.Growth,f.Status.ToString(),o?.Recipe.Item,o?.Count,b.Owner,m,m);
+            bool same=last.TryGetValue(focusKey,out var prior)&&ReferenceEquals(prior.Machine,m)&&prior.Owner==b.Owner&&prior.Product==s.Product;
+            string before=same?FormattableString.Invariant($"priorGrowth={prior!.Growth:R} priorStatus={prior.Status} priorOutput={prior.Output?.ToString()??"unknown"}"):"priorGrowth=unknown priorStatus=unknown priorOutput=unknown";
+            log(FormattableString.Invariant($"M17_NATIVE_TOWN_FARM tick={w.Tick} kind=TownWork authoredSite={b.Key} machineSite={focusKey} nativeRecord={b.Record} town={b.Town} ownerIndex={b.Owner} ownerRecord={b.OwnerRecord} exactNativeOwner=True active=True loaded=True growth={s.Growth:R} status={s.Status} inputs=[{string.Join(",",inputs)}] indoors={m.Indoors} weatherWetness={wet} nativeWetnessGate={wetGate?.ToString()??"unknown"} outputRecord={s.Product??"unknown"} outputUnits={s.Output?.ToString()??"unknown"} {before} waterProvenance=unknown rainEvent=unknown harvestCause=unknown passive=True"));
+            last[focusKey]=s;
+        }
         public void ItemUsedUp(World w,in ItemUsed used)
         {
             // Callback is synchronous with the native draw; bind against that live tick,
             // not an object matched later by name. Exact site opt-in is required for events.
             if(focus is null||used.Kind!=ItemUseKind.MachineInput||!float.IsFinite(used.Amount)||used.Amount<=0||
-                !used.User.IsNone||!string.Equals(used.Site,focus,StringComparison.Ordinal)||!Scoped(w)||
-                w.Buildings.Find(focus) is not {Complete:true,Destroyed:false,Stowed:false} b||b.Id!=focus||
-                w.ActiveZones?.Contains(b.Zone)!=true||w.LoadedZones?.Contains(b.Zone)!=true||
-                w.Machines.Find(focus) is not {Farm:{}} m||m.Site!=focus||m.Data.Farm is null||m.Data.Id!=b.Record||
-                w.SystemOf<PopulationSystem>()?.Data is not {} p||string.IsNullOrEmpty(p.FactionId(b.Owner)))return;
+                !used.User.IsNone||!string.Equals(used.Site,focus,StringComparison.Ordinal)||!Scoped(w))return;
+            Machine m;
+            int owner;
+            bool townWork=focus.StartsWith(TownPrefix,StringComparison.Ordinal);
+            if(townWork)
+            {
+                if(BindTown(w,focus[TownPrefix.Length..],out _) is not {} town)return;
+                m=town.Machine;owner=town.Owner;
+            }
+            else
+            {
+                if(w.Buildings.Find(focus) is not {Complete:true,Destroyed:false,Stowed:false} b||b.Id!=focus||
+                    w.ActiveZones?.Contains(b.Zone)!=true||w.LoadedZones?.Contains(b.Zone)!=true||
+                    w.Machines.Find(focus) is not {Farm:{}} ordinary||ordinary.Site!=focus||ordinary.Data.Farm is null||ordinary.Data.Id!=b.Record||
+                    w.SystemOf<PopulationSystem>()?.Data is not {} p||string.IsNullOrEmpty(p.FactionId(b.Owner)))return;
+                m=ordinary;owner=b.Owner;
+            }
             string item=used.Record;
             if(string.IsNullOrWhiteSpace(item)||!m.Inputs.Any(x=>x.Item==item))return;
             if(!ReferenceEquals(eventWorld,w)||eventTick!=w.Tick)
@@ -81,7 +150,7 @@ public sealed class M17PassiveFarm : IMod
             if(inputEvents.Count>=32){if(omitted<int.MaxValue)omitted++;return;}
             var wetness=w.Weather?.At(m.Position.X,m.Position.Z)?.Wetness;
             bool? wet=wetness is { } v&&float.IsFinite(v)?v>0:null;
-            inputEvents.Add(new(w,w.Tick,b.Id,b.Owner,item,used.Amount,m.Indoors,wet));
+            inputEvents.Add(new(w,w.Tick,focus,owner,item,used.Amount,m.Indoors,wet,townWork));
         }
         void Flush(World? w)
         {
@@ -90,7 +159,7 @@ public sealed class M17PassiveFarm : IMod
                 foreach(var e in inputEvents)
                 {
                     if(!ReferenceEquals(e.World,w)||e.Tick!=eventTick)continue;
-                    log(FormattableString.Invariant($"M17_NATIVE_MACHINE_INPUT tick={e.Tick} site={e.Site} ownerIndex={e.Owner} item={e.Item} amount={e.Amount:R} indoors={e.Indoors} wetnessPositive={e.WetPositive?.ToString()??"unknown"} attribution=native_input_stock_only waterProvenance=unknown rainEvent=unknown passive=True"));
+                    log(FormattableString.Invariant($"M17_NATIVE_MACHINE_INPUT tick={e.Tick} site={e.Site} kind={(e.TownWork?"TownWork":"BuildSite")} ownerIndex={e.Owner} item={e.Item} amount={e.Amount:R} indoors={e.Indoors} wetnessPositive={e.WetPositive?.ToString()??"unknown"} attribution=native_input_stock_only waterProvenance=unknown rainEvent=unknown passive=True"));
                 }
                 if(omitted>0)log(FormattableString.Invariant($"M17_NATIVE_MACHINE_INPUT_UNKNOWN tick={eventTick} omitted={omitted} reason=buffer_cap passive=True"));
             }
@@ -104,6 +173,12 @@ public sealed class M17PassiveFarm : IMod
                 w.ActiveZones is not {} active||w.LoadedZones is not {} loaded||
                 w.SystemOf<PopulationSystem>()?.Data is not {} population)return;
             nextTick=w.Tick+300;
+            if(focus=="townwork:18.39:717-rebirth-INGAME"){
+                var expectedZone=WorldLayout.ZoneOf(-62152.21f,33946.85f);
+                string here=$"zoneLoaded={loaded.Contains(expectedZone)} zoneActive={active.Contains(expectedZone)} buildSite={(w.Buildings.Find("18.39:717-rebirth-INGAME") is null?"absent":"present")} exactTownWorkMachine={(w.Machines.Find(focus) is null?"absent":"present")}";
+                if(lastRiceweedScope!=here){log($"M17_RICEWEED_TOWN_SCOPE tick={w.Tick} exactSite={focus} {here} passive=True");lastRiceweedScope=here;}
+            }
+            if(focus is not null&&focus.StartsWith(TownPrefix,StringComparison.Ordinal)){SampleTown(w,focus);return;}
             var seen=new HashSet<string>(StringComparer.Ordinal);
             int overflow=0;
             foreach(var b in w.Buildings.All)
@@ -128,7 +203,7 @@ public sealed class M17PassiveFarm : IMod
                 bool? nativeWetnessGate=m.Inputs.Length==0||m.Indoors?false:wetness is { } n&&float.IsFinite(n)?n>0:null;
                 var owner=population.FactionId(b.Owner);
                 var site=new Sample(f.Growth,status,output?.Recipe.Item,output?.Count,b.Owner,b,m);
-                log(FormattableString.Invariant($"M17_NATIVE_FARM tick={w.Tick} site={b.Id} nativeRecord={b.Record} ownerIndex={b.Owner} ownerRecord={owner??"unknown"} town={b.TownSiteIndex} nativeFarm=True active=True loaded=True growth={f.Growth:R} status={status} inputs=[{string.Join(",",water)}] waterProvenance=unknown indoors={m.Indoors} weatherWetness={wet} nativeWetnessGate={nativeWetnessGate?.ToString()??"unknown"} rainEvent=unknown outputRecord={site.Product??"unknown"} outputUnits={site.Output?.ToString()??"unknown"} {transition} harvestCause=unknown passive=True"));
+                log(FormattableString.Invariant($"M17_NATIVE_FARM tick={w.Tick} kind=BuildSite site={b.Id} nativeRecord={b.Record} ownerIndex={b.Owner} ownerRecord={owner??"unknown"} town={b.TownSiteIndex} nativeFarm=True active=True loaded=True growth={f.Growth:R} status={status} inputs=[{string.Join(",",water)}] waterProvenance=unknown indoors={m.Indoors} weatherWetness={wet} nativeWetnessGate={nativeWetnessGate?.ToString()??"unknown"} rainEvent=unknown outputRecord={site.Product??"unknown"} outputUnits={site.Output?.ToString()??"unknown"} {transition} harvestCause=unknown passive=True"));
                 last[b.Id]=site;
             }
             foreach(var vanished in last.Keys.Where(k=>!seen.Contains(k)).ToArray())last.Remove(vanished);
