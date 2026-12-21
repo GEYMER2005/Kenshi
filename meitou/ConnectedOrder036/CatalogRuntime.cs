@@ -6,19 +6,20 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
+using HarmonyLib;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Trading;
 
 namespace LivingEconomyBridge.ConnectedOrder;
 
-/// Opt-in read-only runtime integration. It does not patch UI, make reservations,
+/// Opt-in read-only runtime integration. Its optional native footer does not make reservations,
 /// generate stock or charge. Only the currently open licensed trade is published.
 internal static class CatalogRuntime
 {
     internal const string ConfigName="connected-order-catalog.json";
     sealed record Licence(string Business,string CounterKey,string OwnerRecord,string[] WarehouseSites,string[]? EscrowSites);
-    sealed record Config(int Schema,string SaveFolder,bool AllowBasePrices,Licence[] Businesses);
+    sealed record Config(int Schema,string SaveFolder,bool AllowBasePrices,Licence[] Businesses,bool ShowReadOnlyNativeFooter=false);
     static bool Key(string? x)=>x is {Length:>0 and <=200}&&x==x.Trim()&&!x.Any(char.IsControl);
     static ManagedBusinessStock.Authority? Authorize(Licence r)
     {
@@ -49,27 +50,32 @@ internal static class CatalogRuntime
             if(scopes.Any(x=>x is null)||scopes.Select(x=>x!.CounterKey).Distinct(StringComparer.Ordinal).Count()!=scopes.Length||
                scopes.Select(x=>x!.Business).Distinct(StringComparer.Ordinal).Count()!=scopes.Length)
                 throw new InvalidDataException("invalid or duplicate business catalogue scope");
-            var runtime=new Observer(save,scopes.Select(x=>x!).ToDictionary(x=>x.CounterKey,StringComparer.Ordinal));
+            var exact=scopes.Select(x=>x!).ToArray();
+            if(!CatalogScopeSet.Valid(exact))throw new InvalidDataException("physical site reused across catalogue licences");
+            var runtime=new Observer(save,exact.ToDictionary(x=>x.CounterKey,StringComparer.Ordinal),cfg.ShowReadOnlyNativeFooter);
+            if(cfg.ShowReadOnlyNativeFooter&&!ManagedCatalogNativeFooter.Install(c,runtime.Current))
+                throw new InvalidDataException("native catalogue footer API unsupported");
             c.AddSystem("connected-warehouse-readonly",_=>runtime,SystemAnchor.End);
             c.AddConsoleCommand("connected-warehouse","connected-warehouse [page]",
                 "Read the current licensed trade's physical warehouse catalogue at base Meitou prices; never orders anything.",
                 context=>runtime.Read(context.Arguments));
             c.Log($"CONNECTED_WAREHOUSE registered read-only; businesses={scopes.Length}; no orders or debits.");
         }
-        catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
+        catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException or HarmonyException)
         {c.LogError("CONNECTED_WAREHOUSE disabled: "+e.GetType().Name);}
     }
-    sealed class Observer(string save,IReadOnlyDictionary<string,ManagedBusinessStock.Authority> licences):ITickSystem
+    sealed class Observer(string save,IReadOnlyDictionary<string,ManagedBusinessStock.Authority> licences,bool nativeFooter):ITickSystem
     {
        readonly WarehouseCatalogPublisher catalogue=new();
        WarehouseCatalogPublisher.Frame? published;
        CharacterId buyer,seller;
        string? counter;
        long epoch;
+       internal WarehouseCatalogPublisher.Frame? Current()=>Volatile.Read(ref published);
        void Clear(){counter=null;catalogue.Invalidate();Volatile.Write(ref published,null);}
        public void SlowWorld(World w)
        {
-           if(w.Settings.Server is not null||w.Players.Seats.Count!=1||
+           if(w.Settings.Server is not null||w.Players.Seats.Count!=1||w.PerPlayerVendorCats||
               !string.Equals(RetailScope.Normalize(w.Start.SaveFolder),save,OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal)||
               w.SystemOf<TradeSystem>()?.PublishTrade() is not {} trade)
              {Clear();return;}
@@ -78,14 +84,20 @@ internal static class CatalogRuntime
              {Clear();return;}
            if(counter!=key||buyer!=trade.Customer||seller!=trade.Trader)
            {Clear();counter=key;buyer=trade.Customer;seller=trade.Trader;epoch++;}
-           Volatile.Write(ref published,catalogue.Sample(w,rights,epoch,true));
+           long verifiedEpoch=nativeFooter?ManagedCatalogNativeFooter.EpochFor(w):epoch;
+           if(verifiedEpoch<=0||matches[0].Shop is not {} actual||!CatalogScopeSet.NoKnownLiveAlias(w,actual,rights,licences.Values)){
+               Clear();return;
+           }
+           var frame=catalogue.Sample(w,rights,verifiedEpoch,true);
+           if(nativeFooter&&ManagedCatalogNativeFooter.EpochFor(w)!=verifiedEpoch){Clear();return;}
+           Volatile.Write(ref published,frame);
        }
        internal string Read(IReadOnlyList<string> args)
        {
            int wanted=1;
            if(args.Count>1||args.Count==1&&(!int.TryParse(args[0],NumberStyles.None,CultureInfo.InvariantCulture,out wanted)||wanted<1))
                return "Usage: connected-warehouse [page]";
-           if(Volatile.Read(ref published) is not {} frame)return "Open the licensed trader in the authorized save. Physical stock is not currently verified.";
+           if(Current() is not {} frame||nativeFooter&&!ManagedCatalogNativeFooter.IsCurrent(frame.Epoch))return "Open the licensed trader in the authorized save. Physical stock is not currently verified.";
            var page=WarehouseCatalogPublisher.GetPage(frame,wanted-1,8);
            if(page.Total==0)return "No verified warehouse-only offers in this trade.";
            return $"Warehouse · page {page.Index+1}/{page.Count} · base Meitou prices (external filters not applied)"
