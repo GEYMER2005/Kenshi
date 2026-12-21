@@ -31,5 +31,6 @@ foreach($name in @('ConnectedOrderMod.cs','ManagedPeriodicRestockRuntime.cs','E3
 }
 [IO.File]::WriteAllText((Join-Path $out 'NuGet.Config'),'<configuration><packageSources><clear /></packageSources></configuration>')
 $env:DOTNET_CLI_HOME=Join-Path $out '.dotnet';$env:DOTNET_CLI_TELEMETRY_OPTOUT='1'
+$env:DOTNET_GENERATE_ASPNET_CERTIFICATE='false';$env:DOTNET_NOLOGO='1'
 & $Dotnet build (Join-Path $out 'ConnectedOrder.csproj') -c Release "-p:MeitouClientDirectory=$client" -p:NuGetAudit=false
 if($LASTEXITCODE){throw 'QA overlay build failed.'}
