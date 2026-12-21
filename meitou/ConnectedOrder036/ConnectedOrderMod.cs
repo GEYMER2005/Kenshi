@@ -14,7 +14,7 @@ using Meitou.Simulation.Trading;
 
 namespace LivingEconomyBridge.ConnectedOrder;
 
-/// Opt-in scope qualification only. No Harmony patch, money update, spawn, transfer, or order is registered here.
+/// Optional independent guards and observers; no stock insertion, transfer, or native payment is registered here.
 public sealed class ConnectedOrderMod : IMod
 {
     const string Name = "connected-order.json";
@@ -22,6 +22,8 @@ public sealed class ConnectedOrderMod : IMod
     {
         string custody = Path.Combine(ctx.Folder,CustodyPreflight.ConfigName);
         if (File.Exists(custody)) CustodyPreflight.Register(ctx,custody);
+        string periodic=Path.Combine(ctx.Folder,ManagedPeriodicRestockRuntime.ConfigName);
+        if(File.Exists(periodic))ManagedPeriodicRestockRuntime.Register(ctx,periodic);
         string file = Path.Combine(ctx.Folder, Name);
         string observe=Path.Combine(ctx.Folder,"connected-order-observe.json");
         string cat=Path.Combine(ctx.Folder,CatalogRuntime.ConfigName);
