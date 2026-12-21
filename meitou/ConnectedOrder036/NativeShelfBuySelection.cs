@@ -35,7 +35,7 @@ internal sealed class NativeShelfBuySelection
     readonly object gate=new();
     Intent? pending;
     static bool Key(string? x,int max=512)=>x is {Length:>0}&&x.Length<=max&&x.Trim()==x;
-    static bool Valid(Current c)
+    internal static bool Valid(Current c)
     {
        var b=c.Basis;var n=b.Native;var s=b.Scope.Session;
        return c.WorldTick>=0&&c.SnapshotTick==c.WorldTick&&b.Purpose==Purpose.ExplicitShelfPurchase&&
@@ -51,7 +51,7 @@ internal sealed class NativeShelfBuySelection
           b.QuotedShelfCats>0&&b.ConfirmedShelfCap>=b.QuotedShelfCats&&b.BuyerCats>=b.QuotedShelfCats&&
           b.SellerCats>=0&&b.SellerCats<=long.MaxValue-b.QuotedShelfCats&&b.VerifiedFits>=3&&b.FilterFree&&b.NoBuyback;
     }
-    static bool Same(Basis a,Basis b)
+    internal static bool Same(Basis a,Basis b)
     {
        // Record equality checks all immutable facts; require actual native reference
        // identity too, even if an opaque object implements value equality.

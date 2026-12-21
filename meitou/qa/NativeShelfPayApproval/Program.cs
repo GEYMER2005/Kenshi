@@ -1,0 +1,73 @@
+using System;
+using LivingEconomyBridge.ConnectedOrder;
+using Meitou.Simulation;
+using Meitou.Simulation.Items;
+using Bridge=LivingEconomyBridge.ConnectedOrder.NativeShelfBuySelection;
+using Fence=LivingEconomyBridge.ConnectedOrder.NativeShelfLegProvenance;
+using Pay=LivingEconomyBridge.ConnectedOrder.NativeShelfPayApproval;
+
+var world=new object();var window=new object();var sharedSeat=new object();var ui=new object();var hit=new object();
+var session=new Fence.Session(world,window,"save","lineage","shop","counter","owner","depot",11,22,0,9);
+var scope=new Fence.Source(session,"sku","untagged exact variant");
+var mounted=new Bridge.Mounted(sharedSeat,sharedSeat,new object(),new object(),new object(),new object(),1,true,false);
+var token=new InventoryItemToken(3,"sku","backpack_content",4,2,3,1);
+var exact=new Bridge.Basis(Bridge.Purpose.ExplicitShelfPurchase,scope,mounted,new CharacterId(0,0),new CharacterId(14,0),token,31,
+    true,false,3,4,3,2,1000,200,90,90,3,true,true);
+Pay.Live At(long t)=>new(new(exact,t,t),ui,hit);
+int checks=0;
+void Check(bool ok,string name){if(!ok)throw new Exception(name);checks++;}
+Pay Gate()=>new(new(true,false));
+(Pay.Prompt Prompt,object Dialog,Guid Click) Setup(Pay g,int qty=5){
+    Check(g.Observe(At(120)) is null,"no approval before click");
+    var id=g.Visible(At(120))??throw new Exception("visible");
+    Check(!g.Click(At(120),new object(),id),"foreign hit");
+    Check(g.Click(At(120),hit,id)&&!g.Click(At(120),hit,id),"one exact click");
+    Check(g.Observe(At(121)) is null,"no approval before picker");
+    var picker=g.TakePicker(At(121))??throw new Exception("picker");
+    Check(g.QuantityReply(picker,qty)&&!g.QuantityReply(picker,qty),"one real quantity callback");
+    Check(g.Observe(At(122)) is null,"picker is not approval");
+    if(qty!=5){Check(g.Pending(At(122)) is null,"wrong quantity");return (null!,new object(),id);}
+    var p=g.Pending(At(122))??throw new Exception("pending");
+    var modal=new object();
+    Check(!g.RecordNativeReply(p,At(122),modal,true),"unmounted callback");
+    Check(g.BindDisplayed(p,At(122),modal)&&!g.BindDisplayed(p,At(122),new object()),"one actual dialog");
+    return (p,modal,id);
+}
+foreach(var options in new Pay.Options[]{new(),new(false,true),new(true,true)}){
+   var off=new Pay(options);Check(off.Observe(At(120)) is null&&off.Visible(At(120)) is null,"disabled or bench exclusive");
+}
+Setup(Gate(),4);
+var ok=Gate();var s=Setup(ok);
+Check(!ok.RecordNativeReply(s.Prompt,At(123),new object(),true),"foreign modal");
+Check(ok.RecordNativeReply(s.Prompt,At(123),s.Dialog,true)&&!ok.RecordNativeReply(s.Prompt,At(123),s.Dialog,true),"owned Yes once");
+var approval=ok.Observe(At(124));
+Check(approval is not null&&Pay.Prompt.Quantity==3&&approval.Prompt.SelectionNonce==s.Click&&
+    approval.Prompt.Quote.Native.Basis==exact&&approval.Prompt.Question.Contains("90")&&
+    approval.Prompt.Question.Contains("не заказываются")&&approval.Answered.Native.WorldTick==123&&
+    approval.Verified.Native.WorldTick==124,"fixed approval facts; no changed balances, bag, shelf or depot");
+Check(ok.Observe(At(124)) is null&&!ok.RecordNativeReply(s.Prompt,At(124),s.Dialog,true)&&!ok.Click(At(124),hit,s.Click),"receipt/click replay");
+var no=Gate();var n=Setup(no);
+Check(no.RecordNativeReply(n.Prompt,At(123),n.Dialog,false)&&no.Observe(At(123)) is null,"No terminal");
+var dismiss=Gate();var d=Setup(dismiss);dismiss.Dismiss(d.Dialog);
+Check(!dismiss.RecordNativeReply(d.Prompt,At(123),d.Dialog,true)&&dismiss.Observe(At(123)) is null,"dismiss terminal");
+void Drift(Pay.Live changed,string why){
+   var g=Gate();var q=Setup(g);Check(g.RecordNativeReply(q.Prompt,At(123),q.Dialog,true),"prior Yes");
+   Check(g.Observe(changed) is null&&g.Observe(At(124)) is null,why);
+}
+Pay.Live B(Bridge.Basis b)=>At(124) with {Native=new(b,124,124)};
+Drift(B(exact with{BuyerCats=999}),"buyer cash");
+Drift(B(exact with{SellerCats=201}),"seller cash");
+Drift(B(exact with{BuyerUnits=5}),"buyer bag");
+Drift(B(exact with{Shelf=2}),"shelf");
+Drift(B(exact with{Depot=1}),"warehouse");
+Drift(B(exact with{QuotedShelfCats=91,ConfirmedShelfCap=91}),"price");
+Drift(B(exact with{FrameRevision=32}),"frame");
+Drift(B(exact with{Native=mounted with{NativeWindowSeat=new object()}}),"seat");
+Drift(B(exact with{Scope=scope with{Session=session with{Window=new object(),Epoch=10}}}),"reopen");
+Drift(At(124) with{Native=new(exact,124,123)},"stale tick");
+Drift(At(125),"delayed answer");
+var timeout=Gate();var old=Setup(timeout);
+Check(!timeout.RecordNativeReply(old.Prompt,At(420),old.Dialog,true)&&timeout.Observe(At(420)) is null,"timeout inclusive");
+var close=Gate();var stale=Setup(close);
+Check(close.Observe(null) is null&&!close.RecordNativeReply(stale.Prompt,At(123),stale.Dialog,true),"close invalidates callback");
+Console.WriteLine($"PASS {checks} structural assertions; never dispatches.");
