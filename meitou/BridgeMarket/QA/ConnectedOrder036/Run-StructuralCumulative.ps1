@@ -26,6 +26,7 @@ $projects = @(
     "$qa/M03NativeSplitPreview/NativeSplitPreview.Checks.csproj",
     "$qa/FiveTerminalOrdersStructural/FiveTerminalOrders.csproj",
     "$qa/M04SharedPhysicalAdmission/M04SharedPhysicalAdmission.csproj",
+    "$qa/M05MultiTripFence/MultiTripFence.Checks.csproj",
     "$qa/M02RefillOriginStructural/OriginStructural.csproj",
     "$qa/ArchivedSellerHandLease/Test.csproj",
     "$qa/MtmdShadowMergeStructural/Test.csproj",
