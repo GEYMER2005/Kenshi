@@ -16,7 +16,7 @@ internal static class CustodyPreflight
 {
     internal const string ConfigName="connected-order-custody-preflight.json";
     const string Key="leb-connected-custody-epoch";
-    const int ContainerLimit=262144;
+    const string ProductStem="bridge-connected-order-036.dat";
     static readonly JsonSerializerOptions Strict=new(){MaxDepth=8,RespectRequiredConstructorParameters=true,UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow};
     sealed record Config(int Schema,string SaveFolder,string Lineage,ulong Buyer,string SidecarStem,string Section,
         BusinessCustodyEnvelope.Binding[] Businesses);
@@ -65,32 +65,44 @@ internal static class CustodyPreflight
         }
     }
 
-    // Native Meitou 0.36 envelope: magic, v1, section count, UTF8 string
-    // prefixed by BinaryWriter's 7-bit byte count, then length and bytes.
-    internal static byte[]? Section(byte[] data,string section)
-    {
-        if(data.Length>ContainerLimit)throw new InvalidDataException("container too large");
-        using var bytes=new MemoryStream(data,false);
-        using var input=new BinaryReader(bytes,new UTF8Encoding(false,true),true);
-        if(input.ReadUInt32()!=0x444D544D||input.ReadInt32()!=1)throw new InvalidDataException("unsupported native sidecar");
-        int count=input.ReadInt32();
-        if(count is <1 or >64)throw new InvalidDataException("section count");
-        var names=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
-        byte[]? result=null;
-        for(int i=0;i<count;i++){
-            int length=input.Read7BitEncodedInt();
-            if(length is <1 or >256||length>bytes.Length-bytes.Position)throw new InvalidDataException("section name");
-            string key=new UTF8Encoding(false,true).GetString(input.ReadBytes(length));
-            if(!names.Add(key))throw new InvalidDataException("duplicate section");
-            int size=input.ReadInt32();
-            if(size<0||size>CustodySaveFence.Limit||size>bytes.Length-bytes.Position)throw new InvalidDataException("section length");
-            if(key==section){if(size==0)throw new InvalidDataException("empty section");result=input.ReadBytes(size);}
-            else bytes.Position+=size;
-        }
-        if(bytes.Position!=bytes.Length)throw new InvalidDataException("trailing data");
-        return result;
-    }
+    internal static byte[]? Section(byte[] data,string section)=>MtmdInventory.Section(data,section);
 
+    // Reuses the exact actively opted-in preflight world/anchor. Restrict the
+    // extra census to disposable QA slots; never touch an unrelated user save.
+    static bool IsQaSlot(string save)
+    {
+        var folder=Directory.GetParent(save);
+        var profile=folder?.Parent;
+        var run=profile?.Parent;
+        return folder?.Name=="save"&&profile?.Name=="profile"&&
+            run?.Name.StartsWith("tz06-m01-",StringComparison.Ordinal)==true&&
+            run.Parent?.Name=="Kenshi-Dot-QA-Market036-1219";
+    }
+    static void InspectProduct(string save,Action<string> log)
+    {
+        if(!IsQaSlot(save))return;
+        string status;
+        try{
+            if(!PlainPath(save)){log("CONNECTED_CUSTODY_PRODUCT status=inaccessible-blocked observational=True");return;}
+            var qaRoot=Directory.GetParent(save)?.Parent?.Parent?.Parent;
+            if(qaRoot is null)return;
+            var marker=Path.Combine(qaRoot.FullName,".bridge-market-qa");
+            if(!File.Exists(marker)||!PlainPath(marker)||
+               Encoding.ASCII.GetString(Bounded(marker,64)).Trim()!="BRIDGE-MARKET-QA/1")return;
+            string folder=Path.Combine(save,"meitou-mods");
+            if(!PlainPath(folder)){log("CONNECTED_CUSTODY_PRODUCT status=inaccessible-blocked observational=True");return;}
+            string path=Path.Combine(folder,ProductStem);
+            var attrs=File.GetAttributes(path);
+            if((attrs&FileAttributes.Directory)!=0||!PlainPath(path))
+                status="inaccessible-blocked";
+            else status=MtmdInventory.ProductStatus(Bounded(path,MtmdInventory.ContainerLimit));
+        }catch(FileNotFoundException){status="absent-unproven";}
+        catch(DirectoryNotFoundException){status="absent-unproven";}
+        catch(InvalidDataException){status="invalid-blocked";}
+        catch(Exception e)when(e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {status="inaccessible-blocked";}
+        log($"CONNECTED_CUSTODY_PRODUCT status={status} observational=True");
+    }
     sealed class Probe(string save,Config cfg,BusinessCustodyEnvelope.Scope scope,Action<string> log):ITickSystem
     {
         bool done;
@@ -109,9 +121,10 @@ internal static class CustodyPreflight
                 return;
             }
             done=true;
+            InspectProduct(save,log);
             try {
                 string path=Path.Combine(save,"meitou-mods",cfg.SidecarStem+".dat");
-                if(!File.Exists(path)||!PlainPath(path)||Section(Bounded(path,ContainerLimit),cfg.Section) is not {} payload){
+                if(!File.Exists(path)||!PlainPath(path)||Section(Bounded(path,MtmdInventory.ContainerLimit),cfg.Section) is not {} payload){
                    log("CONNECTED_CUSTODY_PREFLIGHT closed journal-unavailable");return;
                 }
                 using var doc=JsonDocument.Parse(payload,new JsonDocumentOptions{MaxDepth=6});
