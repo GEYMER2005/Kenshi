@@ -385,3 +385,5 @@ M07 exact own-native: t241 одна проверенная команда Slot -
 M28 actual fault isolation: duplicate Schema periodic disabled with expected InvalidDataException; actual read-only catalogue registered, Admag native view 3@52 total156 and 0 trades continued. All206 unchanged. Not post-debit or cold save recovery.
 
 M15 native cold QA: t1200/1230 exact 5090 и MissionTarget прежнего живого владельца, кошельки 3525/0 и custody без дрейфа; два действительно прочитанных пустых Queue/Jobs, 67 файлов совпали. Не замена и не миграция.
+
+M30: черновой локальный ZIP независимо распакован, байты всех трёх payload-файлов совпали. Холодная пара из двух копий одного слота: 1/1/0 с точным ID и default off; 0/0/0 с явным пустым списком, пакет в QA-каталоге остался. Оба штатных state прошли, все 73 файла каждого слота до/после совпали, stderr 0. Не релиз, не проверка обновления или отката игровых изменений.
