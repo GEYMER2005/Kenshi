@@ -92,6 +92,32 @@ public sealed class M17PassiveFarm : IMod
             barrier="bound";
             return new(key,place.BuildingId,town.Index,owner,ownerRecord,m);
         }
+        static string Num(float value)=>float.IsFinite(value)?value.ToString("R",System.Globalization.CultureInfo.InvariantCulture):"unknown";
+        static string WorkerEvidence(World w,TownBinding b)
+        {
+            int target=0,otherOwner=0,near=0,workingNear=0,pretendWithTarget=0;
+            float closest=float.PositiveInfinity;
+            var table=w.Characters;
+            for(int i=0;i<table.Next.Length;i++)
+            {
+                ref readonly var h=ref table.Next[i];
+                if(!h.Alive||table.Cold(i) is not {IsPlayer:false,Medical:{Dead:false,Incapacitated:false},Ai:{} a} c||
+                    a.WorkOperate is not {} work||work.Key!=b.Key||work.BuildingId!=b.Record)continue;
+                if(a.WorkOwner!=b.Owner){otherOwner++;continue;}
+                target++;
+                if(a.PretendAt is not null){pretendWithTarget++;continue;}
+                var delta=h.Position-b.Machine.Position;
+                float horizontal=delta.X*delta.X+delta.Z*delta.Z;
+                if(!float.IsFinite(horizontal)||!float.IsFinite(delta.Y))continue;
+                closest=MathF.Min(closest,MathF.Sqrt(horizontal));
+                if(horizontal>36f*36f||MathF.Abs(delta.Y)>=35f||
+                    w.ActiveZones?.Contains(WorldLayout.ZoneOf(h.Position.X,h.Position.Z))!=true||
+                    w.LoadedZones?.Contains(WorldLayout.ZoneOf(h.Position.X,h.Position.Z))!=true)continue;
+                near++;
+                if(c.Operating&&a.Behaviour.ToString()=="Work"&&!c.InCombat&&!c.Fleeing&&!c.IsImprisoned)workingNear++;
+            }
+            return FormattableString.Invariant($"exactTownFactionWorkTargets={target} alternateWorkOwnerTargets={otherOwner} nearestNonPretendHorizontal={Num(closest)} nearNonPretend36x35={near} operatingWorkNear={workingNear} pretendAtWithExactWorkTarget={pretendWithTarget} pretendOnlyExactSite=unknown workOwnerComparedTo=townFaction machineOwner=unknown actorCausation=unknown");
+        }
         void SampleTown(World w,string focusKey)
         {
             var b=BindTown(w,focusKey[TownPrefix.Length..],out string barrier);
@@ -114,6 +140,7 @@ public sealed class M17PassiveFarm : IMod
             bool same=last.TryGetValue(focusKey,out var prior)&&ReferenceEquals(prior.Machine,m)&&prior.Owner==b.Owner&&prior.Product==s.Product;
             string before=same?FormattableString.Invariant($"priorGrowth={prior!.Growth:R} priorStatus={prior.Status} priorOutput={prior.Output?.ToString()??"unknown"}"):"priorGrowth=unknown priorStatus=unknown priorOutput=unknown";
             log(FormattableString.Invariant($"M17_NATIVE_TOWN_FARM tick={w.Tick} kind=TownWork authoredSite={b.Key} machineSite={focusKey} nativeRecord={b.Record} town={b.Town} townFactionIndex={b.Owner} townFactionRecord={b.OwnerRecord} machineOwner=unknown machineTownSiteIndex=unknown active=True loaded=True growth={s.Growth:R} status={s.Status} inputs=[{string.Join(",",inputs)}] indoors={m.Indoors} weatherWetness={wet} nativeWetnessGate={wetGate?.ToString()??"unknown"} outputRecord={s.Product??"unknown"} outputUnits={s.Output?.ToString()??"unknown"} {before} waterProvenance=unknown rainEvent=unknown harvestCause=unknown passive=True"));
+            log(FormattableString.Invariant($"M17_NATIVE_TOWN_FARM_WORK tick={w.Tick} localGameHour={w.GameHours%24:F3} machineSite={focusKey} death={Num(f.Death)} deathThreshold={Num(m.Data.Farm!.DeathThreshold)} harvestProgress={Num(f.HarvestProgress)} harvested={f.Harvested} plants={f.Plants.Length} clearProgress={Num(f.ClearProgress)} power={Num(m.Power)} health={Num(m.Health)} operators={m.Operators} {WorkerEvidence(w,b)} fieldsOnly=True noActions=True"));
             last[focusKey]=s;
         }
         public void ItemUsedUp(World w,in ItemUsed used)
