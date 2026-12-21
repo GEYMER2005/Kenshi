@@ -25,11 +25,11 @@ internal static class ManagedCatalogNativeFooter
   static Func<WarehouseCatalogPublisher.Frame?>? read;
   static FieldInfo? actualTrader,player;
   static PropertyInfo? session,snapshot,nativeSeat,nativeOpen;
-  static bool footer,badges;
+  static bool footer,badges,witness;
   static (long Epoch,long Generation)? lastBadge;
   static Action<string>? log;
   static (CharacterId Seller,long Epoch,long Generation)? last;
-  internal static bool Install(ModContext c,Func<WarehouseCatalogPublisher.Frame?> frame,bool showFooter,bool showBadges){
+  internal static bool Install(ModContext c,Func<WarehouseCatalogPublisher.Frame?> frame,bool showFooter,bool showBadges,bool witnessShelf){
     const BindingFlags all=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
     var ui=typeof(ModContext).Assembly.GetType("Meitou.Game.Ui.TradeWindows");
     var paint=ui?.GetMethod("AddTraderContent",all,null,[typeof(List<UiControl>)],null);
@@ -45,7 +45,7 @@ internal static class ManagedCatalogNativeFooter
     if(paint?.ReturnType!=typeof(void)||actualTrader?.FieldType!=typeof(CharacterId)||
        close?.ReturnType!=typeof(void)||nativeSeat?.PropertyType!=typeof(Meitou.Simulation.Player.PlayerSeat)||
        nativeOpen?.PropertyType!=typeof(bool)||read is not null)return false;
-    if(showBadges){
+    if(showBadges||witnessShelf){
       player=ui?.GetFields(all).SingleOrDefault(x=>x.FieldType.Name=="PlayerInterface");
       session=player?.FieldType.GetProperty("Session",all);
       snapshot=session?.PropertyType.GetProperty("CurrentSnapshot",all);
@@ -55,33 +55,42 @@ internal static class ManagedCatalogNativeFooter
     c.Harmony.Patch(open,postfix:H(nameof(Opened)));
     c.Harmony.Patch(close,prefix:H(nameof(Closing)));
     c.Harmony.Patch(paint,prefix:H(nameof(BeforePaint)),postfix:H(nameof(Paint)));
-    footer=showFooter;badges=showBadges;read=frame;log=c.Log;
+    footer=showFooter;badges=showBadges;witness=witnessShelf;read=frame;log=c.Log;
     return true;
   }
   static void Opened(World __0,object __1){
     long epoch=Interlocked.Increment(ref next);
+    if(witness)NativeShelfPurchaseReceipt.Paint(null);
     Volatile.Write(ref current,epoch>0&&__0.Settings.Server is null&&__0.Players.Seats.Count==1&&
        nativeOpen?.GetValue(__1) is true&&ReferenceEquals(nativeSeat?.GetValue(__1),__0.Players.Seats[0])?
        new Session(__0,__1,epoch):null);
   }
   static void Closing(object __instance){
     var p=Volatile.Read(ref current);
-    if(p is not null&&ReferenceEquals(p.NativeWindow,__instance))Interlocked.CompareExchange(ref current,null,p);
+    if(p is not null&&ReferenceEquals(p.NativeWindow,__instance)){
+       Interlocked.CompareExchange(ref current,null,p);
+       if(witness)NativeShelfPurchaseReceipt.Paint(null);
+    }
   }
   static WorldSnapshot? Snapshot(object ui)=>player?.GetValue(ui) is {} p&&session?.GetValue(p) is {} s?
     snapshot?.GetValue(s) as WorldSnapshot:null;
-  static void BeforePaint(object __instance,out WorldSnapshot? __state)=>__state=badges?Snapshot(__instance):null;
+  static void BeforePaint(object __instance,out WorldSnapshot? __state)=>__state=badges||witness?Snapshot(__instance):null;
   static void Paint(object __instance,List<UiControl> __0,WorldSnapshot? __state){
     var s=Volatile.Read(ref current);
     var f=read?.Invoke();
     if(f is null||s is null||f.Epoch!=s.Epoch||
-       actualTrader?.GetValue(__instance) is not CharacterId who||who!=f.Seller)return;
+       actualTrader?.GetValue(__instance) is not CharacterId who||who!=f.Seller){
+       if(witness)NativeShelfPurchaseReceipt.Paint(null);return;
+    }
     // Meitou 0.36 publishes completed world tick T as UI snapshot T+1.
     // Accept that exact transition only, never a generic age allowance.
-    if(badges&&__state is {} captured&&captured.Tick>0&&captured.Tick-1==f.MeasuredTick&&
+    if((badges||witness)&&__state is {} captured&&captured.Tick>0&&captured.Tick-1==f.MeasuredTick&&
        ReferenceEquals(captured,Snapshot(__instance))&&captured.Trade is {} trade&&
        trade.Trader==f.Seller&&trade.Customer==f.Buyer&&ReferenceEquals(s,Volatile.Read(ref current)))
-       PaintBadges(__0,trade,f,s,captured.Tick);
+    {
+       if(witness)NativeShelfPurchaseReceipt.Publish(__0,trade,f,s.World,s.Epoch,captured.Tick);
+       if(badges)PaintBadges(__0,trade,f,s,captured.Tick);
+    }else if(witness)NativeShelfPurchaseReceipt.Paint(null);
     if(!footer||f.Rows.Count==0)return;
     const string name="leb-catalog-native-readonly-footer";
     if(__0.Any(c=>c.Name==name))return;
@@ -110,8 +119,8 @@ internal static class ManagedCatalogNativeFooter
     __0.Add(new(name,"TextBox",new(x,y,width,height),$"{label}: {row.Units}{more}","","",true,
           new Dictionary<string,string>{{"TextAlign","Center"},{"FontName","Kenshi_StandardFont_Medium"}},
           new Vector4(.10f,.17f,.20f,.9f),TextColour:new(.72f,1f,.9f,1f),Pickable:false));
-    var witness=(f.Seller,f.Epoch,f.Generation);
-    if(last!=witness){last=witness;log?.Invoke($"CONNECTED_CATALOG_NATIVE displayed=True rows={f.Rows.Count} firstPhysical={row.Units} readOnly=True");}
+    var footerWitness=(f.Seller,f.Epoch,f.Generation);
+    if(last!=footerWitness){last=footerWitness;log?.Invoke($"CONNECTED_CATALOG_NATIVE displayed=True rows={f.Rows.Count} firstPhysical={row.Units} readOnly=True");}
   }
   static void PaintBadges(List<UiControl> controls,TradeView trade,WarehouseCatalogPublisher.Frame frame,Session exact,long uiTick){
     if(frame.Merged is not {Count:>0} rows||trade.Stock.Count>2048)return;

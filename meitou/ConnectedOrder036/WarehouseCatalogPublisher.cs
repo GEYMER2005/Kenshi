@@ -13,18 +13,18 @@ internal sealed class WarehouseCatalogPublisher
 {
     internal sealed record Row(Guid Token,string Record,string Name,string? Material,long Units,long BaseUnit);
     internal sealed record Frame(long Epoch,long Generation,long MeasuredTick,CharacterId Buyer,CharacterId Seller,
-        IReadOnlyList<Row> Rows,IReadOnlyList<NativeMergedStockRows.Badge>? Merged=null);
+        IReadOnlyList<Row> Rows,IReadOnlyList<NativeMergedStockRows.Badge>? Merged=null,IReadOnlyList<NativeMergedStockRows.WitnessRow>? ShelfWitness=null);
     internal sealed record Page(int Index,int Count,int Total,IReadOnlyList<Row> Rows);
     sealed record Tracked(Row View,ItemInstance Physical);
     readonly int refresh;
-    readonly bool merged;
+    readonly bool merged,shelfWitness;
     World? owner;
     ManagedBusinessStock.Authority? policy;
     Tracked[] tracked=[];
     Frame? frame;
     long movementGeneration,next;
-    internal WarehouseCatalogPublisher(int refreshTicks=6,bool includeMerged=false)
-    { merged=includeMerged;refresh=merged?1:Math.Clamp(refreshTicks,1,15); }
+    internal WarehouseCatalogPublisher(int refreshTicks=6,bool includeMerged=false,bool includeShelfWitness=false)
+    { merged=includeMerged;shelfWitness=includeShelfWitness;refresh=merged||shelfWitness?1:Math.Clamp(refreshTicks,1,15); }
     static bool Same(ManagedBusinessStock.Authority a,ManagedBusinessStock.Authority b)=>
        a.Business==b.Business&&a.CounterKey==b.CounterKey&&a.OwnerRecord==b.OwnerRecord&&
        a.WarehouseSites.Order(StringComparer.Ordinal).SequenceEqual(b.WarehouseSites.Order(StringComparer.Ordinal),StringComparer.Ordinal)&&
@@ -72,7 +72,7 @@ internal sealed class WarehouseCatalogPublisher
        if(frame is not {} last||!last.Rows.SequenceEqual(display)||
           last.Merged is {} prior&&badges is {} current&&!prior.SequenceEqual(current))movementGeneration++;
        tracked=ordered;
-       return frame=new(epoch,movementGeneration,world.Tick,window.Customer,window.Trader,Array.AsReadOnly(display),badges);
+       return frame=new(epoch,movementGeneration,world.Tick,window.Customer,window.Trader,Array.AsReadOnly(display),badges,shelfWitness?NativeMergedStockRows.ShelfRows(window,shop,catalog):null);
     }
 
     /// The published UI token is only an intent. Re-read native authority, price and stock.

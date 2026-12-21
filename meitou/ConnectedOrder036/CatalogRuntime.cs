@@ -19,7 +19,7 @@ internal static class CatalogRuntime
 {
     internal const string ConfigName="connected-order-catalog.json";
     sealed record Licence(string Business,string CounterKey,string OwnerRecord,string[] WarehouseSites,string[]? EscrowSites);
-    sealed record Config(int Schema,string SaveFolder,bool AllowBasePrices,Licence[] Businesses,bool ShowReadOnlyNativeFooter=false,bool ShowReadOnlyNativeStockBadges=false);
+    sealed record Config(int Schema,string SaveFolder,bool AllowBasePrices,Licence[] Businesses,bool ShowReadOnlyNativeFooter=false,bool ShowReadOnlyNativeStockBadges=false,bool ObserveNativeShelfPurchases=false);
     static bool Key(string? x)=>x is {Length:>0 and <=200}&&x==x.Trim()&&!x.Any(char.IsControl);
     static ManagedBusinessStock.Authority? Authorize(Licence r)
     {
@@ -52,9 +52,12 @@ internal static class CatalogRuntime
                 throw new InvalidDataException("invalid or duplicate business catalogue scope");
             var exact=scopes.Select(x=>x!).ToArray();
             if(!CatalogScopeSet.Valid(exact))throw new InvalidDataException("physical site reused across catalogue licences");
-            bool nativeUi=cfg.ShowReadOnlyNativeFooter||cfg.ShowReadOnlyNativeStockBadges;
-            var runtime=new Observer(save,exact.ToDictionary(x=>x.CounterKey,StringComparer.Ordinal),nativeUi,cfg.ShowReadOnlyNativeStockBadges);
-            if(nativeUi&&!ManagedCatalogNativeFooter.Install(c,runtime.Current,cfg.ShowReadOnlyNativeFooter,cfg.ShowReadOnlyNativeStockBadges))
+            bool nativeUi=cfg.ShowReadOnlyNativeFooter||cfg.ShowReadOnlyNativeStockBadges||cfg.ObserveNativeShelfPurchases;
+            var byCounter=exact.ToDictionary(x=>x.CounterKey,StringComparer.Ordinal);
+            var runtime=new Observer(save,byCounter,nativeUi,cfg.ShowReadOnlyNativeStockBadges,cfg.ObserveNativeShelfPurchases);
+            if(cfg.ObserveNativeShelfPurchases&&!NativeShelfPurchaseReceipt.Install(c,save,byCounter))
+                throw new InvalidDataException("native shelf purchase observer API unsupported");
+            if(nativeUi&&!ManagedCatalogNativeFooter.Install(c,runtime.Current,cfg.ShowReadOnlyNativeFooter,cfg.ShowReadOnlyNativeStockBadges,cfg.ObserveNativeShelfPurchases))
                 throw new InvalidDataException("native catalogue footer API unsupported");
             c.AddSystem("connected-warehouse-readonly",_=>runtime,SystemAnchor.End);
             c.AddConsoleCommand("connected-warehouse","connected-warehouse [page]",
@@ -65,9 +68,9 @@ internal static class CatalogRuntime
         catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException or HarmonyException)
         {c.LogError("CONNECTED_WAREHOUSE disabled: "+e.GetType().Name);}
     }
-    sealed class Observer(string save,IReadOnlyDictionary<string,ManagedBusinessStock.Authority> licences,bool nativeFooter,bool stockBadges):ITickSystem
+    sealed class Observer(string save,IReadOnlyDictionary<string,ManagedBusinessStock.Authority> licences,bool nativeFooter,bool stockBadges,bool shelfWitness):ITickSystem
     {
-       readonly WarehouseCatalogPublisher catalogue=new(includeMerged:stockBadges);
+       readonly WarehouseCatalogPublisher catalogue=new(includeMerged:stockBadges,includeShelfWitness:shelfWitness);
        WarehouseCatalogPublisher.Frame? published;
        CharacterId buyer,seller;
        string? counter;
