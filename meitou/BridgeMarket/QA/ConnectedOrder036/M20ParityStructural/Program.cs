@@ -1,0 +1,37 @@
+using System;
+using static Parity;
+
+int count=0;
+void Check(bool ok,string s){if(!ok)throw new Exception(s);Console.WriteLine("PASS "+s);count++;}
+var A=new Scope(new('A',64),"Squin","Sqin:15","Shek","GenShop","pb","sa",0,new object(),3,"native:322",new('C',64),1,false,7);
+var B=A with{Town="Admag",SaveSha=new('B',64),Counter="Adm:827",BuyerHand="pc",SellerHand="sb",Window=new object()};
+var screen=new Price(A,Origin.RenderedNativePrice,new object(),101,112,22,22);
+var quote=screen with{Origin=Origin.ExistingPreDebitQuote,Provenance=new object(),Tick=102};
+var before=new Guard(A,100,new('F',64),new('D',64),897,17_435,0,0,"not-installed");
+var after=before with{Tick=105};
+var screenB=new Price(B,Origin.RenderedNativePrice,new object(),201,212,31,31);
+var quoteB=screenB with{Origin=Origin.ExistingPreDebitQuote,Provenance=new object(),Tick=202};
+var beforeB=before with{Scope=B,Tick=200};
+var afterB=beforeB with{Tick=206};
+Check(One(screen,quote,before,after).State==Stage.Match,"independent actual price inputs equal");
+Check(One(screen,null,before,after).State==Stage.Unknown,"missing independently observed quote stays unknown");
+Check(One(screen,quote with{Origin=Origin.CachedRowEcho},before,after).State==Stage.Unknown,"cached row echo cannot certify agreement");
+Check(One(screen,quote with{Origin=Origin.Model},before,after).State==Stage.Unknown,"model price cannot certify agreement");
+Check(One(screen,quote with{Origin=Origin.Receipt},before,after).State==Stage.Unknown,"actual purchase receipt not a zero-mutation quote");
+Check(One(screen,quote with{Provenance=screen.Provenance},before,after).State==Stage.Unknown,"same price source is circular");
+Check(One(screen,quote with{Scope=A with{Epoch=A.Epoch+1}},before,after).State==Stage.Conflict,"stale window epoch refused");
+Check(One(screen,quote with{Scope=A with{RowToken="other"}},before,after).State==Stage.Conflict,"foreign native token refused");
+Check(One(screen,quote with{Scope=A with{Variant=new('D',64)}},before,after).State==Stage.Conflict,"foreign exact variant refused");
+Check(One(screen,quote with{Scope=A with{Window=new object()}},before,after).State==Stage.Conflict,"native mount reference refused");
+Check(One(screen,quote with{Scope=A with{PriceRevision=8}},before,after).State==Stage.Conflict,"regional revision drift refused");
+Check(One(screen,quote with{ValidUntil=104},before,after).State==Stage.Conflict,"stale quote refused");
+Check(One(screen,quote with{Unit=23,Total=23},before,after).State==Stage.Conflict,"unequal UI and quote price refused");
+Check(One(screen,quote,before,after with{PhysicalStock=new('E',64)}).State==Stage.Conflict,"physical shelf drift refused");
+Check(One(screen,quote,before,after with{BuyerCats=896}).State==Stage.Conflict,"cash drift refused");
+Check(One(screen,quote,before,after with{SaleSeq=1}).State==Stage.Conflict,"sale receipt sequence drift refused");
+Check(One(screen,quote,before,after with{OrderSeq=1}).State==Stage.Conflict,"order sequence drift refused");
+Check(One(screen,quote,before,after with{DemandRevision="changed"}).State==Stage.Conflict,"demand state drift refused");
+Check(!One(screen,quote,before with{DemandRevision=null},after with{DemandRevision=null}).DemandObserved,"unknown demand not no-change proof");
+Check(Pair(screen,quote,before,after,screenB,quoteB,beforeB,afterB).State==Stage.Match,"matched local parity with two different city prices");
+Check(Pair(screen,quote,before,after,screen,quote,before,after).State==Stage.Conflict,"one mount cannot stand in for two cities");
+Console.WriteLine($"PASS {count} structural checks; no game, native hooks, generation, UI, dispatch, or payment.");
