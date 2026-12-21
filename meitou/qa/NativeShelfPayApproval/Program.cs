@@ -115,4 +115,65 @@ var c3=Gate();var a3=Accepted(c3);var h3=new Bridge();var i3=h3.IssueApproved(c3
 Check(i3 is not null&&c3.Observe(B(exact with{BuyerCats=999})) is null&&
     h3.TakeApprovedForImmediateInputs(i3,At(124)) is null,"intermediate dirty observation poisons issued lease");
 
+
+(NativeShelfHeadlessYesTransfer Transfer,NativeShelfHeadlessYesTransfer.Mount Mount,
+ Bridge Native,Action Normal,TClock Clock) Transfer(bool bench=false)
+{
+    var gate=Gate(); var shown=Setup(gate);var target=new Bridge();var clock=new TClock(); bool normal=false;
+    var bridge=new NativeShelfHeadlessYesTransfer(gate,target,()=>normal,clock);
+    var m=new NativeShelfHeadlessYesTransfer.Mount(bench?NativeShelfHeadlessYesTransfer.Route.BenchNoBuy:
+        NativeShelfHeadlessYesTransfer.Route.ExplicitHeadlessOnly,shown.Prompt,ui,shown.Dialog,new object(),()=>{});
+    Check(bridge.Arm(m)==!bench,"only explicit headless purpose may arm");
+    return (bridge,m,target,()=>normal=true,clock);
+}
+NativeShelfHeadlessYesTransfer.Hit? Enter(NativeShelfHeadlessYesTransfer x,NativeShelfHeadlessYesTransfer.Mount m)=>
+    x.EnterButtonA(m.Frontend,m.NativeDialog,m.FaithfulButtonA,"message","ButtonA",m.ExpectedCallback,m.Prompt.Nonce);
+void Finish(NativeShelfHeadlessYesTransfer x,NativeShelfHeadlessYesTransfer.Mount m)
+{
+    var h=Enter(x,m)??throw new Exception("native pointer");
+    x.Callback(m.Frontend,null,m.ExpectedCallback,m.Prompt.Nonce);
+    x.Leave(h,null,true,null);
+}
+var pos=Transfer(); Finish(pos.Transfer,pos.Mount);
+int reads=0;
+Check(pos.Transfer.TakeAtNormalInputs(()=>{reads++;return At(123);}) is null&&reads==0,"paused/direct path cannot sample");
+pos.Normal();
+var handed=pos.Transfer.TakeAtNormalInputs(()=>At(124));
+Check(handed is not null&&handed.SelectionNonce==pos.Mount.Prompt.SelectionNonce&&handed.IssuedTick==124,
+    "only next authentic normal sample pins same-tick typed lease");
+Check(pos.Transfer.TakeAtNormalInputs(()=>At(124)) is null,"opaque witness is single use");
+var benchUi=Transfer(true);benchUi.Normal();
+Check(Enter(benchUi.Transfer,benchUi.Mount) is null&&benchUi.Transfer.TakeAtNormalInputs(()=>At(124)) is null,"bench permanently no-buy");
+var cross=Transfer();
+Check(Enter(cross.Transfer,cross.Mount with{NativeDialog=new object()}) is null,"wrong dialog cannot produce pointer scope");
+cross.Normal();Check(cross.Transfer.TakeAtNormalInputs(()=>At(124)) is null,"cross-dialog has no witness");
+var noCallback=Transfer();var nc=Enter(noCallback.Transfer,noCallback.Mount)!;
+noCallback.Transfer.Leave(nc,null,true,null);noCallback.Normal();
+Check(noCallback.Transfer.TakeAtNormalInputs(()=>At(124)) is null,"no callback");
+var noHit=Transfer();
+noHit.Transfer.Callback(ui,null,noHit.Mount.ExpectedCallback,noHit.Mount.Prompt.Nonce);noHit.Normal();
+Check(noHit.Transfer.TakeAtNormalInputs(()=>At(124)) is null&&Enter(noHit.Transfer,noHit.Mount) is null,"callback without hit burns attempt");
+var wrongNonce=Transfer();
+Check(wrongNonce.Transfer.EnterButtonA(ui,wrongNonce.Mount.NativeDialog,wrongNonce.Mount.FaithfulButtonA,
+   "message","ButtonA",wrongNonce.Mount.ExpectedCallback,Guid.NewGuid()) is null&&
+   Enter(wrongNonce.Transfer,wrongNonce.Mount) is null,"nonce mismatch closed");
+var stillMounted=Transfer();var sm=Enter(stillMounted.Transfer,stillMounted.Mount)!;
+stillMounted.Transfer.Callback(ui,stillMounted.Mount.NativeDialog,stillMounted.Mount.ExpectedCallback,stillMounted.Mount.Prompt.Nonce);
+stillMounted.Transfer.Leave(sm,null,true,null);stillMounted.Normal();
+Check(stillMounted.Transfer.TakeAtNormalInputs(()=>At(124)) is null,"callback before actual removal");
+var cancelledUi=Transfer();Finish(cancelledUi.Transfer,cancelledUi.Mount);cancelledUi.Transfer.Cancel(ui,cancelledUi.Mount.NativeDialog);cancelledUi.Normal();
+Check(cancelledUi.Transfer.TakeAtNormalInputs(()=>At(124)) is null,"cancel revokes posted witness");
+var cl=Transfer();Finish(cl.Transfer,cl.Mount);cl.Transfer.Close();cl.Normal();
+Check(cl.Transfer.TakeAtNormalInputs(()=>At(124)) is null,"close revokes posted witness");
+var staleUi=Transfer();Finish(staleUi.Transfer,staleUi.Mount);staleUi.Clock.Now=500;staleUi.Normal();
+Check(staleUi.Transfer.TakeAtNormalInputs(()=>At(124)) is null,"stale monotonic handoff at exact boundary");
+var dirty=Transfer();Finish(dirty.Transfer,dirty.Mount);dirty.Normal();
+Check(dirty.Transfer.TakeAtNormalInputs(()=>B(exact with{BuyerCats=999})) is null&&
+    dirty.Transfer.TakeAtNormalInputs(()=>At(124)) is null,"dirty fresh reading burns witness, no retry");
+var missing=Transfer();Finish(missing.Transfer,missing.Mount);missing.Normal();
+Check(missing.Transfer.TakeAtNormalInputs(()=>null) is null&&missing.Transfer.TakeAtNormalInputs(()=>At(124)) is null,
+    "first normal boundary without exact sample burns witness");
+
 Console.WriteLine($"PASS {checks} structural assertions; never dispatches.");
+
+sealed class TClock:TimeProvider{internal long Now;public override long TimestampFrequency=>1000;public override long GetTimestamp()=>Now;}
