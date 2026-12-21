@@ -31,6 +31,7 @@ $projects = @(
     "$qa/ArchivedSellerHandLease/Test.csproj",
     "$qa/MtmdShadowMergeStructural/Test.csproj",
     "$qa/ProductMtmdInventory/ProductMtmdInventory.csproj",
+    "$qa/M13NativeShiftIntake/Guard.csproj",
     "$qa/M08ScopedProcurementStructural/ScopedProcurementPlanStructural.csproj"
 )
 $gitArgs = @('-c', "safe.directory=$($repository.Replace('\','/'))", '-C', $repository)
