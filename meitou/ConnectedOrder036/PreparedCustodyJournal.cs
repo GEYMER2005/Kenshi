@@ -41,7 +41,11 @@ internal sealed class PreparedCustodyJournal(string exactSaveFolder,string linea
 
     public void Read(Stream input)
     {
-       didRead=true;invalid=false;snapshot=null;body=null;
+       // Nested loads (including host callbacks) cannot clear the pending
+       // transaction or publish another body for this native world.
+       if(inside){Freeze("reentrant custody journal load");return;}
+       inside=true;
+       didRead=true;invalid=false;snapshot=null;System.Threading.Volatile.Write(ref body,null);
        Current=Phase.WaitingForNative;LastFault=null;
        try{
           using var target=new MemoryStream();
@@ -57,10 +61,11 @@ internal sealed class PreparedCustodyJournal(string exactSaveFolder,string linea
           var read=doc.RootElement.Deserialize<State>(Options);
           if(!IsState(read)){invalid=true;Freeze();return;}
           // Cache immutable input only; a read is not permission to move anything.
-          snapshot=read;body=candidate;
+          if(Current==Phase.Frozen)return;
+          snapshot=read;System.Threading.Volatile.Write(ref body,candidate);
        }catch(Exception e)when(e is JsonException or IOException or ArgumentException or InvalidOperationException or InvalidDataException){
           invalid=true;Freeze();
-       }
+       }finally{inside=false;}
     }
 
     public void Write(Stream to)
@@ -89,45 +94,67 @@ internal sealed class PreparedCustodyJournal(string exactSaveFolder,string linea
     {
        if(invalid||Current==Phase.Frozen||inside||!Anchor(w,out var actor)||snapshot is not {} saved||body is not {} bytes)
           return false;
-       var native=w.SaveFields.String(actor,CharacterSaveRecord.Stats,Key);
-       if(CustodySaveFence.Match(native,lineage,saved.Revision,bytes)!=CustodySaveFence.Check.Exact){Freeze();return false;}
-       try{w.SaveFields.SetString(actor,CharacterSaveRecord.Stats,Key,native!);}
-       catch(Exception e)when(e is ArgumentException or InvalidOperationException){Freeze(e.GetType().Name);return false;}
-       Current=Phase.Ready;return true;
+       inside=true;
+       try{
+          var native=w.SaveFields.String(actor,CharacterSaveRecord.Stats,Key);
+          if(Current==Phase.Frozen)return false;
+          if(CustodySaveFence.Match(native,lineage,saved.Revision,bytes)!=CustodySaveFence.Check.Exact){Freeze();return false;}
+          // Preserve existing native field registration/rehydration on bind.
+          if(!WriteExact(w,actor,native!,"native bind write did not round-trip"))return false;
+          Current=Phase.Ready;return true;
+       }catch(Exception e)when(e is ArgumentException or InvalidOperationException){Freeze(e.GetType().Name);return false;}
+       finally{inside=false;}
+    }
+
+    bool WriteExact(World w,CharacterId actor,string stamp,string failure)
+    {
+       w.SaveFields.SetString(actor,CharacterSaveRecord.Stats,Key,stamp);
+       var observed=w.SaveFields.String(actor,CharacterSaveRecord.Stats,Key);
+       if(Current==Phase.Frozen)return false;
+       if(!string.Equals(observed,stamp,StringComparison.Ordinal)){Freeze(failure);return false;}
+       return true;
     }
 
     // Missing files, empty inventories or an unseen shop do not authorize bootstrap.
     // The host may enroll once only with separate evidence of a deliberately fresh world.
     internal bool TryEnrollVirgin(World w,State genesis,bool separatelyVerifiedFreshEnrollment)
     {
-       if(!separatelyVerifiedFreshEnrollment||didRead||invalid||Current!=Phase.WaitingForNative||
-          !Anchor(w,out var actor)||body is not null||snapshot is not null||genesis.Revision!=0||
-          w.SaveFields.String(actor,CharacterSaveRecord.Stats,Key) is not null)return false;
+       if(inside||!separatelyVerifiedFreshEnrollment||didRead||invalid||Current!=Phase.WaitingForNative||
+          !Anchor(w,out var actor)||body is not null||snapshot is not null||genesis.Revision!=0)return false;
+       inside=true;
        try{
-          if(!IsState(genesis))return false;
+          if(w.SaveFields.String(actor,CharacterSaveRecord.Stats,Key) is not null||Current==Phase.Frozen)return false;
+          if(!IsState(genesis)||Current==Phase.Frozen)return false;
           var b=JsonSerializer.SerializeToUtf8Bytes(genesis,Options);
           if(CustodySaveFence.Commit(lineage,0,b) is not {} stamp)return false;
-          w.SaveFields.SetString(actor,CharacterSaveRecord.Stats,Key,stamp);
+          if(!WriteExact(w,actor,stamp,"native virgin stamp did not round-trip"))return false;
           snapshot=genesis;System.Threading.Volatile.Write(ref body,b);Current=Phase.Ready;return true;
        }catch(Exception e)when(e is JsonException or ArgumentException or InvalidOperationException or InvalidDataException){Freeze(e.GetType().Name);return false;}
+       finally{inside=false;}
     }
 
     internal bool TryApply(World w,long expectedRevision,State next,Func<ApplyResult> applyNativeAndVerify)
     {
        if(!TryBind(w)||!Anchor(w,out var actor)||snapshot is not {} prior||body is not {} priorBytes||
           prior.Revision!=expectedRevision||prior.Revision==long.MaxValue||next.Revision!=prior.Revision+1)return false;
+       inside=true;
        try{
-          if(!IsState(next))return false;
+          if(!IsState(next)||Current==Phase.Frozen)return false;
           var encoded=JsonSerializer.SerializeToUtf8Bytes(next,Options);
           if(CustodySaveFence.Commit(lineage,next.Revision,encoded) is not {} commit||
              CustodySaveFence.InFlight(lineage,next.Revision) is not {} hold)return false;
-          inside=true;
           // Establish quarantine before mutating stock/purses. Any partial mutation,
           // exception, stale sidecar or unexpected save snapshot then fails closed on reload.
-          w.SaveFields.SetString(actor,CharacterSaveRecord.Stats,Key,hold);
-          switch(applyNativeAndVerify()){
+          if(!WriteExact(w,actor,hold,"native hold did not round-trip"))return false;
+          var result=applyNativeAndVerify();
+          if(Current==Phase.Frozen)return false;
+          if(!string.Equals(w.SaveFields.String(actor,CharacterSaveRecord.Stats,Key),hold,StringComparison.Ordinal)){
+             Freeze("native hold changed during custody callback");return false;
+          }
+          if(Current==Phase.Frozen)return false;
+          switch(result){
              case ApplyResult.Committed:
-                w.SaveFields.SetString(actor,CharacterSaveRecord.Stats,Key,commit);
+                if(!WriteExact(w,actor,commit,"native commit did not round-trip"))return false;
                 snapshot=next;System.Threading.Volatile.Write(ref body,encoded);
                 return true;
              case ApplyResult.Unchanged:

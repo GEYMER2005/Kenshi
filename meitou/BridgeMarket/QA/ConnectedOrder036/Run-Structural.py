@@ -66,6 +66,10 @@ SUITES = {
       "NativeArchiveStockProof.cs"
     ]
   ],
+  "native-write-guard": [
+    "NativeWriteGuard/Program.cs",
+    ["PreparedCustodyJournal.cs", "CustodySaveFence.cs"]
+  ],
   "procurement-bill": [
     "ProcurementBill/ProcurementBillStructural.cs",
     [
@@ -91,6 +95,8 @@ def run_suite(name, dotnet, root, source, tmp, env):
     directory = tmp / name
     directory.mkdir()
     shutil.copyfile(root / main, directory / "Program.cs")
+    if name == "native-write-guard":
+        shutil.copyfile(root / "NativeWriteGuard/Stubs.cs", directory / "Stubs.cs")
     for item in dependencies:
         shutil.copyfile(source / item, directory / item)
     (directory / "Structural.csproj").write_text(PROJECT, encoding="utf-8")
