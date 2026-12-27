@@ -88,13 +88,25 @@ public sealed class NativeNpcProduction052 : IMod
                 .OrderBy(x=>x.Id).ToArray();
             // Native placed buildings use the town's FCS registry, not necessarily the
             // runtime TownSiteIndex used by town-owned constructed structures.
-            var employers=townShops.Where(s=>w.Buildings.Find(s.Shop!.Building!) is {Complete:true,Destroyed:false} b &&
-                b.Owner==owner && w.ActiveZones?.Contains(b.Zone)==true &&
-                w.Characters.TryResolveNext(s.Leader,out var i) && w.Characters.IsAlive(s.Leader) &&
-                w.Characters.Cold(i) is {IsPlayer:false,Medical:{Dead:false,Incapacitated:false}} ).ToArray();
+            BuildSite? FindNativeShop(string key)
+            {
+                var declarations=town.Buildings.Where(b=>b.RuntimeKey==key||b.Key==key).Take(2).ToArray();
+                if(declarations.Length!=1)return null;
+                string? runtime=declarations[0].RuntimeKey;
+                var byOffer=w.Buildings.Find(key);
+                var byRuntime=runtime is null ? null : w.Buildings.Find(runtime);
+                return byOffer is not null && byRuntime is not null && !ReferenceEquals(byOffer,byRuntime) ? null : byRuntime??byOffer;
+            }
+            var physical=townShops.Select(s=>(Squad:s,Building:FindNativeShop(s.Shop!.Building!))).ToArray();
+            // Stationary business attribution is proved by exact native registry, seller
+            // affiliation and location. The static property can have an independent owner.
+            var employers=physical.Where(e=>e.Building is {Complete:true,Destroyed:false} b &&
+                w.ActiveZones?.Contains(b.Zone)==true && w.Characters.TryResolveNext(e.Squad.Leader,out var i) && w.Characters.IsAlive(e.Squad.Leader) &&
+                w.Characters.Cold(i) is {IsPlayer:false,Medical:{Dead:false,Incapacitated:false}} &&
+                Vector3.DistanceSquared(w.Characters.Next[i].Position,b.Position)<=350*350).Select(e=>e.Squad).ToArray();
             bool census=w.Tick>=nextCensus;
             if(census)nextCensus=w.Tick+1200;
-            if(employers.Length==0){if(census)log($"NPCPROD052_GATE tick={w.Tick} exactTownShops={townShops.Length} usableEmployers=0");return;}
+            if(employers.Length==0){if(census)log($"NPCPROD052_GATE tick={w.Tick} exactTownShops={townShops.Length} usableEmployers=0 physical={physical.Count(e=>e.Building is not null)} active={physical.Count(e=>e.Building is {} b && w.ActiveZones?.Contains(b.Zone)==true)} alive={townShops.Count(e=>w.Characters.IsAlive(e.Leader))}");return;}
             var payer=employers[0];
             int ready=0, civic=0, outdoors=0;
             var tasks=new System.Collections.Generic.Dictionary<string,int>(StringComparer.Ordinal);
