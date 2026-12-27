@@ -12,6 +12,7 @@ internal sealed class FencedNativeCheckout : IModSaveData
     readonly PreparedNativeCarriedSettlement.Authority authority;
     readonly CarriedCheckoutEnvelope.Offer original;
     readonly PreparedNativeCarriedSettlement settlement=new();
+    readonly PreparedNativeCargoReturn returns=new();
     readonly PreparedCustodyJournal journal;
     readonly string empty;
     internal FencedNativeCheckout(PreparedNativeCarriedSettlement.Authority a,CarriedCheckoutEnvelope.Offer approved)
@@ -36,7 +37,7 @@ internal sealed class FencedNativeCheckout : IModSaveData
        if(Decode(state) is not {} body||body.Origin is not {} depot||authority.Warehouses is not {} keys||
           !System.Linq.Enumerable.Contains(keys,depot.Site,StringComparer.Ordinal))return false;
        return state.Revision==1&&body.Status==CarriedCheckoutEnvelope.Stage.InTransit&&body.Revision==0||
-              state.Revision==2&&body.Status==CarriedCheckoutEnvelope.Stage.Paid&&body.Revision==1;
+              state.Revision==2&&(body.Status is CarriedCheckoutEnvelope.Stage.Paid or CarriedCheckoutEnvelope.Stage.Returned)&&body.Revision==1;
     }
     bool SameScope(PreparedNativeCarriedSettlement.Authority candidate) =>
        candidate.ExactSaveFolder==authority.ExactSaveFolder&&candidate.Lineage==authority.Lineage&&candidate.Business==authority.Business&&
@@ -79,6 +80,27 @@ internal sealed class FencedNativeCheckout : IModSaveData
             PreparedCustodyJournal.ApplyResult.Committed:PreparedCustodyJournal.ApplyResult.Reconcile;
        });
        return done?native:new(NativeDeliverySettlement.Outcome.Refused,null,null,MustReconcile:true);
+    }
+    internal PreparedNativeCargoReturn.Answer Return(World world,long logicalTick,bool independentlyAuthorizedUnpaidReturn)
+    {
+       PreparedNativeCargoReturn.Answer Refused()=>new(PreparedNativeCargoReturn.Outcome.Refused);
+       if(!independentlyAuthorizedUnpaidReturn||!SerialSolo(world)||
+          Inspect(world) is not {Status:CarriedCheckoutEnvelope.Stage.InTransit,Origin:{} origin} carried||
+          CarriedCheckoutEnvelope.Encode(carried) is not {} prior)return Refused();
+       var plan=returns.Preview(world,authority,origin.Site,original,prior,logicalTick,true);
+       if(plan is not {Status:PreparedNativeCargoReturn.Outcome.Prepared, Final:{} predicted, Result:{} expected}||
+          Payload(predicted) is not {} payload)return plan;
+       var native=Refused();
+       // The journal establishes HOLD before the real return. Only release the
+       // ledger slot after the native receipt exactly matches the prepared one.
+       var money=world.Player.Money;
+       bool done=journal.TryApply(world,1,State(2,payload),()=>{
+          native=returns.TryReturn(world,authority,origin.Site,original,prior,logicalTick,true);
+          return native is {Status:PreparedNativeCargoReturn.Outcome.Returned}&&
+              native.Final==predicted&&native.Result==expected&&world.Player.Money==money
+             ?PreparedCustodyJournal.ApplyResult.Committed:PreparedCustodyJournal.ApplyResult.Reconcile;
+       });
+       return done?native:new(PreparedNativeCargoReturn.Outcome.Reconcile);
     }
     public void Read(Stream from)=>journal.Read(from);
     public void Write(Stream to)=>journal.Write(to);

@@ -8,7 +8,7 @@ namespace LivingEconomyBridge.ConnectedOrder;
 /// serial access. No NPC orders, money updates, reserve creation, or save hydration.
 internal static class ExactCargoTransfer
 {
-    internal enum Result { Moved, NotEligible, InsufficientTagged, CannotFit, Diverged }
+    internal enum Result { Moved, NotEligible, InsufficientTagged, CannotFit, Diverged, Prepared }
     static IEnumerable<Inventory> Grids(Inventory root)
     {
         yield return root;
@@ -38,7 +38,11 @@ internal static class ExactCargoTransfer
     {
         live.Items.Clear();live.Items.AddRange(copy.Items);
     }
+    internal static Result Preview(Inventory from,Inventory into,string modId,string tag,int quantity)
+        => Check(from,into,modId,tag,quantity,false);
     internal static Result Try(Inventory from,Inventory into,string modId,string tag,int quantity)
+        => Check(from,into,modId,tag,quantity,true);
+    static Result Check(Inventory from,Inventory into,string modId,string tag,int quantity,bool commit)
     {
         if(quantity<=0||quantity>4096||string.IsNullOrWhiteSpace(modId)||string.IsNullOrWhiteSpace(tag)||
            Grids(from).Any(s=>Grids(into).Any(d=>ReferenceEquals(s,d))))return Result.NotEligible;
@@ -53,6 +57,7 @@ internal static class ExactCargoTransfer
           Count(s,modId,tag)==sourceCount-quantity&&Count(d,modId,tag)==receiverCount+quantity;
         var testS=from.Copy();var testD=into.Copy();
         if(!Apply(testS,testD,pattern,modId,tag,quantity)||!Verify(testS,testD))return Result.CannotFit;
+        if(!commit)return Result.Prepared;
         var backupS=from.Copy();var backupD=into.Copy();
         try
         {

@@ -91,8 +91,6 @@ internal sealed class PreparedCustodyJournal(string exactSaveFolder,string linea
           return false;
        var native=w.SaveFields.String(actor,CharacterSaveRecord.Stats,Key);
        if(CustodySaveFence.Match(native,lineage,saved.Revision,bytes)!=CustodySaveFence.Check.Exact){Freeze();return false;}
-       try{w.SaveFields.SetString(actor,CharacterSaveRecord.Stats,Key,native!);}
-       catch(Exception e)when(e is ArgumentException or InvalidOperationException){Freeze(e.GetType().Name);return false;}
        Current=Phase.Ready;return true;
     }
 
@@ -107,14 +105,17 @@ internal sealed class PreparedCustodyJournal(string exactSaveFolder,string linea
           if(!IsState(genesis))return false;
           var b=JsonSerializer.SerializeToUtf8Bytes(genesis,Options);
           if(CustodySaveFence.Commit(lineage,0,b) is not {} stamp)return false;
-          w.SaveFields.SetString(actor,CharacterSaveRecord.Stats,Key,stamp);
+          if(!NativeFenceTransaction.PutExact(
+             value=>w.SaveFields.SetString(actor,CharacterSaveRecord.Stats,Key,value),
+             ()=>w.SaveFields.String(actor,CharacterSaveRecord.Stats,Key),stamp))
+          {Freeze("native genesis marker was not witnessed");return false;}
           snapshot=genesis;System.Threading.Volatile.Write(ref body,b);Current=Phase.Ready;return true;
        }catch(Exception e)when(e is JsonException or ArgumentException or InvalidOperationException or InvalidDataException){Freeze(e.GetType().Name);return false;}
     }
 
     internal bool TryApply(World w,long expectedRevision,State next,Func<ApplyResult> applyNativeAndVerify)
     {
-       if(!TryBind(w)||!Anchor(w,out var actor)||snapshot is not {} prior||body is not {} priorBytes||
+       if(!TryBind(w)||!Anchor(w,out var actor)||snapshot is not {} prior||body is null||
           prior.Revision!=expectedRevision||prior.Revision==long.MaxValue||next.Revision!=prior.Revision+1)return false;
        try{
           if(!IsState(next))return false;
@@ -124,18 +125,13 @@ internal sealed class PreparedCustodyJournal(string exactSaveFolder,string linea
           inside=true;
           // Establish quarantine before mutating stock/purses. Any partial mutation,
           // exception, stale sidecar or unexpected save snapshot then fails closed on reload.
-          w.SaveFields.SetString(actor,CharacterSaveRecord.Stats,Key,hold);
-          switch(applyNativeAndVerify()){
-             case ApplyResult.Committed:
-                w.SaveFields.SetString(actor,CharacterSaveRecord.Stats,Key,commit);
-                snapshot=next;System.Threading.Volatile.Write(ref body,encoded);
-                return true;
-             case ApplyResult.Unchanged:
-                Freeze("operation reported unchanged but rollback is not independently attested");
-                return false;
-             default:
-                Freeze();return false;
-          }
+          var proof=NativeFenceTransaction.Attest(
+              value=>w.SaveFields.SetString(actor,CharacterSaveRecord.Stats,Key,value),
+              ()=>w.SaveFields.String(actor,CharacterSaveRecord.Stats,Key),
+              hold,commit,()=>applyNativeAndVerify()==ApplyResult.Committed);
+          if(proof!=NativeFenceTransaction.Outcome.Committed){Freeze("native custody transaction: "+proof);return false;}
+          snapshot=next;System.Threading.Volatile.Write(ref body,encoded);
+          return true;
        }catch(Exception e){Freeze(e.GetType().Name);return false;}
        finally{inside=false;}
     }

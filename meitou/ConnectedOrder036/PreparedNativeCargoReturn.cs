@@ -14,13 +14,21 @@ namespace LivingEconomyBridge.ConnectedOrder;
 /// Does not move the actor, refund, buy, call restock, or synthesize missing goods.
 internal sealed class PreparedNativeCargoReturn
 {
-    internal enum Outcome { Returned, Refused, AwaitingContact, NoCapacity, Reconcile }
+    internal enum Outcome { Returned, Refused, AwaitingContact, NoCapacity, Reconcile, Prepared }
     internal sealed record Receipt(Guid Order,string Lineage,string OriginalSite,ulong Carrier,string Record,int Units,long LogicalTick);
     internal sealed record Answer(Outcome Status,Receipt? Result=null,CarriedCheckoutEnvelope.Snapshot? Final=null);
     readonly System.Collections.Generic.HashSet<Guid> completed=[];
+    internal Answer Preview(World w,PreparedNativeCarriedSettlement.Authority authority,string originalWarehouse,
+          CarriedCheckoutEnvelope.Offer expected,ReadOnlyMemory<byte> exactPendingBody,long logicalTick,
+          bool independentlyAuthorizedUnpaidReturnWithSamePhysicalClaim) =>
+          Check(w,authority,originalWarehouse,expected,exactPendingBody,logicalTick,independentlyAuthorizedUnpaidReturnWithSamePhysicalClaim,false);
     internal Answer TryReturn(World w,PreparedNativeCarriedSettlement.Authority authority,string originalWarehouse,
           CarriedCheckoutEnvelope.Offer expected,ReadOnlyMemory<byte> exactPendingBody,long logicalTick,
-          bool independentlyAuthorizedUnpaidReturnWithSamePhysicalClaim)
+          bool independentlyAuthorizedUnpaidReturnWithSamePhysicalClaim) =>
+          Check(w,authority,originalWarehouse,expected,exactPendingBody,logicalTick,independentlyAuthorizedUnpaidReturnWithSamePhysicalClaim,true);
+    Answer Check(World w,PreparedNativeCarriedSettlement.Authority authority,string originalWarehouse,
+          CarriedCheckoutEnvelope.Offer expected,ReadOnlyMemory<byte> exactPendingBody,long logicalTick,
+          bool independentlyAuthorizedUnpaidReturnWithSamePhysicalClaim,bool commit)
     {
        Answer Stop(Outcome x)=>new(x);
        if(!independentlyAuthorizedUnpaidReturnWithSamePhysicalClaim||w.Settings.Server is not null||w.Players.Seats.Count!=1||
@@ -59,6 +67,9 @@ internal sealed class PreparedNativeCargoReturn
        var receipt=new Receipt(expected.Order,expected.Lineage,originalWarehouse,pending.Carrier,expected.Record,expected.Units,logicalTick);
        var final=CarriedCheckoutEnvelope.CloseReturned(pending,new(origin,pending.Carrier,logicalTick,expected.Units));
        if(final is null||CarriedCheckoutEnvelope.Encode(final) is null)return Stop(Outcome.Refused);
+       if(!commit)
+          return ExactCargoTransfer.Preview(bag,store,ns,pending.Tag,expected.Units)==ExactCargoTransfer.Result.Prepared
+             ? new(Outcome.Prepared,receipt,final):Stop(Outcome.NoCapacity);
        var moved=ExactCargoTransfer.Try(bag,store,ns,pending.Tag,expected.Units);
        if(moved!=ExactCargoTransfer.Result.Moved)
           return Stop(moved==ExactCargoTransfer.Result.Diverged?Outcome.Reconcile:Outcome.NoCapacity);
