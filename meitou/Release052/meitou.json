@@ -1,0 +1,8 @@
+{
+  "id": "living-economy-bridge",
+  "apiVersion": 11,
+  "gameVersion": "0.52.0",
+  "version": "0.1.3-alpha.30",
+  "entry": "LivingEconomyBridge.Meitou.ReleaseMod",
+  "assemblies": ["LivingEconomyBridge.Release052.dll"]
+}

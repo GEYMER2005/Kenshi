@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>LivingEconomyBridge.Release052</AssemblyName>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants Condition="'$(BridgeSlice)' == 'Machine'">$(DefineConstants);LEB_MACHINE</DefineConstants>
+    <DefineConstants Condition="'$(BridgeSlice)' == 'Supply'">$(DefineConstants);LEB_MACHINE;LEB_SUPPLY</DefineConstants>
+    <DefineConstants Condition="'$(BridgeSlice)' == 'Haul'">$(DefineConstants);LEB_MACHINE;LEB_SUPPLY;LEB_HAUL</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="ReleaseMod.cs" />
+    <Compile Include="../LivingEconomyBridge/ProductionAudit.cs" Condition="'$(BridgeSlice)' == 'Machine' or '$(BridgeSlice)' == 'Supply' or '$(BridgeSlice)' == 'Haul'" />
+    <Compile Include="../LivingEconomyBridge/SupplyPreview.cs;../LivingEconomyBridge/CargoSnapshot.cs" Condition="'$(BridgeSlice)' == 'Supply' or '$(BridgeSlice)' == 'Haul'" />
+    <Compile Include="../LivingEconomyBridge/NativeHaulOrder.cs" Condition="'$(BridgeSlice)' == 'Haul'" />
+    <Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll" Private="false"/>
+    <Reference Include="Meitou.Data" HintPath="$(MeitouClientDirectory)/Meitou.Data.dll" Private="false"/>
+    <Reference Include="Meitou.Simulation" HintPath="$(MeitouClientDirectory)/Meitou.Simulation.dll" Private="false"/>
+    <Reference Include="MeitouClient" HintPath="$(MeitouClientDirectory)/MeitouClient.dll" Private="false"/>
+  </ItemGroup>
+  <Target Name="VerifyReleaseInput" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(MeitouClientDirectory)/MeitouClient.dll')" Text="Supply the Meitou 0.52.0 client directory." />
+    <Error Condition="'$(BridgeSlice)' != '' and '$(BridgeSlice)' != 'Machine' and '$(BridgeSlice)' != 'Supply' and '$(BridgeSlice)' != 'Haul'" Text="Invalid BridgeSlice." />
+  </Target>
+</Project>

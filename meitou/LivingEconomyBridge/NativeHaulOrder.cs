@@ -17,6 +17,10 @@ internal static class NativeHaulOrder
         if (command.Arguments.Count != 1 || command.Selected.Count != 1)
             return "Select exactly one character and enter leb-haul <machine site ID>.";
 
+        var worker = command.Snapshot.Characters.FirstOrDefault(c => c.Id == command.Selected[0]);
+        if (worker is not { IsPlayer: true })
+            return "The selected worker must belong to the player.";
+
         string site = command.Arguments[0];
         var machine = command.Snapshot.Machines.FirstOrDefault(row => row.Site == site);
         var building = command.Snapshot.Buildings.FirstOrDefault(row => row.Id == site);

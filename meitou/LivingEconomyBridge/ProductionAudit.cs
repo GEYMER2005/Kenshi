@@ -13,7 +13,7 @@ internal sealed class ProductionAudit(HashSet<string> products, Action<string> l
 {
     internal static void Register(ModContext context)
     {
-        context.AddConsoleCommand("leb-machine", "leb-machine [site ID]", "Read a loaded production machine.", ReadMachine);
+        RegisterReadOnly(context);
 
         string path = Path.Combine(context.Folder, "production-audit.txt");
         if (!File.Exists(path))
@@ -40,6 +40,9 @@ internal sealed class ProductionAudit(HashSet<string> products, Action<string> l
             context.Log($"Production audit ignored: {ex.Message}");
         }
     }
+
+    internal static void RegisterReadOnly(ModContext context) =>
+        context.AddConsoleCommand("leb-machine", "leb-machine [site ID]", "Read a loaded production machine.", ReadMachine);
 
     private static string ReadMachine(ConsoleCommandContext command)
     {

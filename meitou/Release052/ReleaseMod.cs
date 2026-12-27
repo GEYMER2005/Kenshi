@@ -1,0 +1,47 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using Meitou.Modding;
+
+namespace LivingEconomyBridge.Meitou;
+
+// Safe initial release: no active simulation mutations or QA source files.
+public sealed class ReleaseMod : IMod
+{
+    public void Initialize(ModContext ctx)
+    {
+        ctx.AddConsoleCommand("leb-quote", "leb-quote [имя товара или ID]", "Прочитать остаток и текущую цену в открытой лавке.",
+            command => WriteQuote(ctx, command));
+#if LEB_MACHINE
+        ProductionAudit.RegisterReadOnly(ctx);
+#endif
+#if LEB_SUPPLY
+        SupplyPreview.Register(ctx);
+        CargoSnapshot.Register(ctx);
+#endif
+#if LEB_HAUL
+        NativeHaulOrder.Register(ctx);
+        ctx.Log("LEB052: inspection and manual native operate orders; no autonomous price or stock changes");
+#else
+        ctx.Log("LEB052: inspection only; no prices, inventory, jobs or save data modified");
+#endif
+    }
+
+    private static string WriteQuote(ModContext ctx, ConsoleCommandContext cmd)
+    {
+        if (cmd.Snapshot.Trade is not { } trade)
+            return "Сначала открой окно торговли.";
+        var query = string.Join(" ", cmd.Arguments);
+        var item = query.Length == 0 ? trade.Stock.FirstOrDefault()
+            : trade.Stock.FirstOrDefault(x => string.Equals(x.Record, query, StringComparison.OrdinalIgnoreCase))
+            ?? trade.Stock.FirstOrDefault(x => string.Equals(x.Name, query, StringComparison.OrdinalIgnoreCase));
+        if (item is null) return "Такого товара на прилавке нет.";
+        var rows = trade.Stock.Where(x => x.Record == item.Record).ToArray();
+        long units = rows.Sum(x => (long)x.Quantity);
+        long low = rows.Min(x => x.UnitPrice), high = rows.Max(x => x.UnitPrice);
+        var price = low == high ? $"{low}" : $"{low}–{high}";
+        var answer = $"{trade.TraderName}: {item.Name} [{item.Record}]; на прилавке: {units}; цена: {price} катов/шт.";
+        ctx.Log(answer);
+        return answer;
+    }
+}
