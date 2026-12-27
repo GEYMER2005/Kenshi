@@ -84,7 +84,7 @@ public sealed class NativeNpcProduction052 : IMod
             if(site is {} actual){ Observe(w,actual,town.Index,owner);return; }
             if(w.Tick is <1200) return;
             if(w.Tick>10500){End("pass=False no admissible local employer, civic worker or flat QA plot");return;}
-            if(w.SystemOf<ConstructionSystem>() is not {} c || c.Data(Processor) is not {} data ||
+            if(w.SystemOf<ConstructionSystem>() is not {} c || c.Data(Processor) is null ||
                w.SystemOf<ProductionSystem>() is not {} production) return;
             var townShops=w.Squads.All.Where(s=>s.Faction==owner&&s.Shop?.Building is {} shop &&
                 s.Shop.Terms.Site==town.Index && town.Buildings.Any(b=>b.RuntimeKey==shop||b.Key==shop))
@@ -135,12 +135,16 @@ public sealed class NativeNpcProduction052 : IMod
                    FindPlot(w,origin,town.Position) is not {} at) continue;
                 // QA stages one completed station and one work batch. The fixture never advances work,
                 // moves the NPC, modifies skills, writes output, or settles a payment.
-                var zone=WorldLayout.ZoneOf(at.X,at.Z);
-                var b=new BuildSite{Id=w.Buildings.NewId(zone,pd.LevelBuildingIds),Record=data.Id,Name=data.Name,
-                    Position=at,Rotation=Quaternion.Identity,Owner=owner,TownBuilt=true,TownSiteIndex=town.Index,
-                    Town=-1,InNoTown=false,LevelTown=town.Town,Complete=true,Target=data.Target,Rate=data.Rate,Progress=data.Target,
-                    Materials=data.Materials.Select(m=>new MaterialSlot(m.Item,m.Required){Delivered=m.Required}).ToArray()};
-                w.Buildings.Add(b);
+                var before=w.Buildings.All.Select(x=>x.Id).ToHashSet(StringComparer.Ordinal);
+                c.Inputs(w,[new DebugPlacePlayerBuildings([
+                    new PlannedBuilding(Processor,at,Quaternion.Identity){TownOwned=true}
+                ]) {Tick=w.Tick}]);
+                // The engine, not the fixture, fills site ownership and save metadata.
+                // Do not repair a misclassified station or spawn another after failure.
+                if(w.Buildings.All.Where(x=>!before.Contains(x.Id)&&x.Record==Processor&&
+                        Vector3.DistanceSquared(x.Position,at)<=25).Take(2).ToArray() is not [{ } b] ||
+                    !b.TownBuilt||!b.Complete||b.Destroyed||b.TownSiteIndex!=town.Index||b.Owner!=owner)
+                {End("pass=False native debug station did not manifest in the exact town ownership");return;}
                 var machine=production.Ensure(w,b);
                 if(!ExactRecipe(machine) || machine!.Output!.Count!=0 || machine.Inputs[0].Count!=0 ||
                    machine.Inputs[0].Level>0 || machine.Operators!=0)
