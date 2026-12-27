@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string]$IsolatedTerrain,
     [Parameter(Mandatory)][string]$PricePackage,
     [Parameter(Mandatory)][string]$NewRunRoot,
+    [ValidatePattern('^[\p{L} ][\p{L} ]{0,79}$')][string]$StartName = 'Гражданин Империи',
     [int]$Port = 37451
 )
 $ErrorActionPreference='Stop'
@@ -169,7 +170,7 @@ try {
         $settings=@{Enabled=$true; Towns=@($town); RetentionHours=72; PressureUnits=1; MaxChangePercent=25}
         if($case -eq 'active'){$settings.Items=@($target.Item)}
         $settings | ConvertTo-Json | Set-Content "$mod\city-prices.json" -Encoding utf8NoBOM
-        $proc=Start-Process "$client\MeitouClient.exe" -WorkingDirectory $profile -ArgumentList @('--no-gpu','--action-log','off','--mods-cfg',('"{0}"' -f "$root\mods.cfg"),'--new-game','"Странствующий торговец"','--control-port',"$Port",'--quit-after','100') -WindowStyle Hidden -RedirectStandardOutput "$dir\stdout.txt" -RedirectStandardError "$dir\stderr.txt" -PassThru
+        $proc=Start-Process "$client\MeitouClient.exe" -WorkingDirectory $profile -ArgumentList @('--no-gpu','--action-log','off','--mods-cfg',('"{0}"' -f "$root\mods.cfg"),'--new-game',('"{0}"' -f $StartName),'--control-port',"$Port",'--quit-after','100') -WindowStyle Hidden -RedirectStandardOutput "$dir\stdout.txt" -RedirectStandardError "$dir\stderr.txt" -PassThru
         try {
             try{$proc.PriorityClass='BelowNormal'}catch{}
             $deadline=[DateTime]::UtcNow.AddSeconds(115)
