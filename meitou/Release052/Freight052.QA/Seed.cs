@@ -5,6 +5,7 @@ using System.Numerics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Meitou.Data.Fcs;
+using Meitou.Data.World;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Construction;
@@ -215,10 +216,18 @@ public sealed class Freight052SeedMod : IMod
                (new Vector2(-140,-255),new Vector2(-175,-271)),
                (new Vector2(160,-285),new Vector2(194,-296))
             };
-            foreach(var (a,b) in check)
+            // Fixed legacy points miss densely built vanilla Sho-Battai. Scan a
+            // bounded set of actual walkable outdoor points in the same town area.
+            var points=check.SelectMany(p=>new[]{p.Item1,p.Item2}).ToList();
+            foreach(float r in new[]{210,290,370,455,530})
+                for(int i=0;i<16;i++)points.Add(r*new Vector2(MathF.Cos(i*MathF.PI/8),MathF.Sin(i*MathF.PI/8)));
+            var ground=points.Select(Point).Where(v=>v.HasValue).Select(v=>v!.Value).Distinct().ToArray();
+            foreach(var p in ground)
+            foreach(var q in ground)
             {
-                var one=Point(a); var two=Point(b);
-                if (one is not {} p || two is not {} q || Vector3.DistanceSquared(p,q)<30*30) continue;
+                float separation=Vector3.DistanceSquared(p,q);
+                if(separation is <45*45 or >125*125 || MathF.Abs(p.Y-q.Y)>12 ||
+                   WorldLayout.ZoneOf(p.X,p.Z)!=WorldLayout.ZoneOf(q.X,q.Z))continue;
                 var before=w.Buildings.All.Select(z=>z.Id).ToHashSet(StringComparer.Ordinal);
                 build.Inputs(w,[new DebugPlacePlayerBuildings([
                     new PlannedBuilding(Building,p,Quaternion.Identity){TownOwned=true},
@@ -239,7 +248,9 @@ public sealed class Freight052SeedMod : IMod
             {
                 if(!WalkableSpots.Nearest(w.Walkability,Flat(city)+offset,out var spot,64) ||
                     WalkableSpots.GroundLevel(w.Walkability,spot) is not {} y) return null;
-                if(w.Buildings.All.Any(z=>Vector2.DistanceSquared(Flat(z.Position),spot)<30*30))return null;
+                if(w.ActiveZones?.Contains(WorldLayout.ZoneOf(spot.X,spot.Y))!=true ||
+                   w.Walkability.InteriorNear(new Vector3(spot.X,y,spot.Y),8) is not null ||
+                   w.Buildings.All.Any(z=>Vector2.DistanceSquared(Flat(z.Position),spot)<45*45))return null;
                 return new Vector3(spot.X,y,spot.Y);
             }
         }
