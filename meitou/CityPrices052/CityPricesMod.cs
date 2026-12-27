@@ -111,6 +111,8 @@ internal sealed class CityPriceHook : ITickSystem, ITradePriceFilter, ITradeObse
 #if CITY_PRICE_QA
     private readonly HashSet<(int Squad, string Leader, string Town, string Building)> reported = [];
     private int tracedSales;
+    private int tracedQuoteChanges;
+    private decimal? lastTracedFactor;
     public void SlowWorld(World world)
     {
         if (reported.Count >= 512) return;
@@ -138,7 +140,16 @@ internal sealed class CityPriceHook : ITickSystem, ITradePriceFilter, ITradeObse
     {
         if (price <= 0 || flow.Disabled || !Covers(deal.Record) || Town(world, deal.ShopSquad) is not { } town)
             return price;
-        return StockPricing.Apply(price, flow.Factor(town, deal.Record, CityFlow.Hour(world.GameHours)));
+        decimal factor=flow.Factor(town, deal.Record, CityFlow.Hour(world.GameHours));
+#if CITY_PRICE_QA
+        if (items is not null && tracedQuoteChanges < 32 && lastTracedFactor != factor)
+        {
+            tracedQuoteChanges++;
+            lastTracedFactor=factor;
+            log($"CityPriceQA quote-hook={System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this)} record={deal.Record} factor={factor} base={price}");
+        }
+#endif
+        return StockPricing.Apply(price, factor);
     }
 
     public void Traded(World world, in TradeSale sale)
@@ -165,7 +176,12 @@ internal sealed class CityPriceHook : ITickSystem, ITradePriceFilter, ITradeObse
         // ReportDeal emits separate real transfers for ordinary and buyback portions.
         // Both count in opposite directions, cancelling an ordinary same-hour reversal;
         // never infer an original receipt from an ambiguous tick/record tuple.
+#if CITY_PRICE_QA
+        bool committed=flow.Commit(town, sale.Record, hour, supply ? -sale.Units : sale.Units);
+        if (tracedSales <= 256) log($"CityPriceQA commit-hook={System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this)} record={sale.Record} applied={committed} factor={flow.Factor(town,sale.Record,hour)}");
+#else
         flow.Commit(town, sale.Record, hour, supply ? -sale.Units : sale.Units);
+#endif
     }
 
     public void Write(Stream stream) => stream.Write(flow.Serialize(signature));
