@@ -1,0 +1,8 @@
+{
+  "id": "living-economy-bridge-city-prices",
+  "apiVersion": 11,
+  "gameVersion": "0.52.0",
+  "version": "0.1.0-alpha.1",
+  "entry": "LivingEconomyBridge.Meitou.CityPricesMod",
+  "assemblies": ["LivingEconomyBridge.CityPrices052.dll"]
+}

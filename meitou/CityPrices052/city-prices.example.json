@@ -1,0 +1,7 @@
+{
+  "Enabled": false,
+  "Towns": [],
+  "RetentionHours": 72,
+  "PressureUnits": 40,
+  "MaxChangePercent": 25
+}
