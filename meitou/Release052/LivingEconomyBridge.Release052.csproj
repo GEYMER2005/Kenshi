@@ -10,11 +10,11 @@
     <DefineConstants Condition="'$(BridgeSlice)' == 'Haul'">$(DefineConstants);LEB_MACHINE;LEB_SUPPLY;LEB_HAUL</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="ReleaseMod.cs" />
+    <Compile Include="ReleaseMod.cs;NativeWarehouseUi052.cs" />
     <Compile Include="../LivingEconomyBridge/ProductionAudit.cs" Condition="'$(BridgeSlice)' == 'Machine' or '$(BridgeSlice)' == 'Supply' or '$(BridgeSlice)' == 'Haul'" />
     <Compile Include="../LivingEconomyBridge/SupplyPreview.cs;../LivingEconomyBridge/CargoSnapshot.cs" Condition="'$(BridgeSlice)' == 'Supply' or '$(BridgeSlice)' == 'Haul'" />
     <Compile Include="../LivingEconomyBridge/NativeHaulOrder.cs" Condition="'$(BridgeSlice)' == 'Haul'" />
-    <Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll" Private="false"/>
+    <Reference Include="0Harmony" HintPath="$(MeitouClientDirectory)/0Harmony.dll" Private="false"/>\r\n    <Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll" Private="false"/>
     <Reference Include="Meitou.Data" HintPath="$(MeitouClientDirectory)/Meitou.Data.dll" Private="false"/>
     <Reference Include="Meitou.Simulation" HintPath="$(MeitouClientDirectory)/Meitou.Simulation.dll" Private="false"/>
     <Reference Include="MeitouClient" HintPath="$(MeitouClientDirectory)/MeitouClient.dll" Private="false"/>
