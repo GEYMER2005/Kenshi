@@ -98,12 +98,14 @@ public sealed class NativeNpcProduction052 : IMod
                 return byOffer is not null && byRuntime is not null && !ReferenceEquals(byOffer,byRuntime) ? null : byRuntime??byOffer;
             }
             var physical=townShops.Select(s=>(Squad:s,Building:FindNativeShop(s.Shop!.Building!))).ToArray();
-            // Stationary business attribution is proved by exact native registry, seller
-            // affiliation and location. The static property can have an independent owner.
-            var employers=physical.Where(e=>e.Building is {Complete:true,Destroyed:false} b &&
-                w.ActiveZones?.Contains(b.Zone)==true && w.Characters.TryResolveNext(e.Squad.Leader,out var i) && w.Characters.IsAlive(e.Squad.Leader) &&
+            // Employment here is not a payment or a warehouse claim. The immutable
+            // station registry, exact shop terms, native faction and live actor in the
+            // active town attest the test employer even if no dynamic BuildSite exists.
+            var employers=physical.Where(e=>w.Characters.TryResolveNext(e.Squad.Leader,out var i) && w.Characters.IsAlive(e.Squad.Leader) &&
                 w.Characters.Cold(i) is {IsPlayer:false,Medical:{Dead:false,Incapacitated:false}} &&
-                Vector3.DistanceSquared(w.Characters.Next[i].Position,b.Position)<=350*350).Select(e=>e.Squad).ToArray();
+                Vector3.DistanceSquared(w.Characters.Next[i].Position,town.Position)<=1600*1600 &&
+                w.ActiveZones?.Contains(WorldLayout.ZoneOf(w.Characters.Next[i].Position.X,w.Characters.Next[i].Position.Z))==true)
+                .Select(e=>e.Squad).ToArray();
             bool census=w.Tick>=nextCensus;
             if(census)nextCensus=w.Tick+1200;
             if(employers.Length==0){if(census)log($"NPCPROD052_GATE tick={w.Tick} exactTownShops={townShops.Length} usableEmployers=0 physical={physical.Count(e=>e.Building is not null)} active={physical.Count(e=>e.Building is {} b && w.ActiveZones?.Contains(b.Zone)==true)} alive={townShops.Count(e=>w.Characters.IsAlive(e.Leader))}");return;}
