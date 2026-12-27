@@ -16,6 +16,7 @@ using Meitou.Simulation.Items;
 using Meitou.Simulation.Locks;
 using Meitou.Simulation.Movement;
 using Meitou.Simulation.Player;
+using Meitou.Simulation.Production;
 using Meitou.Simulation.Population;
 
 namespace LivingEconomyBridge.Meitou;
@@ -154,6 +155,12 @@ internal sealed class Freight052(Freight052Plan plan, Action<string> log)
 
         if (progress.Phase == FreightPhase.New)
         {
+            // An actually active destination whose native storage did not load is
+            // different from a distant, not-yet-loaded destination. Do not send a
+            // new carrier to a cold NPC site that only has a saved building shell.
+            if(w.ActiveZones?.Contains(WorldLayout.ZoneOf(plan.X,plan.Z))==true &&
+               (building is null || !ExactStorage(w.Machines.Find(plan.DepotId))))
+            { Note("active depot has no exact native storage; not dispatching"); return; }
             if (tagged is not null || platoon.Held || platoon.Pinned || platoon.Campaign is not null ||
                 platoon.ModTags.ContainsKey(Owner) || Counts(cargo) != plan.Units || npc.OrderQueue.Count != 0)
             { Note("seed carrier must be free and already hold the exact configured cargo"); return; }
@@ -190,9 +197,7 @@ internal sealed class Freight052(Freight052Plan plan, Action<string> log)
         if (building is null || depot is null)
         { Walk(w, slot, npc, plan.Point); Note("awaiting loaded warehouse"); return; }
 
-        if (depot.Site != plan.DepotId || !depot.Data.IsStorage || depot.Indoors ||
-            depot.Storage is not { } stock || !depot.Data.Accepts(plan.Item, FcsRecordType.Item) ||
-            Vector3.DistanceSquared(depot.Position, plan.Point) > 25)
+        if (!ExactStorage(depot) || depot.Storage is not { } stock)
         { Freeze(w, platoon, "warehouse storage, access or accepted item differs"); return; }
 
         delta = at - depot.Position;
@@ -225,6 +230,11 @@ internal sealed class Freight052(Freight052Plan plan, Action<string> log)
         if (progress.Phase == FreightPhase.Done)
         { Release(w, platoon); enabled = false; }
     }
+
+    private bool ExactStorage(Machine? depot) =>
+        depot is { Data.IsStorage:true, Indoors:false, Storage:not null } &&
+        depot.Site == plan.DepotId && depot.Data.Accepts(plan.Item, FcsRecordType.Item) &&
+        Vector3.DistanceSquared(depot.Position, plan.Point) <= 25;
 
     private long Counts(Inventory g) =>
         g.Items.Where(i => i.Record == plan.Item).Sum(i => (long)Math.Max(0,i.Quantity)) +
