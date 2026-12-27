@@ -6,7 +6,8 @@ param(
     [Parameter(Mandatory)][string]$PricePackage,
     [Parameter(Mandatory)][string]$NewRunRoot,
     [ValidatePattern('^[\p{L} ][\p{L} ]{0,79}$')][string]$StartName = 'Гражданин Империи',
-    [int]$Port = 37451
+    [int]$Port = 37451,
+    [switch]$VerifyCold
 )
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
@@ -217,6 +218,44 @@ try {
             if(!$after -or $after.Qty -ne ($before.Qty-1) -or $after.Price -ne $wanted -or ($purse0-$purse1) -ne $before.Price){
                 throw "$case wrong post-buy price/stock/payment: after=$($after | ConvertTo-Json -Compress), target=$wanted, payment=$($purse0-$purse1)"
             }
+            $coldQuote=$null
+            if($VerifyCold -and $case -eq 'active'){
+                $slot=Join-Path $profile 'save\Bridge-QA-Price052'
+                $file=Join-Path $slot 'quick.save'
+                if(Test-Path -LiteralPath $slot){throw 'Unexpected pre-existing cold slot.'}
+                $null=Require 'quicksave Bridge-QA-Price052'
+                $deadline=[DateTime]::UtcNow.AddSeconds(36)
+                while(!(Test-Path -LiteralPath $file)){
+                    if($proc.HasExited -or [DateTime]::UtcNow -gt $deadline){throw 'Price test slot was not written.'}
+                    Start-Sleep -Milliseconds 250
+                }
+                try{$null=Send 'quit'}catch{if(!$proc.HasExited){throw}}
+                if(!$proc.WaitForExit(20000) -or $proc.ExitCode -ne 0){throw 'Unclean exit before price cold reload.'}
+                $socket.Dispose();$socket=$null;$proc=$null
+                $dir=Join-Path $root 'active-cold'
+                New-Item -ItemType Directory -Path $dir | Out-Null
+                $proc=Start-Process "$client\MeitouClient.exe" -WorkingDirectory $profile -ArgumentList @('--no-gpu','--action-log','off','--mods-cfg',('"{0}"' -f "$root\mods.cfg"),'--load',('"{0}"' -f $slot),'--control-port',"$Port",'--quit-after','110') -WindowStyle Hidden -RedirectStandardOutput "$dir\stdout.txt" -RedirectStandardError "$dir\stderr.txt" -PassThru
+                try{$proc.PriorityClass='BelowNormal'}catch{}
+                $deadline=[DateTime]::UtcNow.AddSeconds(115)
+                while(!(Select-String -LiteralPath "$dir\stdout.txt" -Pattern 'no-gpu\s+world ready' -Quiet)){
+                    if($proc.HasExited -or [DateTime]::UtcNow -gt $deadline){throw 'Cold price world did not boot.'}
+                    Start-Sleep -Milliseconds 300
+                }
+                if(!(Select-String -LiteralPath "$dir\stdout.txt" -SimpleMatch '2 enabled, 2 loaded, 0 problems' -Quiet)){
+                    throw 'Cold price world used a different resolved mod set.'
+                }
+                $socket=[Net.Sockets.TcpClient]::new('127.0.0.1',$Port)
+                $io=$socket.GetStream();$io.ReadTimeout=14000
+                $writer=[IO.StreamWriter]::new($io);$writer.AutoFlush=$true;$reader=[IO.StreamReader]::new($io)
+                $null=Require 'speed 0'
+                # City/building/item are unchanged; the native actor handle need not be the same.
+                $coldFixture=FindFixture $false
+                $coldQuote=$coldFixture.Quote
+                if(!$coldQuote -or $coldQuote.Price -ne $after.Price -or $coldQuote.Qty -ne $after.Qty -or
+                    [long](Require 'observe --radius 15000').money -ne $purse1){
+                    throw 'Cold price, actual stock or wallet did not match the saved transaction.'
+                }
+            }
             $sell=Require "trade sell $($before.Name) 1"
             $null=Require 'step 2'
             $back=Quote $item
@@ -224,7 +263,7 @@ try {
             if(!$back -or $back.Qty -ne $before.Qty -or $back.Price -ne $before.Price -or $purse2 -le $purse1){
                 throw "$case sale did not return physical stock, money and price: back=$($back | ConvertTo-Json -Compress)"
             }
-            $results[$case]=@{fixture=$selected;before=$before;after=$after;back=$back;paid=($purse0-$purse1);received=($purse2-$purse1)}
+            $results[$case]=@{fixture=$selected;before=$before;after=$after;cold=$coldQuote;back=$back;paid=($purse0-$purse1);received=($purse2-$purse1)}
             try{$null=Send 'quit'}catch{if(!$proc.HasExited){throw}}
             if(!$proc.WaitForExit(15000) -or $proc.ExitCode -ne 0){throw 'Unclean exit'}
         } finally {
