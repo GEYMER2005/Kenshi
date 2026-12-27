@@ -4,6 +4,20 @@ Paired port of .36 `NativeConsumingAutomationLiveQa.cs` /
 `NativeConsumingAutomationColdQa.cs`. Compiles separately; never include this
 package in the release build or the user's mod list.
 
+## Automated isolated runner
+
+From this directory, when the exclusive QA slot is free:
+
+    ./Run-Isolated.ps1 -ClientDirectory <0.52.0> -Dotnet <.NET 11 SDK executable> -LaunchApproved -Port 38443
+
+Builds and copies the one probe, starts a new vanilla profile, moves only its one
+selected observer, waits for warm and cold witnesses, and saves only the exact
+new QA slot after warm PASS. The observer positions are re-read from native
+snapshots after each teleport and after reload. Results, native logs and
+responses stay in the run folder. PASS.json is written only on both positive
+proofs and an unchanged save hash through the cold run. This wrapper has been
+syntax-checked; its runtime has not been exercised by the author.
+
 ## Setup
 
 - Run PowerShell 7 `Build-Package.ps1 -ClientDirectory <0.52.0> -Dotnet <.NET 11
