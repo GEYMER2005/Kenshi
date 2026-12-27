@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>LebOrderPrepQa052</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../ConnectedOrder036/*.cs" Exclude="../../ConnectedOrder036/FencedBusinessTransactions.cs;../../ConnectedOrder036/ConnectedOrderMod.cs;../../ConnectedOrder036/CatalogRuntime.cs" />
+    <Compile Include="../../LivingEconomyBridge/InventoryTransfer.cs" />
+    <Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll" Private="false"/>
+    <Reference Include="Meitou.Data" HintPath="$(MeitouClientDirectory)/Meitou.Data.dll" Private="false"/>
+    <Reference Include="Meitou.Simulation" HintPath="$(MeitouClientDirectory)/Meitou.Simulation.dll" Private="false"/>
+    <Reference Include="MeitouClient" HintPath="$(MeitouClientDirectory)/MeitouClient.dll" Private="false"/>
+  </ItemGroup>
+</Project>

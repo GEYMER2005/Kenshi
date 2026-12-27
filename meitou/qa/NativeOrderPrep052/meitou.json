@@ -1,0 +1,8 @@
+{
+  "id": "leb-order-prep-052-qa",
+  "apiVersion": 11,
+  "gameVersion": "0.52.0",
+  "version": "0.1.0",
+  "entry": "NativeOrderPrep052",
+  "assemblies": ["LebOrderPrepQa052.dll"]
+}
