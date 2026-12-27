@@ -110,6 +110,7 @@ internal sealed class CityPriceHook : ITickSystem, ITradePriceFilter, ITradeObse
 
 #if CITY_PRICE_QA
     private readonly HashSet<(int Squad, string Leader, string Town, string Building)> reported = [];
+    private int tracedSales;
     public void SlowWorld(World world)
     {
         if (reported.Count >= 512) return;
@@ -142,6 +143,17 @@ internal sealed class CityPriceHook : ITickSystem, ITradePriceFilter, ITradeObse
 
     public void Traded(World world, in TradeSale sale)
     {
+#if CITY_PRICE_QA
+        if (tracedSales++ < 256)
+        {
+            log("CityPriceQA trade " + JsonSerializer.Serialize(new {
+                kind=sale.Kind.ToString(), sale.Delivered, sale.Record, sale.Units, sale.Price,
+                buyer=sale.Buyer.Squad, seller=sale.Seller.Squad,
+                buyerTown=Town(world,sale.Buyer.Squad), sellerTown=Town(world,sale.Seller.Squad),
+                hour=CityFlow.Hour(world.GameHours), itemCovered=Covers(sale.Record)
+            }));
+        }
+#endif
         if (!sale.Delivered || sale.Units <= 0 || sale.Price <= 0 ||
             sale.Buyer.Squad == sale.Seller.Squad || !Covers(sale.Record))
             return;
