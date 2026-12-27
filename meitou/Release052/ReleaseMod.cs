@@ -15,6 +15,7 @@ public sealed class ReleaseMod : IMod
 #endif
 #if LEB_AUTONOMY
         NativeProductionAssignment.Register(ctx);
+        NativeCivicProduction052.Register(ctx);
         Freight052.Register(ctx);
         new CityPricesMod().Initialize(ctx);
 #endif

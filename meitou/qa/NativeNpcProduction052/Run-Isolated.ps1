@@ -2,6 +2,7 @@
 param([Parameter(Mandatory)][string]$ClientDirectory,
       [Parameter(Mandatory)][string]$Dotnet,
       [ValidateRange(35000,49000)][int]$Port=38441,
+      [string]$ReplaySource,
       [switch]$LaunchApproved)
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
@@ -97,8 +98,36 @@ function Run-Phase([string]$phase){
 }
 try {
     $env:KENSHI_PATH=$game;$env:MEITOU_DATA_DIR=$profile
-    $warm=Run-Phase warm
+    $hash=$null
+    if($ReplaySource){
+        $previous=(Resolve-Path -LiteralPath $ReplaySource).Path
+        if(!(Split-Path -Parent $previous).Equals($env:LOCALAPPDATA,[StringComparison]::OrdinalIgnoreCase) -or
+           (Split-Path -Leaf $previous) -cnotmatch '^Kenshi-NpcProduction052-Run-[0-9]{8}-[0-9]{9}$'){
+            throw 'Replay only an independently witnessed isolated NPC qualification run.'
+        }
+        $oldProfile=Join-Path $previous 'profile';$oldSave=Join-Path $oldProfile 'save'
+        $origin=Join-Path $oldSave 'Bridge-QA-NpcProduction052'
+        foreach($dir in $previous,$oldProfile,$oldSave,$origin){
+            $entry=Get-Item -LiteralPath $dir -Force
+            if(!$entry.PSIsContainer -or ($entry.Attributes-band [IO.FileAttributes]::ReparsePoint)){throw 'Replay source must be a physical QA directory.'}
+        }
+        if(Get-ChildItem -LiteralPath $origin -Recurse -Force | Where-Object { $_.Attributes-band [IO.FileAttributes]::ReparsePoint }){
+            throw 'Replay source has a redirected file or directory.'
+        }
+        $priorWarm=Select-String -LiteralPath (Join-Path $previous 'warm.out.txt') -Pattern 'NPCPROD052_END (pass=True warm=True .*site=([0-9A-Za-z.:-]+) worker=([0-9]+) .*output=1.*)' | Select-Object -Last 1
+        if(!$priorWarm){throw 'Source lacks a positive native warm witness.'}
+        $warm=$priorWarm.Matches[0].Groups[1].Value
+        $env:LEB052_NPC_SITE=$priorWarm.Matches[0].Groups[2].Value
+        $env:LEB052_NPC_ACTOR=$priorWarm.Matches[0].Groups[3].Value
+        $hash=(Get-FileHash -LiteralPath (Join-Path $origin 'quick.save') -Algorithm SHA256).Hash
+        New-Item -ItemType Directory -Path (Split-Path -Parent $slot) | Out-Null
+        Copy-Item -LiteralPath $origin -Destination $slot -Recurse
+        if((Get-FileHash -LiteralPath (Join-Path $slot 'quick.save') -Algorithm SHA256).Hash -cne $hash){throw 'Replay copy differs.'}
+    }else{
+        $warm=Run-Phase warm
+    }
     $cold=Run-Phase cold
+    if($hash -and (Get-FileHash -LiteralPath (Join-Path $slot 'quick.save') -Algorithm SHA256).Hash -cne $hash){throw 'Cold witness changed the copied save.'}
     @{"warm"=$warm;"cold"=$cold} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'PASS.json') -Encoding utf8NoBOM
     "PASS warm and cold native-production qualification: $run"
 }finally{foreach($key in $old.Keys){[Environment]::SetEnvironmentVariable($key,$old[$key])}}

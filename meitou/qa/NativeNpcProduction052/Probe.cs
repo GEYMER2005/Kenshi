@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using Meitou.Data.Fcs;
 using Meitou.Data.Gameplay;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Data.Gameplay.Construction;
@@ -60,6 +61,8 @@ public sealed class NativeNpcProduction052 : IMod
         ulong worker;
         long next, nextLog, nextCensus, assigned, sampleCount;
         int previousRaw=2;
+        int? coldDiskOutput;
+        string? lastColdEvidence;
         long bossFunds, workerFunds;
         CharacterId boss;
         void End(string text){terminal=true;log("NPCPROD052_END "+text);}
@@ -229,9 +232,28 @@ public sealed class NativeNpcProduction052 : IMod
                w.Machines.Find(key) is not {} m || !ExactRecipe(m) || who.IsNone ||
                !w.Characters.TryResolveNext(who,out int i) || w.Characters.Cold(i) is not {IsPlayer:false} npc || npc.Faction!=owner)
             {if(w.Tick>=6200)End("pass=False cold scope, output machine or native identity did not resolve");return;}
+            if(coldDiskOutput is null)
+            {
+                try
+                {
+                    var native=SaveGame.Load(save);
+                    if(!native.Zones.TryGetValue(b.Zone,out var z)||
+                       z.BuildingList?.Instances.Where(e=>e.Id==key&&e.Target==Processor).Take(2).ToArray() is not [{ } row])
+                    {End("pass=False no exact persisted town-built machine");return;}
+                    coldDiskOutput=z.File.Records.Where(x=>row.States.Contains(x.StringId)&&x.RecordType==FcsRecordType.InventoryState)
+                        .SelectMany(x=>SaveInventory.Read(z.File,x)).Where(x=>x.Section=="out"&&x.BaseId==BuildingMaterials).Sum(x=>x.Quantity);
+                }
+                catch(Exception e) when(e is IOException or ArgumentException or InvalidOperationException)
+                {End("pass=False disk witness unavailable: "+e.GetType().Name);return;}
+            }
             var assignments=npc.Jobs.Count(job=>job.Site==key);
             float remaining=m.Inputs[0].Count+m.Inputs[0].Level;
-            End(FormattableString.Invariant($"pass={assignments==1&&m.Output!.Count==1&&remaining<0.031f} cold=True site={key} worker={proofActor} exactAssignments={assignments} raw={remaining:R} output={m.Output?.Count} writes=False"));
+            int workerOutput=npc.Inventory?.All().Where(x=>x.Record==BuildingMaterials).Sum(x=>x.Quantity)??0;
+            var state=FormattableString.Invariant($"site={key} worker={proofActor} exactAssignments={assignments} raw={remaining:R} output={m.Output?.Count} diskOutput={coldDiskOutput} workerOutput={workerOutput}");
+            if(state!=lastColdEvidence){log($"NPCPROD052_COLD_WITNESS tick={w.Tick} {state}");lastColdEvidence=state;}
+            bool pass=assignments==1&&m.Output!.Count==1&&remaining<0.031f&&coldDiskOutput==1;
+            if(pass||w.Tick>=6200||coldDiskOutput!=1)
+                End($"pass={pass} cold=True {state} writes=False");
         }
     }
 }
