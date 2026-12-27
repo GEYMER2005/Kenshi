@@ -2,9 +2,10 @@
 param([Parameter(Mandatory)][string]$ClientDirectory,
       [Parameter(Mandatory)][string]$IsolatedSourceGame,
       [Parameter(Mandatory)][string]$Dotnet,
-      [ValidateRange(35000,49000)][int]$Port=38437,[ValidateSet('Admag','ShoBattai')][string]$CityFixture='Admag',[switch]$PrepareOnly,[switch]$LaunchApproved)
+      [ValidateRange(35000,49000)][int]$Port=38437,[ValidateSet('Admag','ShoBattai')][string]$CityFixture='Admag',[switch]$QaBirthCourier,[switch]$PrepareOnly,[switch]$LaunchApproved)
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
+if($QaBirthCourier -and $CityFixture -ne 'ShoBattai'){throw 'QA-born courier is supported only in the isolated native ShoBattai fixture.'}
 $utf=[Text.UTF8Encoding]::new($false)
 $client=(Resolve-Path -LiteralPath $ClientDirectory).Path
 $template=(Resolve-Path -LiteralPath $IsolatedSourceGame).Path
@@ -60,6 +61,7 @@ function Start-Stage([string]$name,[switch]$Fresh) {
     if(Get-Process -Name MeitouClient,kenshi_x64,cs2,javaw,RustClient,FactoryGameSteam -ErrorAction SilentlyContinue){throw 'Game/QA client slot occupied.'}
     $mod=if($Fresh -or $name -eq 'seed'){'LEBFreight052Seed'}else{'LEBFreight052Only'}
     $env:LEB052_FREIGHT_CITY=$CityFixture
+    $env:LEB052_FREIGHT_QA_BIRTH=if($QaBirthCourier -and $name -eq 'seed'){'LEB052-QA-ONE-NATIVE-COURIER'}else{''}
     $env:LEB052_FREIGHT_STAGE=if($name -eq 'seed'){'seed'}else{''}
     $env:MEITOU_LOG_NAME="freight-$name.log"
     $cfg=Join-Path $run "$mod.cfg";$script:out=Join-Path $run "$name.out.txt";$err=Join-Path $run "$name.err.txt";$script:responses=Join-Path $run "$name.control.jsonl"
@@ -162,9 +164,36 @@ try{
         $line=Select-String -LiteralPath $script:out -Pattern 'FREIGHT052_SEED (\{.+\})'|Select-Object -Last 1
         if(!$line){Advance 100}
     }
-    if(!$line){throw 'No eligible natural carrier/source/warehouse in this run.'}
+    if(!$line){throw 'No eligible carrier/source/warehouse in this run; inspect separately labeled seed diagnostics.'}
     $seed=$line.Matches[0].Groups[1].Value|ConvertFrom-Json
     if($seed.sourceBefore-$seed.sourceAfter -ne $seed.units -or $seed.distance -lt 420 -or $seed.distance -gt 1750){throw 'Seed protocol wrong.'}
+
+    if($QaBirthCourier){
+        $pre=@(Select-String -LiteralPath $script:out -Pattern 'FREIGHT052_QA_BIRTH (\{.+\})')
+        $live=@(Select-String -LiteralPath $script:out -Pattern 'FREIGHT052_QA_BIRTH_WITNESS (\{.+\})')
+        $moved=@(Select-String -LiteralPath $script:out -Pattern 'FREIGHT052_QA_BIRTH_CARGO (\{.+\})')
+        if($pre.Count -ne 1 -or $live.Count -ne 1 -or $moved.Count -ne 1){
+            throw 'Need exactly one independent QA birth, native actor witness, and conserved source transfer.'
+        }
+        $b=$pre[0].Matches[0].Groups[1].Value|ConvertFrom-Json
+        $c=$live[0].Matches[0].Groups[1].Value|ConvertFrom-Json
+        $x=$moved[0].Matches[0].Groups[1].Value|ConvertFrom-Json
+        if(!$seed.qaBirth -or !$b.qaPrepared -or $b.naturalEmergence -ne $false -or
+           $b.platoon -ne $seed.platoon -or $b.faction -ne $seed.faction -or $b.town -ne $seed.townSite -or
+           $b.configuredMoney -ne 0 -or $b.configuredMaxMembers -ne 1 -or $b.stockBefore -ne $b.stockAfter -or
+           $b.sellerBefore -ne $b.sellerAfter -or $b.playerBefore -ne $b.playerAfter -or
+           !$c.qaPrepared -or $b.tick -ge $c.tick -or $c.platoon -ne $seed.platoon -or $c.stable -cne $seed.carrier -or
+           $c.members -ne 1 -or $c.selectedCargoBefore -ne 0 -or $c.carrierMoney -ne 0 -or $c.selectedSku -cne $seed.item -or
+           !$x.qaPrepared -or !$x.nativeTransfer -or $x.purchase -ne $false -or $x.tick -lt $c.tick -or
+           $x.platoon -ne $seed.platoon -or $x.stable -cne $seed.carrier -or $x.sku -cne $seed.item -or
+           $x.source -cne $seed.source -or $x.sourceBefore -ne $seed.sourceBefore -or $x.sourceAfter -ne $seed.sourceAfter -or
+           $x.carrierBefore -ne 0 -or $x.carrierAfter -ne $seed.units -or
+           $x.sellerBefore -ne $x.sellerAfter -or $x.carrierWalletBefore -ne 0 -or $x.carrierWalletAfter -ne 0 -or
+           $x.playerBefore -ne $x.playerAfter){
+            throw 'QA birth/source/cargo/money evidence diverged. Do not save this fixture.'
+        }
+    } elseif($seed.qaBirth) { throw 'Natural fixture unexpectedly produced a QA-born actor.' }
+
     $seedHash=Checkpoint 'seed'
     End
     $mod=Join-Path $game 'mods\LEBFreight052Only'
@@ -215,11 +244,13 @@ try{
     $r=@(Witness|Where-Object{Good $_ 0 ($seed.target+2)})|Select-Object -Last 1
     if(!$r -or (Log 'dispatched carrier=|cumulative=')){throw 'Replay changed state or final state unverifiable.'}
     End
-    "PASS LEB052 native freight: in-transit and partial cold continuation; cargo 2->1->0; stock $($seed.target)->$($seed.target+1)->$($seed.target+2); both wallets and decoy unchanged; no replay. $run"
+    $kind=if($QaBirthCourier){'test-prepared native crew; not autonomous birth or procurement'}else{'natural existing crew; test-prepared cargo'}
+    "PASS LEB052 native freight ($kind): in-transit and partial cold continuation; cargo 2->1->0; stock $($seed.target)->$($seed.target+1)->$($seed.target+2); both wallets and decoy unchanged; no replay. $run"
 }
 finally{
     if($script:tcp){$script:tcp.Dispose()}
     if($script:proc -and !$script:proc.HasExited){Stop-Process -Id $script:proc.Id}
     $env:LEB052_FREIGHT_STAGE=''
     $env:LEB052_FREIGHT_CITY=''
+    $env:LEB052_FREIGHT_QA_BIRTH=''
 }

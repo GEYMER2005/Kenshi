@@ -7,7 +7,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Seed.cs" />
+    <Compile Include="Seed.cs;BornFreightCourier052.cs;../../ConnectedOrder036/PlainGoodsIdentity.cs" />
     <Compile Include="../../LivingEconomyBridge/InventoryTransfer.cs" />
     <Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll" Private="false"/>
     <Reference Include="Meitou.Data" HintPath="$(MeitouClientDirectory)/Meitou.Data.dll" Private="false"/>

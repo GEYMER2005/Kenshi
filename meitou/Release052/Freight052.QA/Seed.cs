@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Meitou.Data.Fcs;
 using Meitou.Modding;
 using Meitou.Simulation;
@@ -16,7 +17,7 @@ using Meitou.Simulation.Production;
 
 namespace LivingEconomyBridge.Meitou;
 
-// Fresh-world fixture only. It never writes positions, spawns NPCs, produces supplies or changes wallets.
+// Fixture only. Explicit birth mode requests exactly one native crew; neither mode mints selected cargo or credits wallets.
 public sealed class Freight052SeedMod : IMod
 {
     public void Initialize(ModContext ctx)
@@ -27,14 +28,41 @@ public sealed class Freight052SeedMod : IMod
                 .StartsWith("Kenshi-Freight052-Run-",StringComparison.Ordinal) ||
             !Path.GetFileName(Path.TrimEndingDirectorySeparator(explicitData)).Equals("profile",StringComparison.Ordinal))
             return;
-        ctx.AddSystem("freight052-fresh-seed", _ => new Seed(ctx.Log),SystemAnchor.End);
+        string? flag=Environment.GetEnvironmentVariable("LEB052_FREIGHT_QA_BIRTH");
+        bool qaBirth=flag==BornFreightCourier052.Mode;
+        if(!string.IsNullOrEmpty(flag) && (!qaBirth || !IsExactBirthScope(ctx,explicitData))) return;
+        ctx.AddSystem("freight052-fresh-seed", _ => new Seed(ctx.Log,qaBirth),SystemAnchor.End);
     }
 
-    private sealed class Seed(Action<string> log) : ITickSystem, IWorldReady
+    private static bool IsExactBirthScope(ModContext ctx,string raw)
+    {
+        if(Environment.GetEnvironmentVariable("LEB052_FREIGHT_CITY")!="ShoBattai" ||
+           Environment.GetEnvironmentVariable("KENSHI_PATH") is not { } rawGame ||
+           !Path.IsPathFullyQualified(raw) || !Path.IsPathFullyQualified(rawGame)) return false;
+        try
+        {
+            string profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
+            string game=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawGame));
+            var root=Path.GetDirectoryName(profile);
+            var cmp=StringComparison.OrdinalIgnoreCase;
+            if(root is null || !Regex.IsMatch(Path.GetFileName(root),@"^Kenshi-Freight052-Run-[0-9]{8}-[0-9]{9}$") ||
+               !string.Equals(Path.GetDirectoryName(root),Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),cmp) ||
+               !string.Equals(profile,Path.Combine(root,"profile"),cmp) ||
+               !string.Equals(game,Path.Combine(root,"game"),cmp) ||
+               !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(ctx.Folder)),Path.Combine(game,"mods","LEBFreight052Seed"),cmp)) return false;
+            return new[]{root,profile,game,Path.Combine(game,"mods"),ctx.Folder}.All(dir=>Directory.Exists(dir) &&
+                (File.GetAttributes(dir)&FileAttributes.ReparsePoint)==0);
+        }
+        catch(Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) { return false; }
+    }
+
+    private sealed class Seed(Action<string> log,bool qaBirth) : ITickSystem, IWorldReady
     {
         private const int Qty=2;
         private bool imperialFixture;
-        private const string Item="1914-gamedata.base", Building="1950-gamedata.base";
+        private readonly BornFreightCourier052? born=qaBirth ? new(log):null;
+        private string Item=>qaBirth ? "1015-gamedata.base":"1914-gamedata.base";
+        private string Building=>qaBirth ? "5351-furniture_otto.mod":"1950-gamedata.base";
         private long next;
         private bool enabled, done;
         private string? depotId, decoyId;
@@ -63,8 +91,8 @@ public sealed class Freight052SeedMod : IMod
             if (!Enumerable.Range(0,chars.HighWater).Any(i=>chars.Cold(i) is { IsPlayer:true } &&
                 Vector2.DistanceSquared(Flat(chars.Next[i].Position),Flat(town.Position))<2000*2000)) return;
             var candidates=w.Platoons.All.Where(p=>p is { State:PlatoonState.Loaded, Pinned:false,Held:false,Campaign:null })
-                .Where(p=>p.Faction==faction && !p.ModSpawned && p.SquadId>=0).ToArray();
-            if (candidates.Length==0)
+                .Where(p=>p.Faction==faction && p.SquadId>=0 && (born is null ? !p.ModSpawned : p.ModSpawned && p.Id==born.PlatoonId)).ToArray();
+            if (candidates.Length==0 && born is null)
             {
                 var local=w.Platoons.All.Where(p=>Vector2.DistanceSquared(p.Position,Flat(town.Position))<2000*2000).ToArray();
                 var ownerGroups=local.Where(p=>p.Faction==faction).ToArray();
@@ -81,7 +109,31 @@ public sealed class Freight052SeedMod : IMod
                 production.Ensure(w,site) is not { Indoors:false, Storage:{} target } m ||
                 production.Ensure(w,other) is not { Indoors:false, Storage:{} reserve } d ||
                 !m.Data.IsStorage || !d.Data.IsStorage || !m.Data.Accepts(Item,FcsRecordType.Item) || !d.Data.Accepts(Item,FcsRecordType.Item))
-            { Wait("waiting for exact outdoor town warehouses");return; }
+            {
+                if (born is not null && depotId is {} primary && decoyId is {} control)
+                {
+                    var first=w.Buildings.Find(primary);var second=w.Buildings.Find(control);
+                    var a=first is null?null:production.Ensure(w,first);
+                    var b=second is null?null:production.Ensure(w,second);
+                    Wait($"QA storage blocks birth; primary={first?.Record}/{first?.Owner}/{first?.TownSiteIndex}, " +
+                        $"decoy={second?.Record}/{second?.Owner}/{second?.TownSiteIndex}, " +
+                        $"primaryIndoors={a?.Indoors} primaryStorage={a?.Data.IsStorage} primaryAccepts={a?.Data.Accepts(Item,FcsRecordType.Item)}, " +
+                        $"decoyIndoors={b?.Indoors} decoyStorage={b?.Data.IsStorage} decoyAccepts={b?.Data.Accepts(Item,FcsRecordType.Item)} sku={Item}");
+                }
+                else Wait("waiting for exact outdoor town warehouses");
+                return;
+            }
+
+            if (born is not null && !born.Attempted)
+            {
+                var offer=BornFreightCourier052.ObserveSource(w,pop,faction,townSite,Item,Qty);
+                if (offer is null) { Wait("no exact stocked same-town source for requested QA cargo");return; }
+                Wait(born.TryBirth(w,pop,faction,townSite,town.Position,site.Position,offer,Qty));
+                if (born.Refused) Fail("one native courier birth did not pass genesis controls");
+                return;
+            }
+            if (born is not null && candidates.Length==0)
+            { Wait("one QA-born platoon not yet loaded/free; no replacement");return; }
 
             foreach (var p in candidates.OrderBy(x=>Vector2.DistanceSquared(x.Position,Flat(site.Position))))
             {
@@ -92,27 +144,60 @@ public sealed class Freight052SeedMod : IMod
                     leader.Medical is { Incapacitated:true } || !leader.Carrying.IsNone || !leader.CarriedBy.IsNone) continue;
                 float initial=Vector3.Distance(chars.Next[i].Position,site.Position);
                 if(initial<420 || initial>1750 || Count(cargo)!=0) continue;
-                // Seed using extant goods from the real town counter or another loaded native resident.
-                var sources=w.Squads.All.Where(x=>x.Id!=squad.Id && x.Leader!=squad.Leader).Select(x=>x.Leader)
-                    .Where(x=>chars.TryResolveNext(x,out int slot) && chars.IsAlive(x) &&
-                        chars.Cold(slot) is { IsPlayer:false } localNpc && localNpc.Faction==faction &&
-                        Vector2.DistanceSquared(Flat(chars.Next[slot].Position),Flat(town.Position))<1500*1500).
-                    SelectMany(x=>Sources(w,x)).Where(x=>!ReferenceEquals(x.Stock,cargo)).ToArray();
-                var stock=sources.FirstOrDefault(x=>Capacity(cargo,x.Stock));
-                if (stock.Stock is null) { Wait("no existing water in a native same-town inventory");return; }
                 var persistent=w.LastingIds.GetOrGive(squad.Leader);
                 if (persistent.IsNone) { Wait("carrier has no native lasting ID");continue; }
-                long before=Count(stock.Stock), wallet=squad.Money, player=w.Player.Money;
-                if (!SeedCargo(stock.Stock,cargo)) { Fail("native seed transfer diverged from preflight");return; }
-                if(Count(stock.Stock)!=before-Qty || Count(cargo)!=Qty || player!=w.Player.Money || wallet!=squad.Money)
-                { Fail("seed inventory/cash conservation");return; }
+                long before,after,wallet=squad.Money,player=w.Player.Money;
+                string witness;
+
+                if (born is not null)
+                {
+                    if (!born.ConfirmEmptyOrigin(w,p.Id,squad.Id,persistent.Value,cargo,Item))
+                    { Fail("QA-born group never matched one native empty zero-purse courier");return; }
+                    var source=born.SameOrigin(w,pop,faction,townSite,Item,Qty);
+                    if (source is null || w.Squads.Find(source.Squad) is not {} seller)
+                    { Wait("exact genesis source variant no longer witnessed");continue; }
+                    long sellerBefore=seller.Money;
+                    bool moved;
+                    try { moved=BornFreightCourier052.MoveObserved(source,cargo,Qty); }
+                    catch (InvalidOperationException) { moved=false; }
+                    long sourceAfter=BornFreightCourier052.VariantUnits(source.Stock,source.Variant);
+                    if (!moved || source.Units-sourceAfter!=Qty || BornFreightCourier052.AllSkuUnits(cargo,Item)!=Qty ||
+                            seller.Money!=sellerBefore || squad.Money!=wallet || wallet!=0 || w.Player.Money!=player)
+                    { Fail("QA-born transfer diverged; discard isolated fixture without saving"); return; }
+                    before=source.Units;
+                    after=sourceAfter;
+                    witness=$"town-shop:{source.Building}:{source.Grid}";
+                    log("FREIGHT052_QA_BIRTH_CARGO " + JsonSerializer.Serialize(new{tick=w.Tick,platoon=p.Id,
+                        stable=persistent.Value.ToString(),source=witness,sku=Item,sourceBefore=before,sourceAfter=after,
+                        carrierBefore=0,carrierAfter=Count(cargo),sellerBefore,sellerAfter=seller.Money,
+                        carrierWalletBefore=wallet,carrierWalletAfter=squad.Money,playerBefore=player,playerAfter=w.Player.Money,
+                        nativeTransfer=true,purchase=false,qaPrepared=true}));
+                }
+                else
+                {
+                    // Seed using extant goods from the real town counter or another loaded native resident.
+                    var sources=w.Squads.All.Where(x=>x.Id!=squad.Id && x.Leader!=squad.Leader).Select(x=>x.Leader)
+                        .Where(x=>chars.TryResolveNext(x,out int slot) && chars.IsAlive(x) &&
+                            chars.Cold(slot) is { IsPlayer:false } localNpc && localNpc.Faction==faction &&
+                            Vector2.DistanceSquared(Flat(chars.Next[slot].Position),Flat(town.Position))<1500*1500).
+                        SelectMany(x=>Sources(w,x)).Where(x=>!ReferenceEquals(x.Stock,cargo)).ToArray();
+                    var stock=sources.FirstOrDefault(x=>Capacity(cargo,x.Stock));
+                    if (stock.Stock is null) { Wait("no existing water in a native same-town inventory");return; }
+                    before=Count(stock.Stock);
+                    witness=stock.Witness;
+                    if (!SeedCargo(stock.Stock,cargo)) { Fail("native seed transfer diverged from preflight");return; }
+                    after=Count(stock.Stock);
+                    if(after!=before-Qty || Count(cargo)!=Qty || player!=w.Player.Money || wallet!=squad.Money)
+                    { Fail("seed inventory/cash conservation");return; }
+                }
+
                 log("FREIGHT052_SEED " + JsonSerializer.Serialize(new
                 {
                     saveName="Bridge-QA-Freight052", carrier=persistent.Value.ToString(), faction,
                     depotId=depot, depotRecord=Building, townSite, item=Item, units=Qty, batch=1,
                     x=site.Position.X,y=site.Position.Y,z=site.Position.Z, decoyDepotId=decoy,
                     target=Count(target),decoy=Count(reserve),platoon=p.Id,wallet,playerCats=player,
-                    source=stock.Witness,sourceBefore=before,sourceAfter=Count(stock.Stock),
+                    source=witness,sourceBefore=before,sourceAfter=after,qaBirth=born is not null,
                     carrierX=chars.Next[i].Position.X,carrierZ=chars.Next[i].Position.Z,
                     distance=initial, carrierSquad=squad.Id
                 }));
@@ -159,12 +244,12 @@ public sealed class Freight052SeedMod : IMod
             }
         }
 
-        private static bool Capacity(Inventory cargo,Inventory stock)
+        private bool Capacity(Inventory cargo,Inventory stock)
         {
             return CanMoveOrSeed(stock,cargo.Copy(),probe:true);
         }
-        private static bool SeedCargo(Inventory stock,Inventory cargo)=>CanMoveOrSeed(stock,cargo,probe:false);
-        private static bool CanMoveOrSeed(Inventory stock,Inventory cargo,bool probe)
+        private bool SeedCargo(Inventory stock,Inventory cargo)=>CanMoveOrSeed(stock,cargo,probe:false);
+        private bool CanMoveOrSeed(Inventory stock,Inventory cargo,bool probe)
         {
             int need=Qty;
             foreach(var lot in stock.Items.Where(e=>e.Record==Item && e.Quantity>0 && e.Section=="main").ToArray())
@@ -188,7 +273,7 @@ public sealed class Freight052SeedMod : IMod
             if (owner.Inventory is {} inv) return [(inv,$"resident:{who}")];
             return [];
         }
-        private static long Count(Inventory g)=>g.All().Where(x=>x.Record==Item).Sum(x=>(long)x.Quantity);
+        private long Count(Inventory g)=>g.All().Where(x=>x.Record==Item).Sum(x=>(long)x.Quantity);
         private static Vector2 Flat(Vector3 v)=>new(v.X,v.Z);
         private void Fail(string reason){done=true;log("FREIGHT052_SEED_FAIL "+reason);}
         private void Wait(string reason){if(last!=reason){last=reason;log("FREIGHT052_SEED_WAIT "+reason);}}
