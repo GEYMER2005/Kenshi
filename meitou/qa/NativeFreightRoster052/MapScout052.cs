@@ -67,6 +67,7 @@ public sealed class MapScout052 : IMod
         private ItemInstance? sample;
         private bool enabled;
         private readonly HashSet<int> mapped = [];
+        private readonly HashSet<int> shopWitnesses = [];
         private readonly HashSet<(int,ulong)> witnessed = [];
 
         public void Ready(World w, bool fromSave)
@@ -103,10 +104,18 @@ public sealed class MapScout052 : IMod
                          .OrderBy(x => Vector3.DistanceSquared(x.At, position)).Take(128))
                 {
                     if (m.Squad.Shop is not { Building:{} building } shop ||
-                        w.Buildings.Find(building) is not {Complete:true,Destroyed:false} site ||
                         population.Sites.FirstOrDefault(x => x.Index == shop.Terms.Site) is not {} nativeTown ||
-                        !nativeTown.Buildings.Any(x => x.Key == building || x.RuntimeKey == building) || nativeTown.InstanceId is not {} town)
+                        nativeTown.InstanceId is not {} town ||
+                        nativeTown.Buildings.Where(x => x.Key == building || x.RuntimeKey == building).Take(2).ToArray() is not [{ } declared])
                         continue;
+                    var physical=w.Buildings.Find(building) ?? (declared.RuntimeKey is {} runtimeKey ? w.Buildings.Find(runtimeKey) : null);
+                    if (physical is {Destroyed:true} or {Complete:false}) continue;
+                    // Read-only witness only: registration and a live counter inventory are
+                    // enough to scout; approval of a freight pickup still needs site/contact.
+                    if(shopWitnesses.Add(m.Squad.Id))
+                        Report("SHOP",new {tick=w.Tick, faction=m.Squad.Faction, town, building,
+                            leader="c:"+m.Squad.Leader, physicalBuilding=physical is not null,
+                            stockRows=shop.Stock?.Items.Count()??0, fixtures=shop.Containers.Count()});
 
                     var bags = new HashSet<Inventory>(ReferenceEqualityComparer.Instance);
                     if (shop.Stock is { } stock) bags.Add(stock);
@@ -122,7 +131,7 @@ public sealed class MapScout052 : IMod
                     pickup = m.At;
                     merchantFaction = m.Squad.Faction;
                     Report("SOURCE", new {tick=w.Tick, faction=merchantFaction, town, building,
-                        leader=m.Squad.Leader.ToString(), x=pickup.X, y=pickup.Y, z=pickup.Z, sku=sample.Record,
+                        leader=m.Squad.Leader.ToString(), physicalBuilding=physical is not null, x=pickup.X, y=pickup.Y, z=pickup.Z, sku=sample.Record,
                         sameVariantUnits=rows.Where(x => PlainGoodsIdentity.CanCompare(x,sample)).Sum(x => (long)x.Quantity)});
                     break;
                 }
