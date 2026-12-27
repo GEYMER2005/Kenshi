@@ -193,10 +193,16 @@ try {
             $item=$selected.Item
             $before=$selected.Quote
             if((Quote $item).Price -ne $before.Price){throw 'Opening/refreshing quote moved price.'}
-            $null=Require 'money 100000' # test-only debug funding in new sandbox profile; not a mod mechanic
             $purse0=[long](Require 'observe --radius 15000').money
-            if($purse0 -lt $before.Price){throw 'Test-only money command did not fund a purchase.'}
-            $null=Send 'trade buy __missing_price_control__ 1'
+            if($purse0 -lt $before.Price){
+                $null=Require 'money 100000' # test-only funding in the isolated new profile
+                $null=Require 'step 2'        # wait for native frame commit before control baseline
+                $funded=[long](Require 'observe --radius 15000').money
+                if($funded-$purse0 -ne 100000 -or $funded -lt $before.Price){throw 'Test-only funding was not witnessed.'}
+                $purse0=$funded
+            }
+            $miss=Send 'trade buy __missing_price_control__ 1'
+            if($miss.ok){throw 'Engine unexpectedly accepted the absent-item purchase.'}
             $null=Require 'step 2'
             $unchanged=Quote $item
             if($unchanged.Price -ne $before.Price -or $unchanged.Qty -ne $before.Qty -or
