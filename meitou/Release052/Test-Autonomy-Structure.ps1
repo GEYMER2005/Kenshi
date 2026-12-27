@@ -20,4 +20,5 @@ Invoke-Verified @('run','--project',"$qa/NativeFenceCheck052/NativeFenceCheck052
 Invoke-Verified @('run','--project',"$qa/ExactCargo052/ExactCargo052.csproj",'-c','Release',$reference,'--',$client)
 Invoke-Verified @('run','--project',"$PSScriptRoot/Freight052.Tests/Freight052.Tests.csproj",'-c','Release')
 Invoke-Verified @('run','--project',"$base/CityPrices052/Tests/CityPrices.Tests.csproj",'-c','Release')
+Invoke-Verified @('run','--project',"$qa/BusinessRegistry052/BusinessRegistry052.csproj",'-c','Release')
 Write-Host 'Structural checks passed. This did not launch a world or prove autonomous gameplay.'

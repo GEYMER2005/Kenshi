@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using LivingEconomyBridge.ConnectedOrder;
 using B=LivingEconomyBridge.ConnectedOrder.BusinessCustodyEnvelope;
 using C=LivingEconomyBridge.ConnectedOrder.CarriedCheckoutEnvelope;
@@ -38,4 +39,13 @@ Check(B.Next(s,complete,3,b with{Phase=B.Stage.Voided}) is null,"global stale re
 Check(B.Next(s,complete,4,a with{Phase=B.Stage.Paid,Physical=final}) is null,"stable terminal tombstone prevents replay");
 Check(B.Next(s,complete,4,c) is not null,"new approved order with free carrier");
 Check(B.Decode(s with{Buyer=99},B.Encode(s,complete)!) is null,"wrong anchor cannot read journal");
+var cancellation=C.CloseReturned(walking,new(walking.Origin!,walking.Carrier,160,2))!;
+var returned=B.Next(s,p3,3,a with{Phase=B.Stage.Returned,Physical=cancellation})!;
+Check(returned is {Revision:4,Orders.Length:2}&&returned.Orders.Any(x=>x.Offer.Order==b.Offer.Order&&x.Phase==B.Stage.Accepted),
+    "unpaid return leaves the other business and its order intact");
+Check(B.Next(s,returned,4,a with{Phase=B.Stage.Paid,Physical=final}) is null,"returned order can never become paid");
+Check(B.Decode(s,B.Encode(s,returned)!)?.Orders.Any(x=>x.Phase==B.Stage.Returned&&x.Physical?.Returned?.ExactOrigin.Site=="depotA")==true,
+    "cold returned receipt records the exact native depot");
+Check(B.Next(s,p3,3,a with{Phase=B.Stage.Returned,Physical=cancellation with{Origin=walking.Origin! with{Site="wrong"}}}) is null,
+    "refuse a returned receipt for another depot");
 Console.WriteLine($"BUSINESS_LEDGER_END pass=True cases={passed} structuralOnly=True");

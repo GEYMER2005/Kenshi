@@ -87,6 +87,30 @@ internal sealed class FencedBusinessTransactions : IModSaveData
              PreparedCustodyJournal.ApplyResult.Committed:PreparedCustodyJournal.ApplyResult.Reconcile;
        })?NativeDeliverySettlement.Outcome.Paid:NativeDeliverySettlement.Outcome.Refused;
     }
+    internal PreparedNativeCargoReturn.Outcome ReturnCarried(World world,Guid id,long logicalNow,
+        bool independentlyValidCancellationAndSamePhysicalClaim)
+    {
+       const PreparedNativeCargoReturn.Outcome Refused=PreparedNativeCargoReturn.Outcome.Refused;
+       if(!Serial(world)||!independentlyValidCancellationAndSamePhysicalClaim||ReadBound(world) is not {} current||
+          current.Orders.SingleOrDefault(x=>x.Offer.Order==id) is not
+              {Phase:BusinessCustodyEnvelope.Stage.InTransit,Physical:{} pending} row||
+          CarriedCheckoutEnvelope.Encode(pending) is not {} bytes)return Refused;
+       var a=Rights(row);
+       var planned=returns.Preview(world,a,row.OriginalDepot,row.Offer,bytes,logicalNow,true);
+       if(planned is not {Status:PreparedNativeCargoReturn.Outcome.Prepared,Final:{} expected,Result:{} expectedReceipt})
+          return planned.Status;
+       var candidate=row with {Phase=BusinessCustodyEnvelope.Stage.Returned,Physical=expected};
+       if(BusinessCustodyEnvelope.Next(scope,current,current.Revision,candidate) is not {} next||Seal(next) is not {} after)
+          return Refused;
+       long wallet=world.Player.Money;
+       return journal.TryApply(world,current.Revision,after,()=>{
+          var actual=returns.TryReturn(world,a,row.OriginalDepot,row.Offer,bytes,logicalNow,true);
+          return actual is {Status:PreparedNativeCargoReturn.Outcome.Returned}&&actual.Final==expected&&
+                 actual.Result==expectedReceipt&&world.Player.Money==wallet
+             ?PreparedCustodyJournal.ApplyResult.Committed:PreparedCustodyJournal.ApplyResult.Reconcile;
+       })?PreparedNativeCargoReturn.Outcome.Returned:PreparedNativeCargoReturn.Outcome.Reconcile;
+    }
+
     internal bool VoidUnpicked(World world,Guid id,bool independentlyValidExpiryOrCancellation)
     {
        if(!Serial(world)||!independentlyValidExpiryOrCancellation||ReadBound(world) is not {} current||
