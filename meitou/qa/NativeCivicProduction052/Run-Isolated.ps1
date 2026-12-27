@@ -3,6 +3,7 @@ param([Parameter(Mandatory)][string]$ClientDirectory,
       [Parameter(Mandatory)][string]$Dotnet,
       [Parameter(Mandatory)][string]$AutonomyPackage,
       [ValidateRange(35000,49000)][int]$Port=38445,
+      [switch]$PostLoadFixture,
       [switch]$LaunchApproved)
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
@@ -42,7 +43,7 @@ foreach($file in 'LivingEconomyBridge.mod','LivingEconomyBridge.Release052.dll',
 $config=Join-Path $run 'mods.cfg'
 @('LivingEconomyBridge.mod','LEBCivicProduction052QA.mod')|Set-Content -LiteralPath $config -Encoding utf8NoBOM
 $save=Join-Path $slot 'quick.save'
-$old=@{}; foreach($key in 'KENSHI_PATH','MEITOU_DATA_DIR','LEB052_CIVIC_QA','LEB052_CIVIC_FED','LEB052_CIVIC_EMPTY'){$old[$key]=[Environment]::GetEnvironmentVariable($key)}
+$old=@{}; foreach($key in 'KENSHI_PATH','MEITOU_DATA_DIR','LEB052_CIVIC_QA','LEB052_CIVIC_FED','LEB052_CIVIC_EMPTY','LEB052_CIVIC_POSTLOAD'){$old[$key]=[Environment]::GetEnvironmentVariable($key)}
 $seq=0
 function Ask([string]$cmd,[switch]$AllowRefusal){
     $id="civic"+(++$script:seq)
@@ -77,10 +78,22 @@ function Observe-Phase([string]$phase,$clientProcess){
     }
     $line=if($marker){$marker.Matches[0].Groups[1].Value}else{''}
     if($line -cnotmatch '^pass=True '){throw "$(if($line){$line}else{"No bounded $phase result"})"}
+    if($PostLoadFixture -and $phase -ne 'seed'){
+        $fixture=Mark ('CIVICQA052_POSTLOAD pass=True mode='+$phase+' fed=([0-9A-Za-z.:-]+) empty=([0-9A-Za-z.:-]+) input=2/0 output=0/0 jobs=0/0 ')
+        if(!$fixture){throw 'Post-load preparation was not witnessed.'}
+        $fedNow=$fixture.Matches[0].Groups[1].Value;$emptyNow=$fixture.Matches[0].Groups[2].Value
+        if($phase -eq 'control'){$env:LEB052_CIVIC_FED=$fedNow;$env:LEB052_CIVIC_EMPTY=$emptyNow}
+        elseif($fedNow -cne $env:LEB052_CIVIC_FED -or $emptyNow -cne $env:LEB052_CIVIC_EMPTY){throw 'Different post-load station IDs in active world.'}
+    }
     if($phase -eq 'seed'){
         $seed='^pass=True town=155-rebirth-INGAME fed=([0-9A-Za-z.:-]+) empty=([0-9A-Za-z.:-]+) .* input=2/0 output=0/0 jobs=0/0 .*noAssignment=True '
-        if($line -cnotmatch $seed -or (Test-Path -LiteralPath $slot)){throw 'Invalid or non-virgin seed.'}
-        $env:LEB052_CIVIC_FED=$Matches[1];$env:LEB052_CIVIC_EMPTY=$Matches[2]
+        if(Test-Path -LiteralPath $slot){throw 'Non-virgin seed.'}
+        if($PostLoadFixture){
+            if($line -cnotmatch '^pass=True town=155-rebirth-INGAME .* sites=0 input=0 noAssignment=True postLoadFixture=True '){throw 'Invalid post-load empty seed.'}
+        }else{
+            if($line -cnotmatch $seed){throw 'Invalid loaded-station seed.'}
+            $env:LEB052_CIVIC_FED=$Matches[1];$env:LEB052_CIVIC_EMPTY=$Matches[2]
+        }
         $null=Ask 'quicksave Bridge-QA-CivicProduction052'
         $wall=[DateTime]::UtcNow.AddSeconds(35)
         while(!(Test-Path -LiteralPath $save -PathType Leaf)){
@@ -134,6 +147,7 @@ function Run-Phase([string]$phase){
 }
 try {
     $env:KENSHI_PATH=$game;$env:MEITOU_DATA_DIR=$profile
+    $env:LEB052_CIVIC_POSTLOAD=if($PostLoadFixture){'fixture'}else{$null}
     $env:LEB052_CIVIC_FED=$null;$env:LEB052_CIVIC_EMPTY=$null
     $activation=Join-Path $release 'civic-production052.json'
     if(Test-Path -LiteralPath $activation){throw 'Unexpected active system in seed/control.'}

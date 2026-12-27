@@ -37,13 +37,16 @@ public sealed class CivicProductionFixture052 : IMod
            Path.GetFileName(profile)!="profile"||!Plain(parent)||!Plain(profile))return;
         string folder=Path.Combine(profile,"save");
         string save=Path.Combine(folder,Slot);
+        bool postLoad=Environment.GetEnvironmentVariable("LEB052_CIVIC_POSTLOAD")=="fixture";
         if(mode=="seed")
         {
             if(Directory.Exists(save))return;
-            ctx.AddSystem("leb052-civic-qa-seed",_=>new Seed(ctx.Log,save),SystemAnchor.End);
+            ctx.AddSystem("leb052-civic-qa-seed",_=>new Seed(ctx.Log,save,mode,postLoad),SystemAnchor.End);
             return;
         }
-        if(!Plain(folder)||!Plain(save)||!OrdinaryFile(Path.Combine(save,"quick.save"))||
+        if(!Plain(folder)||!Plain(save)||!OrdinaryFile(Path.Combine(save,"quick.save")))return;
+        if(postLoad){ctx.AddSystem("leb052-civic-qa-postload",_=>new Seed(ctx.Log,save,mode,true),SystemAnchor.End);return;}
+        if(
            !Id("LEB052_CIVIC_FED",out string fed)||!Id("LEB052_CIVIC_EMPTY",out string empty)||fed==empty)return;
         ctx.AddSystem("leb052-civic-qa-observe",_=>new Observe(ctx.Log,save,mode,fed,empty),SystemAnchor.End);
     }
@@ -97,14 +100,18 @@ public sealed class CivicProductionFixture052 : IMod
         w.Squads.All.Where(s=>s.Faction==owner&&s.Shop is null&&s.Ai?.Contract is null)
          .OrderBy(s=>s.Id).SelectMany(s=>s.Members).Distinct().ToArray();
 
-    sealed class Seed(Action<string> log,string save):ITickSystem,IWorldReady
+    sealed class Seed(Action<string> log,string save,string mode,bool postLoad):ITickSystem,IWorldReady
     {
         bool enabled,terminal;
         long next;
-        public void Ready(World w,bool fromSave)=>enabled=Local(w)&&!fromSave&&string.IsNullOrEmpty(w.Start.SaveFolder)&&!Directory.Exists(save);
-        void Fail(string reason){terminal=true;log("CIVICQA052_SEED_END pass=False "+reason);}
+        Observe? observation;
+        public void Ready(World w,bool fromSave)=>enabled=Local(w)&&
+            (mode=="seed" ? !fromSave&&string.IsNullOrEmpty(w.Start.SaveFolder)&&!Directory.Exists(save) :
+             postLoad&&fromSave&&string.Equals(w.Start.SaveFolder,save,StringComparison.OrdinalIgnoreCase));
+        void Fail(string reason){terminal=true;log((mode=="seed"?"CIVICQA052_SEED_END":"CIVICQA052_OBSERVE_END")+" pass=False "+reason);}
         public void SlowWorld(World w)
         {
+            if(observation is {} live){live.SlowWorld(w);return;}
             if(!enabled||terminal||!Local(w)||w.Tick<1200||w.Tick<next)return;
             next=w.Tick+90;
             if(w.Tick>10500){Fail("no eligible town civilian and paired flat plots");return;}
@@ -122,6 +129,7 @@ public sealed class CivicProductionFixture052 : IMod
                 eligible++;
                 var plots=Plots(w,from,town.Position);
                 if(plots.Length!=2)continue;
+                if(mode=="seed"&&postLoad){terminal=true;log($"CIVICQA052_SEED_END pass=True town={Town} eligibleNative={who} sites=0 input=0 noAssignment=True postLoadFixture=True tick={w.Tick}");return;}
                 BuildSite Place(Vector3 at)
                 {
                     var zone=WorldLayout.ZoneOf(at.X,at.Z);
@@ -141,6 +149,13 @@ public sealed class CivicProductionFixture052 : IMod
                 {Fail("new test stations did not satisfy recipe, empty or no-job gates");return;}
                 fed.Inputs[0].Count=2;  // Fixture-only initial supply; no receipt or real supply claim.
                 terminal=true;
+                if(mode!="seed")
+                {
+                    log($"CIVICQA052_POSTLOAD pass=True mode={mode} fed={a.Id} empty={b.Id} input=2/0 output=0/0 jobs=0/0 staging=debug-input-no-supply");
+                    observation=new Observe(log,save,mode,a.Id,b.Id);
+                    observation.Ready(w,true);
+                    return;
+                }
                 log(FormattableString.Invariant($"CIVICQA052_SEED_END pass=True town={Town} fed={a.Id} empty={b.Id} eligibleNative={who} input=2/0 output=0/0 jobs=0/0 staging=debug-stations-and-input noAssignment=True tick={w.Tick}"));
                 return;
             }

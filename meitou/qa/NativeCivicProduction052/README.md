@@ -58,3 +58,12 @@ autonomous supply, release readiness, paid work, city-wide staffing, an offscree
 staffed job, or persisted post-output machine stock. Initial material staging is
 not proof of physical delivery; a missing cold input/output is an explicit failure.
 This fixture and runner were compiled or syntax-checked only at authoring time.
+### Local staffing control independent of the known native cold-stock gate
+
+Use `-PostLoadFixture` with the same arguments. Save the initial city without
+creating either station or any raw input. Both control and active load the
+same untouched baseline and stage the same paired NPC stations/input 2/0
+inside their own new processes. The fixture never assigns a job. Compare the
+verified station IDs in both runs and the actual runtime's assignment log
+against the observer. This accepts loaded-world assignment/work only, not
+persistent NPC stock, autonomous supply, or an end-to-end cold chain.
