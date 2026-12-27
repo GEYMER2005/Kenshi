@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants Condition="'$(CityPricesAcceptanceProbe)' == 'true'">$(DefineConstants);CITY_PRICE_QA</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="CityPricesMod.cs;CityFlow.cs" />

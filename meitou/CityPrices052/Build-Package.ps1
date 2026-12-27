@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)][string]$ClientDirectory,
     [Parameter(Mandatory)][string]$NewPackageRoot,
-    [string]$Dotnet = 'dotnet'
+    [string]$Dotnet = 'dotnet',
+    [switch]$AcceptanceProbe
 )
 $ErrorActionPreference = 'Stop'
 $client = (Resolve-Path -LiteralPath $ClientDirectory).Path
@@ -14,7 +15,7 @@ if (Test-Path -LiteralPath $root) { throw 'Output folder must not already exist.
 New-Item -ItemType Directory -Path $root | Out-Null
 $compiled = Join-Path $root 'compiled'
 $package = Join-Path $root 'LivingEconomyBridgeCityPrices'
-& $Dotnet build (Join-Path $PSScriptRoot 'CityPrices052.csproj') --configuration Release --output $compiled "-p:MeitouClientDirectory=$client"
+& $Dotnet build (Join-Path $PSScriptRoot 'CityPrices052.csproj') --configuration Release --output $compiled "-p:MeitouClientDirectory=$client" "-p:CityPricesAcceptanceProbe=$($AcceptanceProbe.IsPresent.ToString().ToLowerInvariant())"
 if ($LASTEXITCODE) { throw "Bridge compilation failed ($LASTEXITCODE)." }
 New-Item -ItemType Directory -Path $package | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'meitou.json'), (Join-Path $PSScriptRoot 'city-prices.example.json'), (Join-Path $compiled 'LivingEconomyBridge.CityPrices052.dll') -Destination $package
@@ -30,4 +31,5 @@ try {
   $writer.Write([int]1)
   $writer.Write([int]0)
 } finally { $writer.Dispose() }
+if($AcceptanceProbe){[IO.File]::WriteAllText((Join-Path $package 'QA-PROBE-ONLY'), 'Acceptance-only build. Do not copy to the regular game.')}
 Write-Host "Prepared optional package: $package"

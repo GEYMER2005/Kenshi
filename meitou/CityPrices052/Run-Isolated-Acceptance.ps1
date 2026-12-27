@@ -21,9 +21,10 @@ $client=(Resolve-Path -LiteralPath $ClientDirectory).Path
 $root=[IO.Path]::GetFullPath($NewRunRoot)
 if (Test-Path -LiteralPath $root) {throw 'Use a new empty run root.'}
 if ($root.StartsWith($base + '\', [StringComparison]::OrdinalIgnoreCase)) {throw 'Run root must be outside the input fixture.'}
-$pressureTown='42.22:7736-rebirth-INGAME'  # native townwork prefix in the fresh Trader fixture; validated by registration log
-$traderName='Гармофоя'
-$item='97903-rebirth.mod'
+$preferredTrader='Гармофоя'
+$preferredItem='97903-rebirth.mod'
+$searchFrom=@('', 'Скуин', 'Хаб')
+$target=$null
 $proc=$null
 $socket=$null
 $savedGame=$env:KENSHI_PATH
@@ -44,12 +45,80 @@ function Require([string]$command){
     if(!$reply.ok){throw "Rejected: $command :: $($reply | ConvertTo-Json -Compress -Depth 10)"}
     return $reply.data
 }
-function Quote {
-    $q=(Require "leb-quote $item").text
-    if ($q -notmatch '^(?<trader>[^:]+): (?<name>.+?) \[(?<record>[^\]]+)\];.*?: (?<qty>[0-9]+);.*?: (?<price>[0-9]+) катов/шт\.$') {
-        return $null
+function Quote([string]$record) {
+    $q=(Send 'trade')
+    if(!$q.ok -or !$q.data.trader){return $null}
+    $rows=@($q.data.stock | Where-Object record -CEq $record)
+    if($rows.Count -eq 0){return $null}
+    $prices=@($rows | Select-Object -ExpandProperty unitPrice -Unique)
+    if($prices.Count -ne 1){return $null}
+    return [pscustomobject]@{
+        Trader=$q.data.traderName; TraderId=$q.data.trader; Name=$rows[0].name;
+        Record=$record; Qty=[int](($rows | Measure-Object qty -Sum).Sum); Price=[long]$prices[0]
     }
-    return [pscustomobject]@{ Trader=$Matches.trader; Name=$Matches.name; Record=$Matches.record; Qty=[int]$Matches.qty; Price=[long]$Matches.price }
+}
+function ProvenShops {
+    $marker='CityPriceQA shop '
+    foreach($line in (Get-Content -LiteralPath "$dir\stdout.txt" -Encoding utf8)){
+        $at=$line.IndexOf($marker,[StringComparison]::Ordinal)
+        if($at -lt 0){continue}
+        try{
+            $row=$line.Substring($at+$marker.Length) | ConvertFrom-Json
+            if($row.town -and $row.building -and $row.leader){$row}
+        }catch{}
+    }
+}
+function FindFixture([bool]$control) {
+    $routes=if($control){$searchFrom}else{@($target.Route)}
+    foreach($route in $routes){
+        if($route){
+            $null=Require "tp $route"
+            $null=Require 'step 400'
+            $position=(Require 'observe --radius 15000').origin
+            if($position.Count -eq 3){
+                $fmt=[Globalization.CultureInfo]::InvariantCulture
+                $x=[Convert]::ToString($position[0],$fmt); $z=[Convert]::ToString($position[2],$fmt)
+                $null=Require "camera focus $x $z"
+            }
+        }
+        for($i=0;$i -lt 5;$i++){
+            $null=Require 'step 400'
+            $proven=@(ProvenShops)
+            $traders=(Require 'observe --radius 15000').nearby.traders |
+                Sort-Object @{Expression={if($_.name -eq $preferredTrader){0}else{1}}},dist
+            foreach($trader in $traders){
+                if(!$trader.id){continue}
+                $witness=@($proven | Where-Object leader -CEq $trader.id | Select-Object -Last 1)
+                if($witness.Count -ne 1){continue}
+                $witness=$witness[0]
+                if(!$control -and ($witness.town -cne $target.Town -or
+                    $witness.building -cne $target.Building -or !$witness.active)){continue}
+                if($control -and $witness.active){throw 'Control fixture unexpectedly active.'}
+                $null=Send 'trade close'
+                $open=Send "trade open $($trader.id)"
+                if(!$open.ok){continue}
+                $null=Require 'step 300'
+                $view=Send 'trade'
+                if(!$view.ok -or $view.data.trader -cne $trader.id){continue}
+                $stock=@($view.data.stock | Where-Object { !$_.stolen -and $_.qty -ge 2 -and $_.unitPrice -ge 4 -and $_.name -and $_.record })
+                if(!$control){$stock=@($stock | Where-Object record -CEq $target.Item)}
+                $stock=$stock | Sort-Object @{Expression={if($_.record -ceq $preferredItem){0}else{1}}},record
+                foreach($item in $stock){
+                    # The native debug trade command chooses by visible name; no ambiguous names.
+                    $sameName=@($view.data.stock | Where-Object name -CEq $item.name)
+                    if($sameName.Count -ne 1){continue}
+                    $candidate=Quote $item.record
+                    if($candidate -and $candidate.TraderId -ceq $trader.id){
+                        return [pscustomobject]@{
+                            Quote=$candidate; Town=$witness.town; Building=$witness.building;
+                            Item=$item.record; Route=$route
+                        }
+                    }
+                }
+            }
+        }
+    }
+    throw "No proven city trader with eligible physical stock; see CityPriceQA shop evidence in $dir. Travelling traders are intentionally excluded."
 }
 try {
     New-Item -ItemType Directory $root | Out-Null
@@ -78,18 +147,20 @@ try {
     if(Test-Path -LiteralPath $mod){throw 'Fixture already contains city prices; use fresh standalone alpha.30.'}
     Copy-Item -LiteralPath $PricePackage -Destination $mod -Recurse
     if(!(Test-Path -LiteralPath "$mod\LivingEconomyBridgeCityPrices.mod")){throw 'Wrong price package folder.'}
+    if(!(Test-Path -LiteralPath "$mod\QA-PROBE-ONLY")){throw 'Acceptance needs a separate -AcceptanceProbe package; never install that package into the regular game.'}
     @('LivingEconomyBridge.mod','LivingEconomyBridgeCityPrices.mod') | Set-Content "$root\mods.cfg" -Encoding utf8NoBOM
     $env:KENSHI_PATH=$game
     $results=@{}
-    foreach($case in @('active','outside')){
+    foreach($case in @('outside','active')){
         $dir=Join-Path $root $case
         $profile=Join-Path $dir 'profile'
         New-Item -ItemType Directory $profile -Force | Out-Null
         Copy-Item -LiteralPath $IsolatedTerrain -Destination "$profile\terrain" -Recurse
         $env:MEITOU_DATA_DIR=$profile
-        $town=if($case -eq 'active'){$pressureTown}else{'unmatched-qa-towntarget'}
-        @{Enabled=$true; Towns=@($town); RetentionHours=72; PressureUnits=1; MaxChangePercent=25; Items=@($item)} |
-            ConvertTo-Json | Set-Content "$mod\city-prices.json" -Encoding utf8NoBOM
+        $town=if($case -eq 'active'){$target.Town}else{'unmatched-qa-towntarget'}
+        $settings=@{Enabled=$true; Towns=@($town); RetentionHours=72; PressureUnits=1; MaxChangePercent=25}
+        if($case -eq 'active'){$settings.Items=@($target.Item)}
+        $settings | ConvertTo-Json | Set-Content "$mod\city-prices.json" -Encoding utf8NoBOM
         $proc=Start-Process "$client\MeitouClient.exe" -WorkingDirectory $profile -ArgumentList @('--no-gpu','--action-log','off','--mods-cfg',('"{0}"' -f "$root\mods.cfg"),'--new-game','"Странствующий торговец"','--control-port',"$Port",'--quit-after','100') -WindowStyle Hidden -RedirectStandardOutput "$dir\stdout.txt" -RedirectStandardError "$dir\stderr.txt" -PassThru
         try {
             try{$proc.PriorityClass='BelowNormal'}catch{}
@@ -108,29 +179,24 @@ try {
             $script:seq=0
             $null=Require 'speed 0'
             $null=Require 'speed 1'; Start-Sleep -Seconds 7; $null=Require 'speed 0'
-            $before=$null
-            for($i=0;$i -lt 12 -and !$before;$i++){
-                $null=Require 'step 400'
-                $before=Quote
-                if($before){break}
-                $trader=(Require 'observe --radius 15000').nearby.traders | Where-Object name -eq $traderName | Select-Object -First 1
-                if($trader){$null=Require "trade open $($trader.id)"; $null=Require 'step 300'; $before=Quote}
-            }
-            if(!$before -or $before.Trader -ne $traderName -or $before.Record -ne $item -or $before.Qty -lt 2){throw 'Need exact native trader and two in-stock items.'}
-            if((Quote).Price -ne $before.Price){throw 'Opening/refreshing quote moved price.'}
+            $selected=FindFixture ($case -eq 'outside')
+            if($case -eq 'outside'){$target=$selected}
+            $item=$selected.Item
+            $before=$selected.Quote
+            if((Quote $item).Price -ne $before.Price){throw 'Opening/refreshing quote moved price.'}
             $null=Require 'money 100000' # test-only debug funding in new sandbox profile; not a mod mechanic
             $purse0=[long](Require 'observe --radius 15000').money
             if($purse0 -lt $before.Price){throw 'Test-only money command did not fund a purchase.'}
             $null=Send 'trade buy __missing_price_control__ 1'
             $null=Require 'step 2'
-            $unchanged=Quote
+            $unchanged=Quote $item
             if($unchanged.Price -ne $before.Price -or $unchanged.Qty -ne $before.Qty -or
                 [long](Require 'observe --radius 15000').money -ne $purse0){
                 throw 'Failed purchase changed price/stock/money.'
             }
             $buy=Require "trade buy $($before.Name) 1"
             $null=Require 'step 2'
-            $after=Quote
+            $after=Quote $item
             $purse1=[long](Require 'observe --radius 15000').money
             $wanted=if($case -eq 'active'){[long][math]::Round($before.Price*1.25,0,[MidpointRounding]::AwayFromZero)}else{$before.Price}
             if(!$after -or $after.Qty -ne ($before.Qty-1) -or $after.Price -ne $wanted -or ($purse0-$purse1) -ne $before.Price){
@@ -138,12 +204,12 @@ try {
             }
             $sell=Require "trade sell $($before.Name) 1"
             $null=Require 'step 2'
-            $back=Quote
+            $back=Quote $item
             $purse2=[long](Require 'observe --radius 15000').money
             if(!$back -or $back.Qty -ne $before.Qty -or $back.Price -ne $before.Price -or $purse2 -le $purse1){
                 throw "$case sale did not return physical stock, money and price: back=$($back | ConvertTo-Json -Compress)"
             }
-            $results[$case]=@{before=$before;after=$after;back=$back;paid=($purse0-$purse1);received=($purse2-$purse1)}
+            $results[$case]=@{fixture=$selected;before=$before;after=$after;back=$back;paid=($purse0-$purse1);received=($purse2-$purse1)}
             try{$null=Send 'quit'}catch{if(!$proc.HasExited){throw}}
             if(!$proc.WaitForExit(15000) -or $proc.ExitCode -ne 0){throw 'Unclean exit'}
         } finally {

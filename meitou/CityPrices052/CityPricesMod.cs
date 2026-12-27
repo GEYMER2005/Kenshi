@@ -95,16 +95,41 @@ internal sealed class CityPriceHook : ITickSystem, ITradePriceFilter, ITradeObse
         else buildingOwner.TryAdd(key, index);
     }
 
-    private string? Town(World world, int shopSquad)
+    // No guessed radius/faction/name; travelling merchants and player shops are out of scope.
+    private (int Site, string Building)? ConfirmedShopSite(World world, int shopSquad)
     {
-        // Both independently supplied site and building must identify the same configured city.
-        // No guessed radius/faction/name; travelling merchants and player shops are out of scope.
         if (world.Squads.Find(shopSquad) is not { Shop: { Building: { } id } shop } squad ||
             population.IsPlayerFaction(world, squad.Faction)) return null;
         int site = shop.Terms.Site;
-        return townOf.TryGetValue(site, out string? town) &&
-            buildingOwner.TryGetValue(id, out int owner) && owner == site ? town : null;
+        return buildingOwner.TryGetValue(id, out int owner) && owner == site ? (site, id) : null;
     }
+
+    private string? Town(World world, int shopSquad) =>
+        ConfirmedShopSite(world, shopSquad) is { } location &&
+        townOf.TryGetValue(location.Site, out string? town) ? town : null;
+
+#if CITY_PRICE_QA
+    private readonly HashSet<(int Squad, string Leader, string Town, string Building)> reported = [];
+    public void SlowWorld(World world)
+    {
+        if (reported.Count >= 512) return;
+        foreach (var squad in world.Squads.All)
+        {
+            if (reported.Count >= 512) break;
+            if (ConfirmedShopSite(world, squad.Id) is not { } location ||
+                !world.Characters.TryResolveNext(squad.Leader, out _) ||
+                !world.Characters.IsAlive(squad.Leader) ||
+                population.Sites.FirstOrDefault(x => x.Index == location.Site)?.InstanceId is not { } city ||
+                population.Sites.Count(x => x.InstanceId == city) != 1)
+                continue;
+            string leader = squad.Leader.ToString();
+            if (!reported.Add((squad.Id, leader, city, location.Building))) continue;
+            log("CityPriceQA shop " + JsonSerializer.Serialize(new {
+                leader, town = city, building = location.Building, active = townOf.ContainsKey(location.Site)
+            }));
+        }
+    }
+#endif
 
     private bool Covers(string item) => CityFlow.ValidKey(item) && (items is null || items.Contains(item));
 
