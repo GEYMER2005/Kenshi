@@ -32,14 +32,19 @@ public sealed class Freight052SeedMod : IMod
 
     private sealed class Seed(Action<string> log) : ITickSystem, IWorldReady
     {
-        private const int Faction=23, Admag=244, Qty=2;
+        private const int Qty=2;
+        private bool imperialFixture;
         private const string Item="1914-gamedata.base", Building="1950-gamedata.base";
         private long next;
         private bool enabled, done;
         private string? depotId, decoyId;
         private string? last;
-        public void Ready(World w,bool fromSave) => enabled=fromSave && Path.GetFileName(w.Start.SaveFolder) == "Bridge-QA-Freight052" &&
-            w.Settings.Server is null && w.Players.Seats.Count==1;
+        public void Ready(World w,bool fromSave)
+        {
+            imperialFixture=Environment.GetEnvironmentVariable("LEB052_FREIGHT_CITY") == "ShoBattai";
+            enabled=w.Settings.Server is null && w.Players.Seats.Count==1 &&
+                (imperialFixture ? !fromSave : fromSave && Path.GetFileName(w.Start.SaveFolder) == "Bridge-QA-Freight052");
+        }
 
         public void SlowWorld(World w)
         {
@@ -47,28 +52,32 @@ public sealed class Freight052SeedMod : IMod
             next=w.Tick+90;
             if (w.SystemOf<PopulationSystem>() is not {} pop || w.SystemOf<ConstructionSystem>() is not {} build ||
                 w.SystemOf<ProductionSystem>() is not {} production) return;
-            var town=pop.Data.Sites.SingleOrDefault(x=>x.Index==Admag);
-            if(town is null || pop.Data.FactionOfSite(Admag)!=Faction)
-            { Fail("vanilla Admag town witness differs");return; }
+            var town=pop.Data.Sites.SingleOrDefault(x=>imperialFixture ? x.InstanceId=="155-rebirth-INGAME" : x.Index==244);
+            if(town is null) { Fail("exact vanilla town is missing");return; }
+            int faction=pop.Data.FactionOfSite(town.Index);
+            if(faction<0 ||
+                (!imperialFixture && faction!=23) || faction==w.Players.Seats[0].Faction.Index)
+            { Fail("vanilla town or native owner differs from the selected fixture");return; }
+            int townSite=town.Index;
             var chars=w.Characters;
             if (!Enumerable.Range(0,chars.HighWater).Any(i=>chars.Cold(i) is { IsPlayer:true } &&
                 Vector2.DistanceSquared(Flat(chars.Next[i].Position),Flat(town.Position))<2000*2000)) return;
-            var candidates=w.Platoons.All.Where(p=>p is { Faction:Faction, State:PlatoonState.Loaded, Pinned:false,Held:false,Campaign:null })
-                .Where(p=>!p.ModSpawned && p.SquadId>=0).ToArray();
+            var candidates=w.Platoons.All.Where(p=>p is { State:PlatoonState.Loaded, Pinned:false,Held:false,Campaign:null })
+                .Where(p=>p.Faction==faction && !p.ModSpawned && p.SquadId>=0).ToArray();
             if (candidates.Length==0)
             {
                 var local=w.Platoons.All.Where(p=>Vector2.DistanceSquared(p.Position,Flat(town.Position))<2000*2000).ToArray();
-                var shek=local.Where(p=>p.Faction==Faction).ToArray();
-                Wait($"no naturally loaded free Shek platoon; nearby={local.Length}, shek={shek.Length}, " +
-                    $"loaded={shek.Count(p=>p.State==PlatoonState.Loaded)}, pinned={shek.Count(p=>p.Pinned)}, " +
-                    $"held={shek.Count(p=>p.Held)}, campaign={shek.Count(p=>p.Campaign is not null)}, " +
-                    $"mod={shek.Count(p=>p.ModSpawned)}, linked={shek.Count(p=>p.SquadId>=0)}");
+                var ownerGroups=local.Where(p=>p.Faction==faction).ToArray();
+                Wait($"no naturally loaded free town platoon; nearby={local.Length}, owner={faction}, ownerGroups={ownerGroups.Length}, " +
+                    $"loaded={ownerGroups.Count(p=>p.State==PlatoonState.Loaded)}, pinned={ownerGroups.Count(p=>p.Pinned)}, " +
+                    $"held={ownerGroups.Count(p=>p.Held)}, campaign={ownerGroups.Count(p=>p.Campaign is not null)}, " +
+                    $"mod={ownerGroups.Count(p=>p.ModSpawned)}, linked={ownerGroups.Count(p=>p.SquadId>=0)}");
                 return;
             }
-            if (depotId is null && !Place(w, build, town.Position)) return;
+            if (depotId is null && !Place(w, build, town.Position, faction, townSite)) return;
             if (depotId is not {} depot || decoyId is not {} decoy ||
-                w.Buildings.Find(depot) is not { Complete:true, TownBuilt:true, Owner:Faction,TownSiteIndex:Admag } site ||
-                w.Buildings.Find(decoy) is not { Complete:true, TownBuilt:true, Owner:Faction,TownSiteIndex:Admag } other ||
+                w.Buildings.Find(depot) is not { Complete:true, TownBuilt:true } site || site.Owner!=faction || site.TownSiteIndex!=townSite ||
+                w.Buildings.Find(decoy) is not { Complete:true, TownBuilt:true } other || other.Owner!=faction || other.TownSiteIndex!=townSite ||
                 production.Ensure(w,site) is not { Indoors:false, Storage:{} target } m ||
                 production.Ensure(w,other) is not { Indoors:false, Storage:{} reserve } d ||
                 !m.Data.IsStorage || !d.Data.IsStorage || !m.Data.Accepts(Item,FcsRecordType.Item) || !d.Data.Accepts(Item,FcsRecordType.Item))
@@ -79,14 +88,14 @@ public sealed class Freight052SeedMod : IMod
                 if (w.Squads.Find(p.SquadId) is not { Shop:null } squad || squad.Leader.IsNone ||
                     !chars.TryResolveNext(squad.Leader,out int i) || !chars.IsAlive(squad.Leader) ||
                     chars.Cold(i) is not { IsPlayer:false, InCombat:false,Fleeing:false,InSomething:HeldState.None, Inventory:{} cargo } leader ||
-                    leader.Faction!=Faction || leader.OrderQueue.Count!=0 ||
+                    leader.Faction!=faction || leader.OrderQueue.Count!=0 ||
                     leader.Medical is { Incapacitated:true } || !leader.Carrying.IsNone || !leader.CarriedBy.IsNone) continue;
                 float initial=Vector3.Distance(chars.Next[i].Position,site.Position);
                 if(initial<420 || initial>1750 || Count(cargo)!=0) continue;
                 // Seed using extant goods from the real town counter or another loaded native resident.
                 var sources=w.Squads.All.Where(x=>x.Id!=squad.Id && x.Leader!=squad.Leader).Select(x=>x.Leader)
                     .Where(x=>chars.TryResolveNext(x,out int slot) && chars.IsAlive(x) &&
-                        chars.Cold(slot) is { IsPlayer:false,Faction:Faction } &&
+                        chars.Cold(slot) is { IsPlayer:false } localNpc && localNpc.Faction==faction &&
                         Vector2.DistanceSquared(Flat(chars.Next[slot].Position),Flat(town.Position))<1500*1500).
                     SelectMany(x=>Sources(w,x)).Where(x=>!ReferenceEquals(x.Stock,cargo)).ToArray();
                 var stock=sources.FirstOrDefault(x=>Capacity(cargo,x.Stock));
@@ -99,8 +108,8 @@ public sealed class Freight052SeedMod : IMod
                 { Fail("seed inventory/cash conservation");return; }
                 log("FREIGHT052_SEED " + JsonSerializer.Serialize(new
                 {
-                    saveName="Bridge-QA-Freight052", carrier=persistent.Value.ToString(), faction=Faction,
-                    depotId=depot, depotRecord=Building, townSite=Admag, item=Item, units=Qty, batch=1,
+                    saveName="Bridge-QA-Freight052", carrier=persistent.Value.ToString(), faction,
+                    depotId=depot, depotRecord=Building, townSite, item=Item, units=Qty, batch=1,
                     x=site.Position.X,y=site.Position.Y,z=site.Position.Z, decoyDepotId=decoy,
                     target=Count(target),decoy=Count(reserve),platoon=p.Id,wallet,playerCats=player,
                     source=stock.Witness,sourceBefore=before,sourceAfter=Count(stock.Stock),
@@ -113,7 +122,7 @@ public sealed class Freight052SeedMod : IMod
             Wait("waiting for an eligible loaded carrier 420..1750 from the native dock");
         }
 
-        private bool Place(World w,ConstructionSystem build,Vector3 city)
+        private bool Place(World w,ConstructionSystem build,Vector3 city,int faction,int townSite)
         {
             var check = new [] {
                (new Vector2(280,185),new Vector2(311,212)),
@@ -131,7 +140,7 @@ public sealed class Freight052SeedMod : IMod
                     new PlannedBuilding(Building,q,Quaternion.Identity){TownOwned=true}
                 ]) { Tick=w.Tick }]);
                 var fresh=w.Buildings.All.Where(z=>!before.Contains(z.Id) && z.Record==Building &&
-                    z.TownBuilt && z.Owner==Faction && z.TownSiteIndex==Admag && z.Complete).ToArray();
+                    z.TownBuilt && z.Owner==faction && z.TownSiteIndex==townSite && z.Complete).ToArray();
                 if (fresh.Length!=2)
                 { Fail("native town build failed exact owner/site verification");return false; }
                 depotId=fresh.OrderBy(z=>Vector3.DistanceSquared(z.Position,p)).First().Id;
