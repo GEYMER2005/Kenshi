@@ -68,6 +68,10 @@ function ProvenShops {
         }catch{}
     }
 }
+function CharacterKey([string]$id) {
+    if($id -cmatch '^(?:c:)?([0-9]+\.[0-9]+)$'){return 'c:'+$Matches[1]}
+    return $null
+}
 function FindFixture([bool]$control) {
     $routes=if($control){$searchFrom}else{@($target.Route)}
     foreach($route in $routes){
@@ -86,20 +90,24 @@ function FindFixture([bool]$control) {
             $proven=@(ProvenShops)
             $traders=(Require 'observe --radius 15000').nearby.traders |
                 Sort-Object @{Expression={if($_.name -eq $preferredTrader){0}else{1}}},dist
-            foreach($trader in $traders){
-                if(!$trader.id){continue}
-                $witness=@($proven | Where-Object leader -CEq $trader.id | Select-Object -Last 1)
+            # Debug observe lists suggested traders, not every loaded shop owner.
+            # The probe carries the exact live engine ID; the trade view must confirm it.
+            $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+            $candidates=@($traders) + @($proven | ForEach-Object { @{id=(CharacterKey $_.leader)} })
+            foreach($trader in $candidates){
+                if(!($traderId=CharacterKey $trader.id) -or !$seen.Add($traderId)){continue}
+                $witness=@($proven | Where-Object { (CharacterKey $_.leader) -ceq $traderId } | Select-Object -Last 1)
                 if($witness.Count -ne 1){continue}
                 $witness=$witness[0]
                 if(!$control -and ($witness.town -cne $target.Town -or
                     $witness.building -cne $target.Building -or !$witness.active)){continue}
                 if($control -and $witness.active){throw 'Control fixture unexpectedly active.'}
                 $null=Send 'trade close'
-                $open=Send "trade open $($trader.id)"
+                $open=Send "trade open $traderId"
                 if(!$open.ok){continue}
                 $null=Require 'step 300'
                 $view=Send 'trade'
-                if(!$view.ok -or $view.data.trader -cne $trader.id){continue}
+                if(!$view.ok -or (CharacterKey $view.data.trader) -cne $traderId){continue}
                 $stock=@($view.data.stock | Where-Object { !$_.stolen -and $_.qty -ge 2 -and $_.unitPrice -ge 4 -and $_.name -and $_.record })
                 if(!$control){$stock=@($stock | Where-Object record -CEq $target.Item)}
                 $stock=$stock | Sort-Object @{Expression={if($_.record -ceq $preferredItem){0}else{1}}},record
@@ -108,7 +116,7 @@ function FindFixture([bool]$control) {
                     $sameName=@($view.data.stock | Where-Object name -CEq $item.name)
                     if($sameName.Count -ne 1){continue}
                     $candidate=Quote $item.record
-                    if($candidate -and $candidate.TraderId -ceq $trader.id){
+                    if($candidate -and (CharacterKey $candidate.TraderId) -ceq $traderId){
                         return [pscustomobject]@{
                             Quote=$candidate; Town=$witness.town; Building=$witness.building;
                             Item=$item.record; Route=$route
