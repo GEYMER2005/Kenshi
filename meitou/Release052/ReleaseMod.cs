@@ -10,6 +10,9 @@ public sealed class ReleaseMod : IMod
 {
     public void Initialize(ModContext ctx)
     {
+#if LEB_WAREHOUSE
+        WarehousePreview052.Register(ctx);
+#endif
         ctx.AddConsoleCommand("leb-quote", "leb-quote [имя товара или ID]", "Прочитать остаток и текущую цену в открытой лавке.",
             command => WriteQuote(ctx, command));
 #if LEB_MACHINE

@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$ClientDirectory,
     [Parameter(Mandatory)][string]$NewPackageRoot,
     [string]$Dotnet = 'dotnet',
-    [ValidateSet('Quote', 'Machine', 'Supply', 'Haul')][string]$Slice = 'Haul'
+    [ValidateSet('Quote', 'Machine', 'Supply', 'Haul', 'Warehouse')][string]$Slice = 'Haul'
 )
 $ErrorActionPreference = 'Stop'
 $client = (Resolve-Path -LiteralPath $ClientDirectory).Path
