@@ -10,6 +10,7 @@
     <DefineConstants Condition="'$(BridgeSlice)' == 'Haul'">$(DefineConstants);LEB_MACHINE;LEB_SUPPLY;LEB_HAUL</DefineConstants>
     <DefineConstants Condition="'$(BridgeSlice)' == 'Warehouse'">$(DefineConstants);LEB_MACHINE;LEB_SUPPLY;LEB_HAUL;LEB_WAREHOUSE</DefineConstants>
     <DefineConstants Condition="'$(BridgeSlice)' == 'Autonomy'">$(DefineConstants);LEB_MACHINE;LEB_SUPPLY;LEB_HAUL;LEB_WAREHOUSE;LEB_AUTONOMY</DefineConstants>
+    <DefineConstants Condition="'$(BridgeSlice)' == 'Autonomy' and '$(AutonomyPriceAcceptanceProbe)' == 'true'">$(DefineConstants);CITY_PRICE_QA</DefineConstants>
     <ImplicitUsings Condition="'$(BridgeSlice)' == 'Autonomy'">enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>

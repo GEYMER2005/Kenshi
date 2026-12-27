@@ -7,7 +7,8 @@ param(
     [Parameter(Mandatory)][string]$NewRunRoot,
     [ValidatePattern('^[\p{L} ][\p{L} ]{0,79}$')][string]$StartName = 'Гражданин Империи',
     [int]$Port = 37451,
-    [switch]$VerifyCold
+    [switch]$VerifyCold,
+    [switch]$IntegratedProbe
 )
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
@@ -23,6 +24,8 @@ $client=(Resolve-Path -LiteralPath $ClientDirectory).Path
 $root=[IO.Path]::GetFullPath($NewRunRoot)
 if (Test-Path -LiteralPath $root) {throw 'Use a new empty run root.'}
 if ($root.StartsWith($base + '\', [StringComparison]::OrdinalIgnoreCase)) {throw 'Run root must be outside the input fixture.'}
+$resolvedMods=if($IntegratedProbe){'1 enabled, 1 loaded, 0 problems'}else{'2 enabled, 2 loaded, 0 problems'}
+$priceModName=if($IntegratedProbe){'LivingEconomyBridge'}else{'LivingEconomyBridgeCityPrices'}
 $preferredTrader='Гармофоя'
 $preferredItem='97903-rebirth.mod'
 $searchFrom=@('', 'Скуин', 'Хаб')
@@ -135,7 +138,9 @@ try {
     $game=Join-Path $root 'game'
     # Copy the isolated QA shell, not its shared game assets. The two junctions
     # below are inputs only; this harness writes only to run root and profiles.
-    & robocopy.exe $base $game /E /XJ /XD (Join-Path $base 'data') (Join-Path $base 'locale') /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    $excluded=@((Join-Path $base 'data'),(Join-Path $base 'locale'))
+    if($IntegratedProbe){$excluded+=Join-Path $base 'mods'}
+    & robocopy.exe $base $game /E /XJ /XD @excluded /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
     if($LASTEXITCODE -ge 8){throw "Fixture copy failed ($LASTEXITCODE)"}
     foreach($asset in 'data','locale'){
         $sourceAsset=Join-Path $base $asset
@@ -153,12 +158,19 @@ try {
         }
         New-Item -ItemType Junction -Path $destAsset -Target $assetInput | Out-Null
     }
-    $mod=Join-Path $game 'mods\LivingEconomyBridgeCityPrices'
-    if(Test-Path -LiteralPath $mod){throw 'Fixture already contains city prices; use fresh standalone alpha.30.'}
-    Copy-Item -LiteralPath $PricePackage -Destination $mod -Recurse
-    if(!(Test-Path -LiteralPath "$mod\LivingEconomyBridgeCityPrices.mod")){throw 'Wrong price package folder.'}
-    if(!(Test-Path -LiteralPath "$mod\QA-PROBE-ONLY")){throw 'Acceptance needs a separate -AcceptanceProbe package; never install that package into the regular game.'}
-    @('LivingEconomyBridge.mod','LivingEconomyBridgeCityPrices.mod') | Set-Content "$root\mods.cfg" -Encoding utf8NoBOM
+    $gameMods=Join-Path $game 'mods'
+    if(!(Test-Path -LiteralPath $gameMods)){New-Item -ItemType Directory -Path $gameMods|Out-Null}
+    $mod=Join-Path $gameMods $priceModName
+    if(Test-Path -LiteralPath $mod){throw 'Unexpected price package in the fixture copy.'}
+    $package=Resolve-Path -LiteralPath $PricePackage
+    if(!(Test-Path -LiteralPath (Join-Path $package "$priceModName.mod")) -or
+        !(Test-Path -LiteralPath (Join-Path $package 'QA-PROBE-ONLY'))){
+        throw 'Use the matching acceptance-only build, not a regular installation.'
+    }
+    Copy-Item -LiteralPath $package -Destination $mod -Recurse
+    $modList=@('LivingEconomyBridge.mod')
+    if(!$IntegratedProbe){$modList+='LivingEconomyBridgeCityPrices.mod'}
+    $modList | Set-Content "$root\mods.cfg" -Encoding utf8NoBOM
     $env:KENSHI_PATH=$game
     $results=@{}
     foreach($case in @('outside','active')){
@@ -179,6 +191,7 @@ try {
                 if($proc.HasExited -or [DateTime]::UtcNow -gt $deadline){throw "$case boot failed"}
                 Start-Sleep -Milliseconds 300
             }
+            if(!(Select-String -LiteralPath "$dir\stdout.txt" -SimpleMatch $resolvedMods -Quiet)){throw 'Wrong resolved mod set.'}
             $expectRegistered=if($case -eq 'active'){'1/1'}else{'0/1'}
             if(!(Select-String -LiteralPath "$dir\stdout.txt" -SimpleMatch "CityPrices052: ${expectRegistered} exact" -Quiet)){
                 throw "$case expected $expectRegistered town identities resolved"
@@ -241,7 +254,7 @@ try {
                     if($proc.HasExited -or [DateTime]::UtcNow -gt $deadline){throw 'Cold price world did not boot.'}
                     Start-Sleep -Milliseconds 300
                 }
-                if(!(Select-String -LiteralPath "$dir\stdout.txt" -SimpleMatch '2 enabled, 2 loaded, 0 problems' -Quiet)){
+                if(!(Select-String -LiteralPath "$dir\stdout.txt" -SimpleMatch $resolvedMods -Quiet)){
                     throw 'Cold price world used a different resolved mod set.'
                 }
                 $socket=[Net.Sockets.TcpClient]::new('127.0.0.1',$Port)
