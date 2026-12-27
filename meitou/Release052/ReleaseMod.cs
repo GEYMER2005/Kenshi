@@ -13,6 +13,11 @@ public sealed class ReleaseMod : IMod
 #if LEB_WAREHOUSE
         WarehousePreview052.Register(ctx);
 #endif
+#if LEB_AUTONOMY
+        NativeProductionAssignment.Register(ctx);
+        Freight052.Register(ctx);
+        new CityPricesMod().Initialize(ctx);
+#endif
         ctx.AddConsoleCommand("leb-quote", "leb-quote [имя товара или ID]", "Прочитать остаток и текущую цену в открытой лавке.",
             command => WriteQuote(ctx, command));
 #if LEB_MACHINE
