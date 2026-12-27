@@ -27,14 +27,17 @@ public sealed class NativeOrderCold052 : IMod
         {
             string profile = Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
             string? parent = Path.GetDirectoryName(profile);
+            string local = Path.TrimEndingDirectorySeparator(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
             if (Path.GetFileName(profile) != "profile" || parent is null ||
                 !Path.GetFileName(parent).StartsWith("Kenshi-OrderCold052-Run-",StringComparison.Ordinal) ||
-                !parent.StartsWith(Path.TrimEndingDirectorySeparator(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData))+
-                   Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)) return;
-            string slot = Path.Combine(profile,"save",SlotName);
+                !string.Equals(Path.GetDirectoryName(parent),local,StringComparison.OrdinalIgnoreCase)) return;
+            string saveRoot=Path.Combine(profile,"save"), slot=Path.Combine(saveRoot,SlotName);
             string input = Path.Combine(profile,"order-cold-052.json");
-            if (!File.Exists(input) || new FileInfo(input).Length is <=0 or >4096 ||
-                !File.Exists(Path.Combine(slot,"quick.save"))) return;
+            string nativeSave=Path.Combine(slot,"quick.save");
+            if (!new[]{parent,profile,saveRoot,slot}.All(p=>Directory.Exists(p) &&
+                    (File.GetAttributes(p)&FileAttributes.ReparsePoint)==0) ||
+                !new[]{input,nativeSave}.All(p=>File.Exists(p) && (File.GetAttributes(p)&FileAttributes.ReparsePoint)==0) ||
+                new FileInfo(input).Length is <=0 or >4096) return;
             var options = new JsonSerializerOptions {
                 RespectRequiredConstructorParameters=true, UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow
             };

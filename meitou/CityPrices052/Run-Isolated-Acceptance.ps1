@@ -56,10 +56,11 @@ function Quote([string]$record) {
     $rows=@($q.data.stock | Where-Object record -CEq $record)
     if($rows.Count -eq 0){return $null}
     $prices=@($rows | Select-Object -ExpandProperty unitPrice -Unique)
-    if($prices.Count -ne 1){return $null}
+    $reported=if($prices.Count -eq 1){[long]$prices[0]}else{$null}
     return [pscustomobject]@{
         Trader=$q.data.traderName; TraderId=$q.data.trader; Name=$rows[0].name;
-        Record=$record; Qty=[int](($rows | Measure-Object qty -Sum).Sum); Price=[long]$prices[0]
+        Record=$record; Qty=[int](($rows | Measure-Object qty -Sum).Sum); Price=$reported;
+        Total=[long](($rows | Measure-Object price -Sum).Sum)
     }
 }
 function ProvenShops {
@@ -121,7 +122,8 @@ function FindFixture([bool]$control) {
                     $sameName=@($view.data.stock | Where-Object name -CEq $item.name)
                     if($sameName.Count -ne 1){continue}
                     $candidate=Quote $item.record
-                    if($candidate -and (CharacterKey $candidate.TraderId) -ceq $traderId){
+                    if($candidate -and $candidate.Price -ge 4 -and $candidate.Total -eq ($candidate.Qty*$candidate.Price) -and
+                        (CharacterKey $candidate.TraderId) -ceq $traderId){
                         return [pscustomobject]@{
                             Quote=$candidate; Town=$witness.town; Building=$witness.building;
                             Item=$item.record; Route=$route
@@ -219,7 +221,7 @@ try {
             if($miss.ok){throw 'Engine unexpectedly accepted the absent-item purchase.'}
             $null=Require 'step 2'
             $unchanged=Quote $item
-            if($unchanged.Price -ne $before.Price -or $unchanged.Qty -ne $before.Qty -or
+            if($unchanged.Price -ne $before.Price -or $unchanged.Qty -ne $before.Qty -or $unchanged.Total -ne $before.Total -or
                 [long](Require 'observe --radius 15000').money -ne $purse0){
                 throw 'Failed purchase changed price/stock/money.'
             }
@@ -228,7 +230,7 @@ try {
             $after=Quote $item
             $purse1=[long](Require 'observe --radius 15000').money
             $wanted=if($case -eq 'active'){[long][math]::Round($before.Price*1.25,0,[MidpointRounding]::AwayFromZero)}else{$before.Price}
-            if(!$after -or $after.Qty -ne ($before.Qty-1) -or $after.Price -ne $wanted -or ($purse0-$purse1) -ne $before.Price){
+            if(!$after -or $after.Qty -ne ($before.Qty-1) -or $after.Price -ne $wanted -or $after.Total -ne ($after.Qty*$wanted) -or ($purse0-$purse1) -ne $before.Price){
                 throw "$case wrong post-buy price/stock/payment: after=$($after | ConvertTo-Json -Compress), target=$wanted, payment=$($purse0-$purse1)"
             }
             $coldQuote=$null
@@ -264,7 +266,7 @@ try {
                 # City/building/item are unchanged; the native actor handle need not be the same.
                 $coldFixture=FindFixture $false
                 $coldQuote=$coldFixture.Quote
-                if(!$coldQuote -or $coldQuote.Price -ne $after.Price -or $coldQuote.Qty -ne $after.Qty -or
+                if(!$coldQuote -or $coldQuote.Price -ne $after.Price -or $coldQuote.Qty -ne $after.Qty -or $coldQuote.Total -ne $after.Total -or
                     [long](Require 'observe --radius 15000').money -ne $purse1){
                     throw 'Cold price, actual stock or wallet did not match the saved transaction.'
                 }
@@ -273,10 +275,26 @@ try {
             $null=Require 'step 2'
             $back=Quote $item
             $purse2=[long](Require 'observe --radius 15000').money
-            if(!$back -or $back.Qty -ne $before.Qty -or $back.Price -ne $before.Price -or $purse2 -le $purse1){
-                throw "$case sale did not return physical stock, money and price: back=$($back | ConvertTo-Json -Compress)"
+            $received=$purse2-$purse1
+            $nativeBuybackSeparated=$false
+            if($coldQuote -and $back -and $received -gt $before.Price -and $back.Qty -eq $before.Qty){
+                # Meitou reports one combined displayed row when a fresh buyback unit and
+                # the ordinary stack share a record. unitPrice can be the special lot price;
+                # price is the sum of all units (e.g. 16*40+1*50). Require the exact immutable
+                # stock/cash decomposition plus the native factor/quote witness after sale.
+                $sku=[regex]::Escape($item)
+                $trace=@(Get-Content -LiteralPath "$dir\stdout.txt" | Select-String -Pattern "CityPriceQA (?:commit|quote)-hook=.* record=$sku ")
+                $commit=@($trace | Where-Object Line -Match "commit-hook=\d+ record=$sku applied=True factor=1$") | Select-Object -Last 1
+                $hook=if($commit.Line -match 'commit-hook=(\d+)'){$Matches[1]}else{$null}
+                $nativeBuybackSeparated=$null -ne $hook -and
+                    @($trace | Where-Object { $_.LineNumber -gt $commit.LineNumber -and $_.Line -match "quote-hook=$hook record=$sku factor=1 base=$($before.Price)$" }).Count -gt 0 -and
+                    $back.Total -eq (($back.Qty-1)*$before.Price+$received)
             }
-            $results[$case]=@{fixture=$selected;before=$before;after=$after;cold=$coldQuote;back=$back;paid=($purse0-$purse1);received=($purse2-$purse1)}
+            $uniform=$back -and $back.Price -eq $before.Price -and $back.Total -eq ($back.Qty*$before.Price)
+            if(!$back -or $back.Qty -ne $before.Qty -or $received -le 0 -or (!$uniform -and !$nativeBuybackSeparated)){
+                throw "$case sale did not return physical stock, money and ordinary price: back=$($back | ConvertTo-Json -Compress)"
+            }
+            $results[$case]=@{fixture=$selected;before=$before;after=$after;cold=$coldQuote;back=$back;nativeBuybackSeparated=$nativeBuybackSeparated;ordinaryAfterSale=$before.Price;paid=($purse0-$purse1);received=($purse2-$purse1)}
             try{$null=Send 'quit'}catch{if(!$proc.HasExited){throw}}
             if(!$proc.WaitForExit(15000) -or $proc.ExitCode -ne 0){throw 'Unclean exit'}
         } finally {

@@ -58,7 +58,7 @@ public sealed class NativeNpcProduction052 : IMod
         bool enabled, terminal;
         string? site;
         ulong worker;
-        long next, nextLog, assigned, sampleCount;
+        long next, nextLog, nextCensus, assigned, sampleCount;
         int previousRaw=2;
         long bossFunds, workerFunds;
         CharacterId boss;
@@ -83,14 +83,21 @@ public sealed class NativeNpcProduction052 : IMod
             if(w.Tick>10500){End("pass=False no admissible local employer, civic worker or flat QA plot");return;}
             if(w.SystemOf<ConstructionSystem>() is not {} c || c.Data(Processor) is not {} data ||
                w.SystemOf<ProductionSystem>() is not {} production) return;
-            var employers=w.Squads.All.Where(s=>s.Faction==owner&&s.Shop?.Building is {} shop &&
-                w.Buildings.Find(shop) is { Complete:true,Destroyed:false } b && b.TownSiteIndex==town.Index &&
+            var townShops=w.Squads.All.Where(s=>s.Faction==owner&&s.Shop?.Building is {} shop &&
+                s.Shop.Terms.Site==town.Index && town.Buildings.Any(b=>b.RuntimeKey==shop||b.Key==shop))
+                .OrderBy(x=>x.Id).ToArray();
+            // Native placed buildings use the town's FCS registry, not necessarily the
+            // runtime TownSiteIndex used by town-owned constructed structures.
+            var employers=townShops.Where(s=>w.Buildings.Find(s.Shop!.Building!) is {Complete:true,Destroyed:false} b &&
                 b.Owner==owner && w.ActiveZones?.Contains(b.Zone)==true &&
                 w.Characters.TryResolveNext(s.Leader,out var i) && w.Characters.IsAlive(s.Leader) &&
-                w.Characters.Cold(i) is {IsPlayer:false,Medical:{Dead:false,Incapacitated:false}} )
-                .OrderBy(x=>x.Id).ToArray();
-            if(employers.Length==0) return;
+                w.Characters.Cold(i) is {IsPlayer:false,Medical:{Dead:false,Incapacitated:false}} ).ToArray();
+            bool census=w.Tick>=nextCensus;
+            if(census)nextCensus=w.Tick+1200;
+            if(employers.Length==0){if(census)log($"NPCPROD052_GATE tick={w.Tick} exactTownShops={townShops.Length} usableEmployers=0");return;}
             var payer=employers[0];
+            int ready=0, civic=0, outdoors=0;
+            var tasks=new System.Collections.Generic.Dictionary<string,int>(StringComparer.Ordinal);
             foreach(var group in w.Squads.All.Where(s=>s.Faction==owner&&s.Id!=payer.Id&&s.Shop is null&&s.Ai?.Contract is null).OrderBy(s=>s.Id))
             foreach(var id in group.Members)
             {
@@ -98,10 +105,16 @@ public sealed class NativeNpcProduction052 : IMod
                     w.Characters.Cold(i) is not {IsPlayer:false,InCombat:false,Fleeing:false,IsImprisoned:false,
                        Medical:{Dead:false,Incapacitated:false},Inventory:{},Jobs.Count:0} npc ||
                     npc.Faction!=owner || npc.Age<0.9f || npc.OrderQueue.Count!=0 || npc.Operating || !npc.Carrying.IsNone ||
-                    !npc.CarriedBy.IsNone || CarrySystem.Asleep(w.Characters,i) ||
-                    npc.Running?.Row.ToString() is not ("RelaxInTownPackage" or "StayInHome" or "Shopping")) continue;
+                    !npc.CarriedBy.IsNone || CarrySystem.Asleep(w.Characters,i)) continue;
+                ready++;
+                string row=npc.Running?.Row.ToString()??"none";
+                if(census){tasks.TryGetValue(row,out int n);tasks[row]=n+1;}
+                if(row is not ("RelaxInTownPackage" or "StayInHome" or "Shopping")) continue;
+                civic++;
                 var origin=w.Characters.Next[i].Position;
-                if(Vector3.DistanceSquared(origin,town.Position)>600*600 || w.Walkability.InteriorNear(origin,8) is not null ||
+                if(Vector3.DistanceSquared(origin,town.Position)>600*600 || w.Walkability.InteriorNear(origin,8) is not null) continue;
+                outdoors++;
+                if(
                    FindPlot(w,origin,town.Position) is not {} at) continue;
                 // QA stages one completed station and one work batch. The fixture never advances work,
                 // moves the NPC, modifies skills, writes output, or settles a payment.
@@ -124,6 +137,7 @@ public sealed class NativeNpcProduction052 : IMod
                 log($"NPCPROD052_ARM tick={assigned} town={TownKey} site={site} worker={worker} raw=2 output=0 stage=debug-input-no-supply");
                 return;
             }
+            if(census)log($"NPCPROD052_GATE tick={w.Tick} exactTownShops={townShops.Length} usableEmployers={employers.Length} ready={ready} civic={civic} outdoors={outdoors} tasks={string.Join(',',tasks.OrderBy(x=>x.Key,StringComparer.Ordinal).Select(x=>$"{x.Key}:{x.Value}"))}");
         }
 
         static bool HasLocalPlayer(World w,Vector3 position)=>
