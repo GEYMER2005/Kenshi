@@ -54,22 +54,25 @@ function Quote {
 try {
     New-Item -ItemType Directory $root | Out-Null
     $game=Join-Path $root 'game'
-    # Robocopy does not follow directory junctions; copy only into this newly created QA root.
-    & robocopy.exe $base $game /E /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    # Copy the isolated QA shell, not its shared game assets. The two junctions
+    # below are inputs only; this harness writes only to run root and profiles.
+    & robocopy.exe $base $game /E /XJ /XD (Join-Path $base 'data') (Join-Path $base 'locale') /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
     if($LASTEXITCODE -ge 8){throw "Fixture copy failed ($LASTEXITCODE)"}
     foreach($asset in 'data','locale'){
         $sourceAsset=Join-Path $base $asset
         $destAsset=Join-Path $game $asset
-        if(!(Test-Path -LiteralPath $sourceAsset -PathType Container)){throw "Fixture missing $asset"}
-        if(!(Test-Path -LiteralPath $destAsset)){
-            $assetEntry=Get-Item -LiteralPath $sourceAsset
-            # Existing fixture may use junctions for immutable assets. Physically copy their
-            # contents into the new run instead of recreating links to the play installation.
-            $assetInput=if($assetEntry.Attributes -band [IO.FileAttributes]::ReparsePoint){$assetEntry.Target}else{$sourceAsset}
-            if(!$assetInput -or !(Test-Path -LiteralPath $assetInput -PathType Container)){throw "Bad fixture asset target: $asset"}
-            & robocopy.exe $assetInput $destAsset /E /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
-            if($LASTEXITCODE -ge 8){throw "Asset copy failed for $asset ($LASTEXITCODE)"}
+        $assetEntry=Get-Item -LiteralPath $sourceAsset
+        if(!$assetEntry.PSIsContainer -or (Test-Path -LiteralPath $destAsset)){
+            throw "Fixture asset input invalid or destination already exists: $asset"
         }
+        # Reuse an existing QA-junction target or the actual QA asset folder.
+        # Neither the target nor a file under the resulting junction is ever
+        # written/copied into, patched or removed by this script.
+        $assetInput=if($assetEntry.LinkType -eq 'Junction'){$assetEntry.Target}else{$sourceAsset}
+        if(!$assetInput -or !(Test-Path -LiteralPath $assetInput -PathType Container)){
+            throw "Bad QA asset input: $asset"
+        }
+        New-Item -ItemType Junction -Path $destAsset -Target $assetInput | Out-Null
     }
     $mod=Join-Path $game 'mods\LivingEconomyBridgeCityPrices'
     if(Test-Path -LiteralPath $mod){throw 'Fixture already contains city prices; use fresh standalone alpha.30.'}
