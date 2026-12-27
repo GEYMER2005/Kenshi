@@ -58,8 +58,8 @@ $env:KENSHI_PATH=$game;$env:MEITOU_DATA_DIR=$profile
 $script:seq=0;$script:proc=$null;$script:tcp=$null
 function Start-Stage([string]$name,[switch]$Fresh) {
     if(Get-Process -Name MeitouClient,kenshi_x64,cs2,javaw,RustClient,FactoryGameSteam -ErrorAction SilentlyContinue){throw 'Game/QA client slot occupied.'}
-    $mod=if($Fresh){'LEBFreight052Seed'}else{'LEBFreight052Only'}
-    $env:LEB052_FREIGHT_STAGE=if($Fresh){'seed'}else{''}
+    $mod=if($Fresh -or $name -eq 'seed'){'LEBFreight052Seed'}else{'LEBFreight052Only'}
+    $env:LEB052_FREIGHT_STAGE=if($name -eq 'seed'){'seed'}else{''}
     $env:MEITOU_LOG_NAME="freight-$name.log"
     $cfg=Join-Path $run "$mod.cfg";$script:out=Join-Path $run "$name.out.txt";$err=Join-Path $run "$name.err.txt";$script:responses=Join-Path $run "$name.control.jsonl"
     $arg=@('--no-gpu','--action-log','off','--control-port',"$Port",'--mods-cfg',('"{0}"' -f $cfg),'--quit-after','300')
@@ -132,9 +132,25 @@ function Warm($need){
     throw "Witness did not meet bounded physical criteria; inspect $script:out"
 }
 try{
-    Start-Stage seed -Fresh
+    Start-Stage bootstrap -Fresh
     $tp=Ask 'tp Admag';if(!$tp.ok){$tp=Ask 'tp Адмаг'};if(!$tp.ok){$null=Req 'tp -89232 15330'}
     $null=Req 'camera focus -89232 15330'
+    function Assert-AdmagPlayer {
+        $w=Req 'observe --radius 100'
+        $here=$w.data.squad[0].position
+        if($here.Count -ne 3 -or [Math]::Pow($here[0]+89232,2)+[Math]::Pow($here[2]-15330,2) -gt 1000*1000){
+            throw 'Admag was not the actual player position; no freight fixture armed.'
+        }
+    }
+    # Teleport acknowledgement is an enqueue, not proof the published frame or save moved.
+    Advance 120
+    Assert-AdmagPlayer
+    $null=Checkpoint 'bootstrap';End
+    # Initial simulation footprint follows the save position on a fresh process.
+    Start-Stage seed
+    Assert-AdmagPlayer
+    # Allow async terrain/navigation and population streaming independently of manual tick steps.
+    $null=Req 'speed 1'; Start-Sleep -Seconds 10; $null=Req 'speed 0'
     $line=$null
     for($i=0;$i -lt 95 -and !$line;$i++){
         if(Log 'FREIGHT052_SEED_FAIL'){throw 'Could not produce fixture.'}

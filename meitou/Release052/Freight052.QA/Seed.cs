@@ -38,7 +38,8 @@ public sealed class Freight052SeedMod : IMod
         private bool enabled, done;
         private string? depotId, decoyId;
         private string? last;
-        public void Ready(World w,bool fromSave) => enabled=!fromSave && w.Settings.Server is null && w.Players.Seats.Count==1;
+        public void Ready(World w,bool fromSave) => enabled=fromSave && Path.GetFileName(w.Start.SaveFolder) == "Bridge-QA-Freight052" &&
+            w.Settings.Server is null && w.Players.Seats.Count==1;
 
         public void SlowWorld(World w)
         {
@@ -54,7 +55,16 @@ public sealed class Freight052SeedMod : IMod
                 Vector2.DistanceSquared(Flat(chars.Next[i].Position),Flat(town.Position))<2000*2000)) return;
             var candidates=w.Platoons.All.Where(p=>p is { Faction:Faction, State:PlatoonState.Loaded, Pinned:false,Held:false,Campaign:null })
                 .Where(p=>!p.ModSpawned && p.SquadId>=0).ToArray();
-            if (candidates.Length==0) { Wait("no naturally loaded free Shek platoon");return; }
+            if (candidates.Length==0)
+            {
+                var local=w.Platoons.All.Where(p=>Vector2.DistanceSquared(p.Position,Flat(town.Position))<2000*2000).ToArray();
+                var shek=local.Where(p=>p.Faction==Faction).ToArray();
+                Wait($"no naturally loaded free Shek platoon; nearby={local.Length}, shek={shek.Length}, " +
+                    $"loaded={shek.Count(p=>p.State==PlatoonState.Loaded)}, pinned={shek.Count(p=>p.Pinned)}, " +
+                    $"held={shek.Count(p=>p.Held)}, campaign={shek.Count(p=>p.Campaign is not null)}, " +
+                    $"mod={shek.Count(p=>p.ModSpawned)}, linked={shek.Count(p=>p.SquadId>=0)}");
+                return;
+            }
             if (depotId is null && !Place(w, build, town.Position)) return;
             if (depotId is not {} depot || decoyId is not {} decoy ||
                 w.Buildings.Find(depot) is not { Complete:true, TownBuilt:true, Owner:Faction,TownSiteIndex:Admag } site ||
