@@ -12,7 +12,7 @@ $ErrorActionPreference='Stop'
 if(Get-Process -Name MeitouClient,kenshi_x64 -ErrorAction SilentlyContinue){throw 'Close any running Kenshi/Meitou instance before this isolated acceptance run.'}
 $base=(Resolve-Path -LiteralPath $IsolatedBaseGame).Path
 $baseItem=Get-Item -LiteralPath $base
-if ($base -match 'steamapps|SteamLibrary|\common\' -or
+if ($base -match '(?i)(?:^|[\\/])(?:steamapps|SteamLibrary|common)(?:[\\/]|$)' -or
     ($baseItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
     !(Test-Path -LiteralPath (Join-Path $base 'mods\LivingEconomyBridge\LivingEconomyBridge.mod'))) {
   throw 'Use the existing separate LEB alpha.30 QA fixture (not the Steam game or junction).'
