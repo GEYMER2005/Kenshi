@@ -6,6 +6,7 @@ using System.Numerics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Meitou.Modding;
+using Meitou.Data.World;
 using Meitou.Simulation;
 using Meitou.Simulation.Factions;
 using Meitou.Simulation.Items;
@@ -63,21 +64,112 @@ public sealed class NaturalCaravanProbe : IMod
         private long next;
         private int samples;
         private bool allowed,done;
+
+        private sealed record WildFootstep(CharacterId Leader,Vector3 Position,long Tick,int Mission,int Reports);
+        private readonly Dictionary<int,WildFootstep> wildHistory=[];
+        private readonly HashSet<int> wildBirths=[];
+        private bool traceBirth;
+
+        public void CharacterSpawned(World w,in CharacterSpawned spawn)
+        {
+            if(!allowed||!traceBirth||done||w.Settings.Server is not null||spawn.Kind!=CharacterSpawnKind.Wild||
+                spawn.IsRespawn||wildBirths.Count>=192||!Targets.TryGetValue(spawn.TemplateId,out string? claimed)||
+                w.SystemOf<PopulationSystem>()?.Data is not {} p||p.FactionId(spawn.Faction)!=claimed||
+                !wildBirths.Add(spawn.SquadId))return;
+            log("NATCAR052 WILD_BIRTH "+JsonSerializer.Serialize(new{tick=w.Tick,squad=spawn.SquadId,
+                template=spawn.TemplateId,owner=claimed,character=spawn.Character.ToString(),site=spawn.Site,
+                kind=spawn.Kind.ToString(),observedCallback=true}));
+        }
+
+        // A fresh PopulationWild squad is loaded directly into World.Squads, often
+        // without any PlatoonId. Only a unique sector's native state owns the witness.
+        private HashSet<int> ObserveWild(World w,PopulationSystem pop,Vector2 center)
+        {
+            var sites=new Dictionary<int,WildSite>();
+            var ambiguous=new HashSet<int>();
+            foreach(var site in pop.WildSites)
+            {
+                if(site.Kind!=WildKind.Sector||pop.WildStatusOf(site.Index)!=SiteStatus.Loaded)continue;
+                foreach(int id in pop.WildSquadsOf(site.Index))
+                {
+                    if(!sites.TryAdd(id,site)&&sites[id].Index!=site.Index)ambiguous.Add(id);
+                }
+            }
+            var directlySeen=new HashSet<int>();
+            int qualified=0;
+            foreach(var (id,site) in sites.OrderBy(x=>x.Key))
+            {
+                if(ambiguous.Contains(id)||w.Squads.Find(id) is not {} crew||
+                    !Targets.TryGetValue(crew.TemplateId,out var owner)||pop.Data.FactionId(crew.Faction)!=owner||
+                    crew.Faction==w.Players.Seats[0].Faction.Index||
+                    !crew.Members.Contains(crew.Leader)||!w.Characters.IsAlive(crew.Leader)||
+                    !w.Characters.TryResolveNext(crew.Leader,out int leaderSlot)||
+                    w.Characters.Cold(leaderSlot) is not {IsPlayer:false} cold||cold.Faction!=crew.Faction||
+                    w.Platoons.Find(crew.PlatoonId) is {Held:true} or {ModSpawned:true} or {Campaign:not null})continue;
+                var pos=w.Characters.Next[leaderSlot].Position;
+                if(!Finite(pos)||Vector2.DistanceSquared(center,new(pos.X,pos.Z))>Radius*Radius||
+                    w.ActiveZones?.Contains(WorldLayout.ZoneOf(pos.X,pos.Z))!=true)continue;
+                directlySeen.Add(id);
+                qualified++;
+                int mission=crew.Ai?.MissionTown??-1;
+                bool known=wildHistory.TryGetValue(id,out var prior);
+                bool same=known&&prior!.Leader==crew.Leader;
+                float? delta=same?Vector3.Distance(prior!.Position,pos):null;
+                if((!known&&wildHistory.Count>=192)||
+                   (known&&prior!.Reports>=10)||
+                   (same&&(w.Tick-prior!.Tick<300||(delta<25&&prior.Mission==mission))))continue;
+
+                var packs=LivePacks(w,crew.Members).ToArray();
+                var bagRows=InventoryRows(packs);
+                // Shop.Stock may be virtual, and must never be merged into worn
+                // actor rows (nor counted at all as fallback if it aliases one).
+                var store=crew.Shop?.UsesBags==false&&crew.Shop.Stock is {} stock&&
+                    Disjoint(packs,stock)?InventoryRows([stock]):[];
+                int emitted=known?prior!.Reports+1:1;
+                wildHistory[id]=new(crew.Leader,pos,w.Tick,mission,emitted);
+                string? biome=pop.Data.Biomes is {} table&&site.Group>=0&&site.Group<table.Groups.Count
+                    ? table.Groups[site.Group].Name:null;
+                log("NATCAR052 WILD_WITNESS "+JsonSerializer.Serialize(new{tick=w.Tick,registry="native-wild-sector",squad=id,
+                    sector=site.Index,sectorZoneX=site.Zone.X,sectorZoneZ=site.Zone.Y,biome,
+                    state="Loaded",wild=true,nativeFaction=owner,template=crew.TemplateId,
+                    optionalPlatoon=crew.PlatoonId>=0?(int?)crew.PlatoonId:null,leader=crew.Leader.ToString(),
+                    leaderStable=cold.LastingId.Value>0?cold.LastingId.Value.ToString():null,
+                    continuousLiveLeader=same,delta=delta,liveX=pos.X,liveY=pos.Y,liveZ=pos.Z,
+                    nativeSquadTown=TownId(pop.Data,crew.Town),liveMissionTown=TownId(pop.Data,mission),
+                    currentAi=crew.Ai?.Current?.Id,liveMembers=crew.Members.Count,
+                    usingNativeShopBags=crew.Shop?.UsesBags,wornBackpackStock=bagRows,virtualShopFallback=store,
+                    spawnCallbackWitnessed=wildBirths.Contains(id),provenTownOwnership=false,paidFreight=false}));
+            }
+            if(samples%10==1)
+                log($"NATCAR052 WILD_SCAN tick={w.Tick} nativeSectorEntries={sites.Count} ambiguous={ambiguous.Count} loadedMatches={qualified} previouslySeen={wildHistory.Count}");
+            return directlySeen;
+        }
+
+        private static IEnumerable<Inventory> LivePacks(World w,IEnumerable<CharacterId> members)
+        {
+            foreach(var id in members.Distinct())
+                if(w.Characters.IsAlive(id)&&w.Characters.TryResolveNext(id,out var i)&&
+                    w.Characters.Cold(i) is {IsPlayer:false,Inventory.Backpack.Contents:{} pack})
+                    yield return pack;
+        }
+
         public void Ready(World w,bool fromSave)
         {
             allowed=!fromSave&&string.IsNullOrEmpty(w.Start.SaveFolder)&&w.Settings.Server is null&&w.Players.Seats.Count==1;
+            traceBirth=Environment.GetEnvironmentVariable("LEB052_NATURAL_CARAVAN_SPAWN_TRACE")=="1";
             if(allowed)log("NATCAR052 ARMED fresh world, read-only");
         }
 
         public void SlowWorld(World w)
         {
             if(!allowed||done||w.Tick<next||w.Settings.Server is not null||w.Players.Seats.Count!=1||
-                w.SystemOf<PopulationSystem>()?.Data is not {} p)return;
+                w.SystemOf<PopulationSystem>() is not {} population)return;
+            var p=population.Data;
             next=w.Tick+150;
             if(++samples>150)
             {
                 done=true;
-                log($"NATCAR052 END distinctCandidates={history.Count} loaded={loaded.Count} boundedSamples=150 runtimeObserverOnly=True");
+                log($"NATCAR052 END distinctCandidates={history.Count} loaded={loaded.Count} wildLoaded={wildHistory.Count} wildBirths={wildBirths.Count} boundedSamples=150 runtimeObserverOnly=True");
                 return;
             }
 
@@ -86,7 +178,8 @@ public sealed class NaturalCaravanProbe : IMod
             var at=w.Characters.Next[player].Position;
             if(!Finite(at))return;
             var center=new Vector2(at.X,at.Z);
-            var active=w.Platoons.All.Where(x=>!x.ModSpawned&&!x.Pinned&&!x.Dead&&!x.Held&&x.Campaign is null&&
+            var directlySeen=ObserveWild(w,population,center);
+            var active=w.Platoons.All.Where(x=>!directlySeen.Contains(x.SquadId)&&!x.ModSpawned&&!x.Pinned&&!x.Dead&&!x.Held&&x.Campaign is null&&
                 Targets.TryGetValue(x.TemplateId,out var owner)&&p.FactionId(x.Faction)==owner&&
                 Finite(x.Position)&&Vector2.DistanceSquared(center,x.Position)<=Radius*Radius)
                 .OrderBy(x=>Vector2.DistanceSquared(center,x.Position)).ThenBy(x=>x.Id).Take(24).ToArray();
@@ -114,20 +207,19 @@ public sealed class NaturalCaravanProbe : IMod
                     if(Finite(live)){liveX=live.X;liveY=live.Y;liveZ=live.Z;}
                     nativeTown=crew.Town;mission=crew.Ai?.MissionTown??-1;currentAi=crew.Ai?.Current?.Id;
                     usesBags=crew.Shop?.UsesBags;
-                    var invs=crew.Members.Where(w.Characters.IsAlive)
-                        .Select(id=>w.Characters.TryResolveNext(id,out var slot)?w.Characters.Cold(slot)?.Inventory?.Backpack?.Contents:null)
-                        .OfType<Inventory>();
+                    var invs=LivePacks(w,crew.Members).ToArray();
                     packGoods=InventoryRows(invs);
-                    if(crew.Shop is {Stock:{} stock}&&usesBags==false)fallbackStock=InventoryRows([stock]);
+                    if(crew.Shop is {Stock:{} stock}&&usesBags==false&&Disjoint(invs,stock))fallbackStock=InventoryRows([stock]);
                 }
                 else if(group.Stored is {} archived)
                 {
                     leaderStable=archived.Members.Where(x=>x.Leader&&!x.Cold.IsPlayer&&x.Cold.LastingId.Value!=0)
                         .Select(x=>x.Cold.LastingId.Value.ToString()).Distinct(StringComparer.Ordinal).Take(2).ToArray() is [var exact] ? exact:null;
-                    packGoods=InventoryRows(archived.Members.Where(x=>!x.Cold.IsPlayer)
-                        .Select(x=>x.Cold.Inventory?.Backpack?.Contents).OfType<Inventory>());
+                    var invs=archived.Members.Where(x=>!x.Cold.IsPlayer)
+                        .Select(x=>x.Cold.Inventory?.Backpack?.Contents).OfType<Inventory>().ToArray();
+                    packGoods=InventoryRows(invs);
                     usesBags=archived.Shop?.UsesBags;
-                    if(archived.Shop is {Stock:{} stored}&&usesBags==false)fallbackStock=InventoryRows([stored]);
+                    if(archived.Shop is {Stock:{} stored}&&usesBags==false&&Disjoint(invs,stored))fallbackStock=InventoryRows([stored]);
                 }
 
                 bool seen=history.TryGetValue(group.Key,out var old);
@@ -146,9 +238,11 @@ public sealed class NaturalCaravanProbe : IMod
             }
         }
 
+        private static bool Disjoint(IEnumerable<Inventory> packs,Inventory stock) =>
+            packs.All(x=>!ReferenceEquals(x,stock)&&x.Items.All(item=>!stock.Items.Any(other=>ReferenceEquals(item,other))));
         private sealed record Qty(string Record,long Units);
         private static Qty[] InventoryRows(IEnumerable<Inventory> packs)=>packs.Distinct<Inventory>(ReferenceEqualityComparer.Instance)
-            .SelectMany(x=>x.Items).Where(x=>x.Quantity>0&&!string.IsNullOrEmpty(x.Record))
+            .SelectMany(x=>x.Items).Distinct<ItemInstance>(ReferenceEqualityComparer.Instance).Where(x=>x.Quantity>0&&!string.IsNullOrEmpty(x.Record))
             .GroupBy(x=>x.Record,StringComparer.Ordinal).Select(x=>new Qty(x.Key,x.Sum(y=>(long)y.Quantity)))
             .OrderByDescending(x=>x.Units).ThenBy(x=>x.Record,StringComparer.Ordinal).Take(8).ToArray();
         private static string? TownId(PopulationData p,int index)

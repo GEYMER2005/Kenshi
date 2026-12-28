@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string]$Dotnet,
     [ValidateRange(35000,49000)][int]$Port=38449,
     [switch]$PrepareOnly,
+    [switch]$TraceNativeBirth,
     [switch]$LaunchApproved
 )
 $ErrorActionPreference='Stop'
@@ -128,7 +129,7 @@ function Close-Clean([string]$stage){
     $script:tcp.Dispose();$script:tcp=$null;$script:proc=$null
 }
 $oldEnv=@{}
-$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_NATURAL_CARAVAN_MODE'
+$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_NATURAL_CARAVAN_MODE','LEB052_NATURAL_CARAVAN_SPAWN_TRACE'
 foreach($key in $envKeys){$oldEnv[$key]=[Environment]::GetEnvironmentVariable($key)}
 $script:seq=0;$script:proc=$null;$script:tcp=$null
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeNaturalCaravan052')
@@ -138,6 +139,7 @@ try {
     if(!$locked){throw 'Another natural-caravan runner holds the exclusive mutex.'}
     $env:KENSHI_PATH=$game
     $env:MEITOU_DATA_DIR=$profile
+    $env:LEB052_NATURAL_CARAVAN_SPAWN_TRACE=if($TraceNativeBirth){'1'}else{''}
     Start-Stage 'observe'
     if(!(Log 'NATCAR052 ARMED fresh world, read-only')){throw 'Wrong native world or observer scope.'}
     for($n=0;$n -lt 40 -and !(Log 'NATCAR052 END ');$n++){Advance 600}
@@ -147,12 +149,22 @@ try {
     }
     $ends=@((Select-String -LiteralPath $script:out -SimpleMatch 'NATCAR052 END ').Line)
     if($ends.Count -ne 1 -or $ends[0] -cnotmatch 'boundedSamples=150 runtimeObserverOnly=True'){throw 'Incomplete bounded native census.'}
+
     $w=@((Select-String -LiteralPath $script:out -Pattern 'NATCAR052 WITNESS (?<json>\{.+\})$') | ForEach-Object {$_.Matches[0].Groups['json'].Value|ConvertFrom-Json})
-    $moving=@($w|Where-Object {$_.state -ceq 'Loaded' -and $_.wild -eq $true -and $_.leader -and
-                    $_.delta -gt 25 -and @($_.wornBackpackStock|Where-Object {$_.Units -gt 0}).Count -gt 0 }|
-                Select-Object -ExpandProperty key -Unique)
-    $result=[ordered]@{scope='natural-read-only-native-observation';realShipments=0;rows=$w.Count;loadedMovingWithPhysicalPackStock=$moving.Count;
-                    paidTradeProved=$false;ownershipProved=$false;terminal=$ends[0]}
+    $wild=@((Select-String -LiteralPath $script:out -Pattern 'NATCAR052 WILD_WITNESS (?<json>\{.+\})$') | ForEach-Object {$_.Matches[0].Groups['json'].Value|ConvertFrom-Json})
+    $birth=@((Select-String -LiteralPath $script:out -Pattern 'NATCAR052 WILD_BIRTH (?<json>\{.+\})$') | ForEach-Object {$_.Matches[0].Groups['json'].Value|ConvertFrom-Json})
+    $moving=@($wild|Where-Object {$_.state -ceq 'Loaded' -and $_.wild -eq $true -and $_.leader -and
+                    $_.continuousLiveLeader -eq $true -and $_.delta -gt 25 -and
+                    @($_.wornBackpackStock|Where-Object {$_.Units -gt 0}).Count -gt 0 }|
+                Select-Object -ExpandProperty squad -Unique)
+    $legacyMap=@($w|Select-Object -ExpandProperty key -Unique)
+    $stable=@($wild|Where-Object {$_.leaderStable}|Select-Object -ExpandProperty leaderStable -Unique)
+    $sameBirth=@($wild|Where-Object {$_.spawnCallbackWitnessed -eq $true}|Select-Object -ExpandProperty squad -Unique)
+    $result=[ordered]@{scope='natural-read-only-native-observation';realShipments=0;rows=($w.Count+$wild.Count);
+                    nativeWildRows=$wild.Count;naturalWildCallbackSquads=$birth.Count;liveMatchesWithBirthCallback=$sameBirth.Count;
+                    liveExistingStableLeaders=$stable.Count;separatePlatoonRows=$w.Count;separatePlatoonKeys=$legacyMap.Count;
+                    loadedMovingWithPhysicalPackStock=$moving.Count;paidTradeProved=$false;ownershipProved=$false;terminal=$ends[0]}
+
     [IO.File]::WriteAllText((Join-Path $run 'OBSERVATION.json'),($result|ConvertTo-Json -Depth 4),$utf)
     $result|ConvertTo-Json -Depth 4
 } finally {
