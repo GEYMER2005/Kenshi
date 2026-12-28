@@ -310,15 +310,25 @@ public sealed class NativeFlourInput052 : IMod
         bool enabled,terminal,ready,openRequested;
         int stage,receipts,sellerSquad,credited,pending,puts,trip,acquired;
         long next,stageTick,initialMoney,originalSeller,shelf,quoted,quotedUnit,quotedWindowBuyer,quotedWindowSeller,postBuyMoney,postBuySeller,totalPaid,rootBuyer,rootSeller,rootShelf,rootUnit;
-        int rawCallbacks;
+        int rawCallbacks, externalNotices;
         long nextTransit;
-        string? variant,pack;
+        string? variant,pack,sellerRecord,sellerHomeKey,sellerRuntimeKey;
+        int sellerPlatoon,sellerFaction; ulong sellerStable;
         CharacterId carrier=CharacterId.None,seller=CharacterId.None;
         TradeSale? receipt;
         public void Ready(World w,bool fromSave)=>enabled=fromSave&&Local(w)&&string.Equals(w.Start.SaveFolder,save,StringComparison.OrdinalIgnoreCase);
         public void Traded(World w,in TradeSale sale)
         {
-            if(!enabled||terminal||stage!=1||sale.Buyer.Character!=carrier||sale.Seller.Character!=seller||sale.Record!=Wheat)return;
+            if(!enabled||terminal)return;
+            bool expected=stage==1&&sale.Buyer.Character==carrier&&sale.Seller.Character==seller&&sale.Record==Wheat;
+            if(!expected)
+            {
+                if(!seller.IsNone&&(sale.Seller.Character==seller||sale.Buyer.Character==seller)&&externalNotices++<32)
+                    log("FLOUR_INPUT052_VENDOR_EVENT "+JsonSerializer.Serialize(new{tick=w.Tick,sale.Tick,
+                        buyer=sale.Buyer.Character.ToString(),sellerActor=sale.Seller.Character.ToString(),sale.Record,
+                        sale.Units,sale.Price,kind=sale.Kind.ToString(),sale.Delivered,sale.Buyback,diagnosticOnly=true}));
+                return;
+            }
             rawCallbacks++;
             log("FLOUR_INPUT052_BUY_CALLBACK "+JsonSerializer.Serialize(new{tick=w.Tick,receiptTick=sale.Tick,
                 kind=sale.Kind.ToString(),sale.Units,sale.Price,actualUnit=sale.Units>0?(decimal?)sale.Price/sale.Units:null,
@@ -333,13 +343,34 @@ public sealed class NativeFlourInput052 : IMod
             x.Charges,x.MaxCharges,chargeBar=x.ChargeFraction is not null,stolen=x.StolenFrom,mark=x.Mark.ToString(),
             plain=PlainWheat(x),variant=Digest(Finger(x)),canonical=JsonSerializer.Deserialize<JsonElement>(Finger(x))};
         static object Rows(Inventory grid)=>Grain(grid).Select(ItemNote).ToArray();
-        long? SellerWallet(World w)
+        bool SellerBuilding(string? key)=>!string.IsNullOrEmpty(key)&&(key==sellerHomeKey||key==sellerRuntimeKey);
+        long? SellerWallet(World w,out string reason)
         {
-            var a=w.Squads.All.Where(s=>s.Id==sellerSquad&&VendorAlias(s.Shop?.Building)).Take(2).ToArray();
-            if(a is [{ } live])return live.Money;
-            if(a.Length>0)return null;
-            var b=w.Platoons.All.Where(p=>p.Stored is {} st&&st.SquadId==sellerSquad&&VendorAlias(st.Shop?.Building)).Take(2).ToArray();
-            return b is [{ } dormant]?dormant.Money:null;
+            var squads=w.Squads.All.Where(s=>s.Id==sellerSquad||sellerPlatoon>0&&s.PlatoonId==sellerPlatoon).Take(2).ToArray();
+            if(squads is [{ } live]&&live.Id==sellerSquad&&live.PlatoonId==sellerPlatoon&&live.Faction==sellerFaction&&
+               SellerBuilding(live.Shop?.Building)&&w.Characters.TryResolveNext(live.Leader,out int leader)&&
+               w.Characters.Cold(leader) is {} cc&&cc.RecordId==sellerRecord&&cc.Faction==sellerFaction&&
+               cc.LastingId.Value==sellerStable&&cc.Medical is {Dead:false})
+            {reason="exact-live-squad";return live.Money;}
+            if(squads.Length!=0){reason="live-squad-unbound-or-ambiguous";return null;}
+            if(sellerPlatoon<=0||sellerStable==0){reason="missing-unique-native-archive-binding";return null;}
+            if(w.Platoons.Find(sellerPlatoon) is not {Stored:{} st} p||p.State.ToString()!="Unloaded")
+            {reason="bound-platoon-not-unloaded-or-no-stored-snapshot";return null;}
+            if(p.Faction!=sellerFaction||st.SquadId!=sellerSquad||!SellerBuilding(st.Shop?.Building)||
+               st.Members.Count(m=>m.Cold.LastingId.Value==sellerStable&&m.Cold.RecordId==sellerRecord&&
+                   m.Cold.Faction==sellerFaction&&m.Cold.Medical is {Dead:false})!=1)
+            {reason="stored-shop-squad-or-merchant-unbound";return null;}
+            reason="exact-unloaded-stored-squad";return p.Money;
+        }
+        bool Purses(World w,long expectedBuyer,long expectedSeller,string checkpoint)
+        {
+            var balance=SellerWallet(w,out string reason);
+            var ok=w.Player.Money==expectedBuyer&&balance==expectedSeller;
+            log("FLOUR_INPUT052_PURSE "+JsonSerializer.Serialize(new{tick=w.Tick,trip=trip+1,checkpoint,ok,
+                expectedBuyer,actualBuyer=w.Player.Money,expectedSeller,actualSeller=balance,resolution=reason,
+                disposition=balance is null?"unverifiable":balance==expectedSeller?"unchanged":"actual-balance-drift",
+                actor=seller.ToString(),sellerStable,sellerRecord,sellerSquad,sellerPlatoon,sellerFaction,sellerHomeKey,sellerRuntimeKey}));
+            return ok;
         }
         void Transit(World w,object facts)
         {
@@ -391,12 +422,23 @@ public sealed class NativeFlourInput052 : IMod
                 var vendors=w.Squads.All.Where(s=>s.Faction==owner&&VendorAlias(s.Shop?.Building)).Take(2).ToArray();
                 if(vendors is not [{ } shop]||shop.Shop is not {} stock||
                    !w.Characters.TryResolveNext(shop.Leader,out int si)||
-                   w.Characters.Cold(si) is not {IsPlayer:false,Medical:{Dead:false},InCombat:false})return;
+                   w.Characters.Cold(si) is not {IsPlayer:false,Medical:{Dead:false},InCombat:false} sellerNative)return;
                 var there=w.Characters.Next[si].Position;
                 if(!Finite(here)||!Finite(there)||Vector3.Distance(here,there)>45||
                    !VendorAlias(w.Walkability.InteriorNear(here,1f))||!VendorAlias(w.Walkability.InteriorNear(there,1f)))return;
-                if(seller.IsNone){seller=shop.Leader;sellerSquad=shop.Id;}
-                if(seller!=shop.Leader||sellerSquad!=shop.Id){End("pass=False exact vendor changed");return;}
+                if(seller.IsNone)
+                {
+                    seller=shop.Leader;sellerSquad=shop.Id;sellerPlatoon=shop.PlatoonId;sellerFaction=owner;
+                    sellerStable=sellerNative.LastingId.Value;sellerRecord=sellerNative.RecordId;
+                    sellerHomeKey=shopHome.Key;sellerRuntimeKey=shopHome.RuntimeKey;
+                    if(sellerStable==0||!SellerBuilding(stock.Building))
+                    {End("pass=False exact vendor lacks a stable native actor and exact authored building identity");return;}
+                }
+                if(sellerSquad!=shop.Id||sellerPlatoon!=shop.PlatoonId||sellerStable!=sellerNative.LastingId.Value||
+                   sellerRecord!=sellerNative.RecordId||!SellerBuilding(stock.Building)||
+                   sellerHomeKey!=shopHome.Key||sellerRuntimeKey!=shopHome.RuntimeKey)
+                {End("pass=False exact vendor stable identity changed");return;}
+                seller=shop.Leader;
                 if(!openRequested)
                 {
                     openRequested=true;
@@ -483,7 +525,7 @@ public sealed class NativeFlourInput052 : IMod
                         orderQueue=w.Characters.Cold(i)?.OrderQueue.Count});
                     return;
                 }
-                if(w.Player.Money!=postBuyMoney||SellerWallet(w)!=postBuySeller)
+                if(!Purses(w,postBuyMoney,postBuySeller,"handoff"))
                 {End("pass=False paid purses diverged before input or vendor no longer verifiable");return;}
                 var token=new InventoryItemToken(-1,batch.Record,batch.Section,batch.X,batch.Y,batch.Quantity,batch.Quality);
                 pending=batch.Quantity;puts++;stage=3;stageTick=w.Tick;
@@ -496,7 +538,7 @@ public sealed class NativeFlourInput052 : IMod
             if(actual==credited&&carried==acquired-credited)return; // Await the one already-issued command; never repeat it.
             int expected=credited+pending;
             if(actual!=expected||carried!=acquired-expected||fed.Inputs[0].Level!=0||fed.Output!.Count!=0||
-               goods.Any(x=>!PlainWheat(x)||Finger(x)!=variant)||w.Player.Money!=postBuyMoney||SellerWallet(w)!=postBuySeller)
+               goods.Any(x=>!PlainWheat(x)||Finger(x)!=variant)||!Purses(w,postBuyMoney,postBuySeller,"handoff"))
             {End($"pass=False native put {puts} did not reconcile exactly input={actual} carried={carried} expected={expected}/{acquired-expected} noRetry=True");return;}
             if(expected<Units&&(Claims(w,fedId)!=0||fed.Operators!=0))
             {End("pass=False a partial native batch had staffing before ten; no retry");return;}
@@ -507,7 +549,7 @@ public sealed class NativeFlourInput052 : IMod
             log($"FLOUR_INPUT052_TRIP_END trip={trip}/5 exactPaid=2 carrier=2->0 siloInput={credited} twinInput=0 totalPaid={totalPaid} noRetry=True tick={w.Tick}");
             if(credited!=Units){openRequested=false;stage=0;stageTick=w.Tick;return;}
             if(trip!=Trips||puts!=Units||totalPaid<=0||totalPaid>Units*MaxEach||
-               w.Player.Money!=rootBuyer-totalPaid||SellerWallet(w)!=rootSeller+totalPaid)
+               !Purses(w,rootBuyer-totalPaid,rootSeller+totalPaid,"final"))
             {End("pass=False final cumulative paid ledger diverged");return;}
             End($"pass=True town={Town} actor={Actor} fed={fedId} empty={emptyId} sku={Wheat} paid={totalPaid} carrier=10->0 siloInput=0->10 twinInput=0 claimsBefore=0 outputBefore=0 nativePuts={puts} trips=5 guardsIntact=True noDebugSupply=True noWorkerAssignment=True");
         }
