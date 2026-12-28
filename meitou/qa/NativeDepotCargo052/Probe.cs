@@ -152,9 +152,9 @@ public sealed class NativeDepotCargo052 : IMod
         : ITradeObserver,IWorldReady
     {
         bool enabled,terminal,diskRead; int state,receiptCount;
-        long next,stageTick,buyCats,sellCats,sellerUnits,depositBuyer,depositSeller,coldSince;
+        long next,nextContactNote,stageTick,buyCats,sellCats,sellerUnits,depositBuyer,depositSeller,coldSince;
         string? variant;
-        CharacterId carrier,seller;
+        CharacterId carrier=CharacterId.None,seller=CharacterId.None;
         TradeSale? received;
         public void Ready(World w,bool fromSave)=>enabled=fromSave&&Local(w)&&
             string.Equals(w.Start.SaveFolder,save,StringComparison.OrdinalIgnoreCase);
@@ -211,6 +211,13 @@ public sealed class NativeDepotCargo052 : IMod
                 if(!seller.IsNone&&seller!=vending.Leader){End("pass=False exact vendor changed");return;}
                 var here=w.Characters.Next[bi].Position;
                 var there=w.Characters.Next[si].Position;
+                if((state==0||state==3)&&w.Tick>=nextContactNote)
+                {
+                    nextContactNote=w.Tick+600;
+                    var near=w.Walkability.InteriorNear(here,1f);
+                    var vendorInterior=w.Walkability.InteriorNear(there,1f);
+                    log(FormattableString.Invariant($"DEPOT_CARGO052_CONTACT state={state} tick={w.Tick} buyer={here.X:R},{here.Y:R},{here.Z:R} buyerInterior={near??"-"} seller={there.X:R},{there.Y:R},{there.Z:R} sellerInterior={vendorInterior??"-"} vendorDistance={Vector3.Distance(here,there):R} depotDistance={Vector3.Distance(here,depot.Fixture.Position):R}"));
+                }
                 var stock=Goods(store.Stock,sku);
                 if(state==0)
                 {
