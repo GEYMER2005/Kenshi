@@ -501,3 +501,25 @@ native arrival coordinates. Each accepted edge includes its pre-order tick,
 order response ID, native arrival and independent console arrival in the report.
 In run `062622799`, edge 19's real native arrival was t9390 and the next
 console sample t9556: 166 ticks apart. That old pair remains rejected.
+
+Optional `-ObserveSouthNaturalResolution` is a diagnostic only, and requires
+the wall-paced southern test. It starts only after the terminal exact road
+399 edge 26 denial at the attested outdoor 23.24 floor, the same healthy
+selected player in native Attack/Self preservation, and the known native live
+Bonedog `c:64.0` (Wolves) as the sole console threat in radius 100. If that
+particular encounter does not recur, it will not substitute another actor.
+It passively observes at speed 1 for at most 45 wall seconds (also stops on an
+observed 1350-tick span), no new orders, focus, equipment change, saves, or
+route progress. Stops on health/identity loss, leaving the endpoint
+neighborhood, a different threat or discontinuous samples. A positive
+diagnostic needs three increasing-tick observations of the healthy same
+actor, outside combat, Idle/Idle, stationary near the exact native endpoint.
+It reports the wolf only as seen/not seen in radius 100, not as necessarily
+dead or gone from the world. The native route remains terminal regardless.
+
+A later independently approved continuation must first attest a live exact
+outdoor native floor and navmesh at the same actor's clean new anchor,
+regenerate the intended authored next-edge plan, and require a new native
+post-order arrival paired with the console witness. It must not credit edge
+26 retroactively or restart its cancelled move. This diagnostic never runs
+such a continuation.

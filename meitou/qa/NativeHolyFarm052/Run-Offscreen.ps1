@@ -15,6 +15,7 @@ param(
     [switch]$SouthAuthoredRoad,
     [switch]$ObserveNativeArm,
     [switch]$WallPacedNativeStartup,
+    [switch]$ObserveSouthNaturalResolution,
     [switch]$PrepareOnly,
     [switch]$LaunchApproved
 )
@@ -45,6 +46,9 @@ if($SouthAuthoredRoad -and (!$RemoteFocus -or $DiagnoseKnownRoadStall -or $Retry
 }
 if($ObserveNativeArm -and !$SouthAuthoredRoad){throw 'Use -ObserveNativeArm only with isolated -SouthAuthoredRoad.'}
 if($WallPacedNativeStartup -and !$ObserveNativeArm){throw 'Use -WallPacedNativeStartup only with -ObserveNativeArm -SouthAuthoredRoad.'}
+if($ObserveSouthNaturalResolution -and !$WallPacedNativeStartup){
+    throw 'Use -ObserveSouthNaturalResolution only with the opt-in wall-paced southern test.'
+}
 $prefix=if($RemoteFocus){'HOLY_FARM052_REMOTE_'}else{'HOLY_FARM052_OFFSCREEN_'}
 $stageName=if($RemoteFocus){'remote-focus'}else{'offscreen'}
 $lab=$null
@@ -231,7 +235,7 @@ function Start-Stage([string]$stage){
 }
 function Ask([ValidatePattern('^(speed [01]|step (?:30|100|300|600)|quit|tp -36360 -30060|tp -33610\.28 -26713\.60|camera focus -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|observe --radius 100|observe --radius 1800|leb-holy-farm-sector (?:farm|return)|leb-holy-road-focus (?:prewarm|return))$')][string]$cmd){
     if(($cmd -ceq 'tp -33610.28 -26713.60' -and !$script:isPrime) -or
-       ($cmd -ceq 'speed 1' -and !$script:isPrime -and !$script:southNativeWait -and !$script:startupNativeWait) -or
+       ($cmd -ceq 'speed 1' -and !$script:isPrime -and !$script:southNativeWait -and !$script:startupNativeWait -and !$script:southPassiveWatch) -or
        ($cmd -ceq 'step 30' -and (!$WallPacedNativeStartup -or !$script:startupReadback)) -or
        ($cmd -ceq 'step 100' -and (!$SouthAuthoredRoad -or !$script:southArrivalReadback))){
         throw 'Natural speed/prime placement command is only allowed in the separate nav prime or bounded southern readiness process.'
@@ -261,7 +265,7 @@ function Close-Clean([string]$stage){
 $oldEnv=@{}
 $envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN','LEB052_HOLY_FARM_NAV_DIAG','LEB052_HOLY_FARM_ROAD_PREWARM','LEB052_HOLY_FARM_NAV_PRIME','LEB052_HOLY_FARM_SOUTH_ROAD','LEB052_HOLY_FARM_OBSERVE_ARM'
 foreach($key in $envKeys){$oldEnv[$key]=[Environment]::GetEnvironmentVariable($key)}
-$script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false;$script:southNativeWait=$false;$script:startupNativeWait=$false;$script:startupReadback=$false;$script:southArrivalReadback=$false
+$script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false;$script:southNativeWait=$false;$script:startupNativeWait=$false;$script:startupReadback=$false;$script:southArrivalReadback=$false;$script:southPassiveWatch=$false
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeHolyFarmOffscreen052')
 $locked=$false
 try {
@@ -423,6 +427,7 @@ try {
     $reached=0
     $southEnded=$false
     $southBlock=$null
+    $southNaturalResolution=$null
     $southEdgeEvidence=[Collections.Generic.List[object]]::new()
     $routeRetried=$false
     $routeDiagnosticStopped=$false
@@ -523,6 +528,106 @@ try {
                 }
                 return $out.ToArray()
             }
+            function SouthPassiveSnapshotIssues($snapshot,[double]$minHp){
+                $p=$snapshot.data.squad|Select-Object -First 1
+                $issues=[Collections.Generic.List[string]]::new()
+                if($snapshot.data.squad.Count -ne 1 -or !$p.selected -or $p.state -cne 'alive' -or
+                   (CanonicalSouthCharacter $p.id $true) -cne $southActorKey){
+                    $issues.Add('same-selected-living-player-not-observed')
+                }
+                if($p.position.Count -ne 3 -or @($p.position|Where-Object {$null -eq $_ -or ![double]::IsFinite([double]$_)}).Count -ne 0){
+                    $issues.Add('position-unavailable')
+                }else{
+                    $dx=[double]$p.position[0]+37059.773;$dz=[double]$p.position[2]+33761.54
+                    if([Math]::Sqrt($dx*$dx+$dz*$dz) -gt 60 -or [Math]::Abs([double]$p.position[1]-138.47256) -gt 18){
+                        $issues.Add('player-left-exact-edge26-floor-neighborhood')
+                    }
+                }
+                if($null -eq $p.hp -or ![double]::IsFinite([double]$p.hp) -or [double]$p.hp -lt $minHp -or
+                   $p.needsAid -ne $false -or $null -eq $p.bleeding -or [double]$p.bleeding -ne 0){
+                    $issues.Add('health-changed-or-aid-needed')
+                }
+                return $issues.ToArray()
+            }
+            function Observe-SouthPassiveResolution($terminal,$plan,[long]$beforeOrderTick){
+                $result=[ordered]@{diagnosis='exact-edge26-encounter-not-bound';road='399-Newwworld';edge=26;
+                    nativeTerminal=$terminal;routeRemainsTerminal=$true;nativeArrivalCredited=$false;newOrders=0;
+                    writes=$false;observations=@()}
+                if(!$terminal -or $terminal.road -cne '399-Newwworld' -or $terminal.index -ne 26 -or
+                    $terminal.reason -cne 'sole selected player changed, ineligible or route budget expired' -or
+                    [long]$terminal.tick -le $beforeOrderTick -or !$plan.readyPts -or
+                    [Math]::Abs([double]$plan.floor.x+37059.773) -gt .01 -or
+                    [Math]::Abs([double]$plan.floor.y-138.47256) -gt .02 -or
+                    [Math]::Abs([double]$plan.floor.z+33761.54) -gt .01 -or
+                    $plan.zone -cne '23.24' -or !$plan.active -or !$plan.loaded -or !$plan.requested){return $result}
+                $initial=Require 'observe --radius 100'
+                $p=$initial.data.squad|Select-Object -First 1
+                $threats=@($initial.data.nearby.threats|Where-Object {$_})
+                if(@(SouthPassiveSnapshotIssues $initial 700).Count -ne 0 -or
+                   $initial.data.paused -ne $true -or [long]$initial.data.tick -lt [long]$terminal.tick -or
+                   [long]$initial.data.tick-[long]$terminal.tick -gt 150 -or
+                   $p.inCombat -ne $true -or $p.task -cne 'Attack' -or $p.order -cne 'Self preservation' -or
+                   $threats.Count -ne 1 -or $threats[0].id -cne 'c:64.0' -or $threats[0].name -cne 'Bonedog' -or
+                   $threats[0].faction -cne 'Wolves' -or $threats[0].state -cne 'alive' -or $threats[0].inCombat -ne $true){return $result}
+                $result.diagnosis='natural-resolution-not-observed-within-budget'
+                $result.initialSnapshot=[pscustomobject]@{actor=$p.id;position=$p.position;hp=$p.hp;task=$p.task;order=$p.order;threat=$threats[0]}
+                $result.startTick=[long]$initial.data.tick
+                $result.encounteredNativeThreat=$threats[0].id
+                $samples=[Collections.Generic.List[object]]::new()
+                $previousTick=[long]$initial.data.tick
+                $previousCalm=$null
+                $calm=0
+                $watch=[Diagnostics.Stopwatch]::StartNew()
+                $script:southPassiveWatch=$true
+                try{
+                    $null=Require 'speed 1'
+                    while($watch.Elapsed.TotalSeconds -lt 45 -and !$script:proc.HasExited){
+                        Start-Sleep -Seconds 1
+                        $current=Require 'observe --radius 100'
+                        $q=$current.data.squad|Select-Object -First 1
+                        $tick=[long]$current.data.tick
+                        if($tick -le $previousTick -or $tick-$previousTick -gt 150 -or $current.data.speed -ne 1){
+                            $result.diagnosis='native-continuity-or-speed-not-maintained';break
+                        }
+                        $previousTick=$tick
+                        $nearby=@($current.data.nearby.threats|Where-Object {$_})
+                        $wolf=$nearby|Where-Object {$_.id -ceq 'c:64.0'}|Select-Object -First 1
+                        $issues=@(SouthPassiveSnapshotIssues $current ([double]$p.hp))
+                        if(@($nearby|Where-Object {$_.id -cne 'c:64.0' -or $_.name -cne 'Bonedog' -or $_.faction -cne 'Wolves'}).Count){
+                            $issues+=@('a-different-threat-entered-the-watch')
+                        }
+                        $clean=$q.inCombat -eq $false -and $q.task -ceq 'Idle' -and $q.order -ceq 'Idle' -and
+                            (!$wolf -or $wolf.inCombat -eq $false)
+                        $samples.Add([pscustomobject]@{tick=$tick;position=$q.position;actor=$q.id;hp=$q.hp;combat=$q.inCombat;
+                            task=$q.task;order=$q.order;expectedThreatSeen=($null -ne $wolf);expectedThreatCombat=$wolf.inCombat;
+                            nearbyThreatCount=$nearby.Count;issues=$issues})
+                        if($issues.Count){$result.diagnosis='exact-player-health-neighborhood-or-threat-continuity-lost';break}
+                        if($clean){
+                            $stable=$true
+                            if($previousCalm){
+                                for($j=0;$j -lt 3;$j++){
+                                    if([Math]::Abs([double]$q.position[$j]-[double]$previousCalm[$j]) -gt 3){$stable=$false;break}
+                                }
+                            }
+                            if($stable){$calm++}else{$calm=1;$previousCalm=$null}
+                            if(!$previousCalm){$previousCalm=$q.position}
+                        }else{$calm=0;$previousCalm=$null}
+                        if($calm -ge 3){
+                            $result.diagnosis='same-player-naturally-idle-and-stationary-observed'
+                            break
+                        }
+                        if($tick-$result.startTick -ge 1350){break}
+                    }
+                }finally{
+                    $script:southPassiveWatch=$false
+                    if(!$script:proc.HasExited){$null=Require 'speed 0'}
+                    $watch.Stop()
+                }
+                $result.observations=$samples.ToArray()
+                $result.wallSeconds=$watch.Elapsed.TotalSeconds
+                $result.lastSampleTick=$previousTick
+                return $result
+            }
             for($edge=15;$edge -le 40;$edge++){
                 if((Log 'HOLY_FARM052_SOUTH_(?:END|ABSENT) ') -or (Log "${prefix}END ")){break}
                 $plan=SouthEvidence 'EDGE_READY' $edge
@@ -599,6 +704,9 @@ try {
                         plan=$plan;lastPosition=$snapshot.data.squad[0].position;lastTask=$snapshot.data.squad[0].task;
                         lastOrder=$snapshot.data.squad[0].order;mismatches=$arrivalMismatch;consoleTick=$snapshot.data.tick;
                         consoleActor=$snapshot.data.squad[0].id; beforeOrderTick=$beforeOrderTick; nativeArrival=$nativeArrival}
+                    if($ObserveSouthNaturalResolution -and $edge -eq 26 -and !$nativeArrival){
+                        $southNaturalResolution=Observe-SouthPassiveResolution (SouthEvidence 'END' 26) $plan $beforeOrderTick
+                    }
                     break
                 }
                 $reached++
@@ -801,6 +909,7 @@ try {
         $result.southAbsenceQualified=$southEnded
         $result.southEdgeEvidence=$southEdgeEvidence.ToArray()
         $result.southBlocked=$southBlock
+        if($ObserveSouthNaturalResolution){$result.southNaturalResolution=$southNaturalResolution}
         $result.southTerminal=Select-String -LiteralPath $script:out -Pattern ('HOLY_FARM052_SOUTH_(?:END|ABSENT) (?<j>\{.+\})$') |
             ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json} | Select-Object -Last 1
     }
