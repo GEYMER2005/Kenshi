@@ -22,6 +22,7 @@ function MockStage {
 }
 function Start-Process {
     $script:starts++
+    $script:bootMode=$env:LEB052_TOWN_CUSTODY_CAMERA_ONLY
     if($env:LEB052_TOWN_CUSTODY_OPT -cne 'OBSERVE-NATIVE-92-93-ONLY' -or
        $env:LEB052_TOWN_CUSTODY_TOWN -cne '158-rebirth-INGAME' -or
        $env:LEB052_TOWN_CUSTODY_OWNER -cne '1084-gamedata.base' -or
@@ -30,13 +31,13 @@ function Start-Process {
     throw 'MOCK ONLY PROCESS INTERCEPT'
 }
 $run=[scriptblock]::Create($s)
-$pkg="$root\TownCustody052-Package-20261228-062930466\LEBTownProducerCustody052QA"
+$pkg="$root\TownCustody052-Package-20261228-064242103\LEBTownProducerCustody052QA"
 $script:starts=0;$script:leases=0;$script:stages=0
 function Expect([string]$want,[hashtable]$p){try{& $run @p;throw 'missing refusal'}catch{if($_.Exception.Message -notlike $want){throw}}}
 Expect 'Use exactly one*' @{Package=$pkg}
 Expect 'Use exactly one*' @{Package=$pkg;PrepareOnly=$true;LaunchApproved=$true}
 Expect 'PrepareOnly may not authorize placement*' @{Package=$pkg;PrepareOnly=$true;PlaceObserver=$true}
-Expect 'Live census requires*' @{Package=$pkg;LaunchApproved=$true}
+Expect 'Select exactly one live startup*' @{Package=$pkg;LaunchApproved=$true}
 Expect 'Exact isolated D package required*' @{Package="$root\game";PrepareOnly=$true}
 $out=& $run -Package $pkg -PrepareOnly
 if($out -notlike '*PREPARED virgin D Eyesocket observer*' -or $script:starts -ne 0 -or $script:leases -ne 0 -or $script:stages -ne 1){throw 'PrepareOnly staging boundary failed'}
@@ -44,8 +45,14 @@ Expect 'MOCK ONLY PROCESS INTERCEPT*' @{Package=$pkg;LaunchApproved=$true;PlaceO
 if($script:starts -ne 1 -or $script:leases -ne 1 -or $script:stages -ne 2){throw 'Live mock authorization boundary failed'}
 $askNode=$ast.Find({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Ask'},$true)
 . ([scriptblock]::Create($askNode.Extent.Text))
+Expect 'CameraOnly forbids player placement*' @{Package=$pkg;LaunchApproved=$true;PlaceObserver=$true;CameraOnly=$true}
+Expect 'MOCK ONLY PROCESS INTERCEPT*' @{Package=$pkg;LaunchApproved=$true;CameraOnly=$true}
+if($script:bootMode -cne '1' -or $script:starts -ne 2 -or $script:leases -ne 2 -or $script:stages -ne 3){throw 'Camera-only authorized startup was not isolated.'}
 # Exercise early second-placement guard before any loopback or file write.
 $LaunchApproved=$true;$PrepareOnly=$false;$PlaceObserver=$true;$lease='mock';$script:tcp='mock';$script:placed=$true
 try{Ask 'tp 52075 -9675';throw 'second placement was not rejected'}catch{if($_.Exception.Message -notlike 'Only one explicitly authorized*'){throw}}
 try{Ask 'give Wheatstraw';throw 'stock mutation was not rejected'}catch{if($_.Exception.Message -notlike "*parameter 'cmd'*"){throw}}
-'PASS: package/client/base hashes, approval matrix, PrepareOnly no lease/process, approved exact env before intercepted Start-Process, second placement/stock command denied.'
+$CameraOnly=$true;$PlaceObserver=$false;$script:focused=$true;$script:placed=$false
+try{Ask 'tp 52075 -9675';throw 'camera-mode placement was not rejected'}catch{if($_.Exception.Message -notlike 'CameraOnly forbids*'){throw}}
+try{Ask 'camera focus 52075 -9675';throw 'second camera focus was not rejected'}catch{if($_.Exception.Message -notlike 'Only one camera focus*'){throw}}
+'PASS: exact hashes, flags, PrepareOnly no lease or client, both approved startup modes intercepted before OS call, camera mode denies TP/second focus and placement mode denies second TP/stock commands.'

@@ -20,9 +20,9 @@ Pinned primary source: src/Meitou.Simulation/Ai/AiSystem.Planning.cs, Ai/AiSyste
 
 ## Fixed D-only Eyesocket runtime harness (not executed during authoring)
 
-Built package: D:/Kenshi-LEB-Test/TownCustody052-Package-20261228-062930466/LEBTownProducerCustody052QA. Complete hashes are beside the mod in FINGERPRINTS.json and fixed in Run-Isolated.ps1. The validated source packages are immutable. PrepareOnly stages a brand-new shell, exact mod and clean profile, then returns before asking the current Windows session-wide D lease or invoking the client.
+Built package: D:/Kenshi-LEB-Test/TownCustody052-Package-20261228-064242103/LEBTownProducerCustody052QA. Complete hashes are beside the mod in FINGERPRINTS.json and fixed in Run-Isolated.ps1. The validated source packages are immutable. PrepareOnly stages a brand-new shell, exact mod and clean profile, then returns before asking the current Windows session-wide D lease or invoking the client.
 
-    ./meitou/qa/NativeTownProducerCustody052/Run-Isolated.ps1 -Package 'D:/Kenshi-LEB-Test/TownCustody052-Package-20261228-062930466/LEBTownProducerCustody052QA' -PrepareOnly
+    ./meitou/qa/NativeTownProducerCustody052/Run-Isolated.ps1 -Package 'D:/Kenshi-LEB-Test/TownCustody052-Package-20261228-064242103/LEBTownProducerCustody052QA' -PrepareOnly
 
 A later exclusive live run requires LaunchApproved plus explicitly PlaceObserver; omit PrepareOnly. It uses the common Shared052 D lease, verifies no current D lab client/port ownership collision, exact PID+single loaded mod, and records the exact owned child only for cleanup. The single allowed placement is the test player's initial debug position (52075,-9675), not NPC movement evidence. Static audit puts it at least 243 native units from the closest authored defensive wall/ramp marker; this is a candidate, not an asserted native surface. Before placement the sole selected native Empire starter generation must be witnessed; afterward require exact same player identity near the fixed candidate, loaded strict walkable outdoor terrain surface and no combat. No retry or alternative. Once placed the actor stays put; no movement orders or camera overrides, native stock/job commands, saves, trades or user files. Only ordinary engine steps at speed 0, not time jumps, so NPC time/day schedule advances natively. MaxTicks defaults to 36000 (options 18000/36000/81000) and wall time to 12 minutes (3–18), plus finite boot and placement windows.
 
@@ -31,3 +31,11 @@ CENSUS reads naturally existing native adult and captive counts and exact public
 Offline runner mock retained actual argument gates and D immutable package/exe hashes and intercepted process creation before OS call, replacing only physical staging, loopback query and shared lease. It also checked second placement and stock command refusal:
 
     ./meitou/qa/NativeTownProducerCustody052/Tests/Offline-Runner.ps1 -Source ./meitou/qa/NativeTownProducerCustody052/Run-Isolated.ps1
+
+### Distinct no-placement camera-only stream diagnostic
+
+063856262 transported only the test player to the exact candidate XZ but its aggregate viewer surface flag stayed false. Neither requested-only streaming nor unwalkability was determined. This new startup is deliberately not another landing attempt:
+
+    ./meitou/qa/NativeTownProducerCustody052/Run-Isolated.ps1 -Package 'D:/Kenshi-LEB-Test/TownCustody052-Package-20261228-064242103/LEBTownProducerCustody052QA' -PrepareOnly -CameraOnly
+
+For separately authorized live testing after the shared D slot is free, replace PrepareOnly with LaunchApproved and keep CameraOnly; never add PlaceObserver. The command gate rejects placement and any NPC order. One camera focus to the geometry candidate only, ordinary speed 1 with ~1.5 s wall-paced polling for no more than 90 s, then speed 0. Track the unchanged same sole native player at the vanilla start. Observer STREAM reports zone 43.29 requested, active, loaded, awaits mesh, strict exterior floored polygon near query, exact town and owner, authored site record and present machines separately. Independently validate a loaded kept polygon via navnear and exact town id via native town lookup when available. No navmesh or 2D snap is not evidence that the site is unwalkable; positive STREAM geometry is not a valid player landing, NPC spawn, native farming or custody. No runtime was launched during authoring.

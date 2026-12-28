@@ -104,7 +104,7 @@ public sealed class NativeTownProducerCustody052 : IMod
                !string.Equals(game,Path.Combine(run,"game"),PathCompare)||
                !string.Equals(Path.GetFullPath(ctx.Folder),Path.Combine(game,"mods","LEBTownProducerCustody052QA"),PathCompare)||
                !new[]{run,profile,game,Path.Combine(game,"mods"),ctx.Folder}.All(Plain)||!VerifiedAssets(game,run))return;
-            ctx.AddSystem("leb052-native-town-producer-custody-read-only",_=>new Watch(ctx.Log,town,owner,source,target),SystemAnchor.End);
+            ctx.AddSystem("leb052-native-town-producer-custody-read-only",_=>new Watch(ctx.Log,town,owner,source,target,Env("CAMERA_ONLY")=="1"),SystemAnchor.End);
         }
         catch(Exception ex) when(ex is IOException or ArgumentException or UnauthorizedAccessException)
         {ctx.LogError("TOWN_CUSTODY052 refused isolate: "+ex.GetType().Name);}
@@ -121,12 +121,12 @@ public sealed class NativeTownProducerCustody052 : IMod
     static string Digest(ItemInstance x)=>Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
         new{x.Record,x.Type,x.Level,x.Quality,x.ItemFunction,x.MaterialId,x.CompanyId,x.ColourId,x.Charges,x.MaxCharges,
             x.Crafter,x.CrafterClan,x.CrafterPlayers,x.StackLimit,x.Tags,x.ModTag,x.Uniform})));
-    sealed class Watch(Action<string> log,string townKey,string ownerKey,string donorKey,string targetKey):ITickSystem,IWorldReady,ITradeObserver
+    sealed class Watch(Action<string> log,string townKey,string ownerKey,string donorKey,string targetKey,bool cameraOnly):ITickSystem,IWorldReady,ITradeObserver
     {
         State state=new(Verdict.Waiting);
         bool active,done,externalTrade;
         long deadline,baselineCats,diagnosticNext;
-        long lastSeen,nextCensus,nextViewer;
+        long lastSeen,nextCensus,nextViewer,nextStream;
         bool viewerSurface;
         string? sku,otherHoldings,variant,blocker;
         CharacterId worker=CharacterId.None;
@@ -145,7 +145,7 @@ public sealed class NativeTownProducerCustody052 : IMod
         {
             active=!fromSave&&string.IsNullOrEmpty(w.Start.SaveFolder)&&w.Settings.Server is null&&w.Players.Seats.Count==1;
             deadline=w.Tick+84000;
-            if(active)Note("ARMED",new{townKey,ownerKey,donorKey,targetKey,readOnly=true});
+            if(active)Note("ARMED",new{townKey,ownerKey,donorKey,targetKey,cameraOnly,readOnly=true});
         }
         public void Traded(World w,in TradeSale sale)
         {
@@ -153,10 +153,45 @@ public sealed class NativeTownProducerCustody052 : IMod
             // Deliberately strict: even a concurrent unrelated same-SKU trade prevents an isolated custody proof.
             if(worker!=CharacterId.None)externalTrade=true;
         }
+        void Stream(World w)
+        {
+            const float x=52075,z=-9675;
+            var zone=WorldLayout.ZoneOf(x,z);
+            bool requested=w.RequestedZones?.Contains(zone)==true;
+            bool loaded=w.LoadedZones?.Contains(zone)==true;
+            bool activeZone=w.ActiveZones?.Contains(zone)==true;
+            bool waitingMesh=w.Walkability.AwaitsMesh(x,z);
+            float y=w.Walkability.TerrainHeight(x,z);
+            bool comparable=requested&&loaded&&activeZone&&!waitingMesh&&float.IsFinite(y);
+            Vector3? floor=comparable?w.Walkability.FloorNear(x,z,y,12):null;
+            bool strict=floor is {} f&&Vector2.Distance(new(f.X,f.Z),new(x,z))<=3&&
+                w.Walkability.IsOnSurface(f.X,f.Z,f.Y)&&w.Walkability.InteriorNear(f,1f) is null;
+            var p=w.SystemOf<PopulationSystem>()?.Data;
+            var matches=p?.Sites.Where(t=>t.InstanceId==townKey).Take(2).ToArray()??[];
+            int owner=matches is [var town]?p!.FactionOfSite(town.Index):-1;
+            bool exactTown=owner>=0&&p!.FactionId(owner)==ownerKey&&owner!=w.Player.Faction;
+            var from=matches is [var a]?a.Buildings.Where(b=>b.Key==donorKey).Take(2).ToArray():[];
+            var to=matches is [var b]?b.Buildings.Where(c=>c.Key==targetKey).Take(2).ToArray():[];
+            bool exactSiteOwners=exactTown&&from is [var donor]&&to is [var target]&&
+                p!.LevelOwnerOf(donor,owner)==owner&&p.LevelOwnerOf(target,owner)==owner&&
+                !w.Fixtures.IsDestroyed(donor)&&!w.Fixtures.IsDestroyed(target);
+            Note("STREAM",new{w.Tick,gameHours=w.GameHours,zone=zone.ToString(),requested,loaded,activeZone,waitingMesh,comparable,
+                floor=floor is {} q&&Finite(q)?new{x=q.X,y=q.Y,z=q.Z}:null,strictSurface=strict,
+                exactTown,exactSiteOwners,donorMatches=from.Length,targetMatches=to.Length,
+                donorRecord=from.FirstOrDefault()?.BuildingId,targetRecord=to.FirstOrDefault()?.BuildingId,
+                donorMachine=from is [var d]&&ProductionSystem.TownWorkOf(w,d) is not null,
+                targetMachine=to is [var e]&&ProductionSystem.TownWorkOf(w,e) is not null,
+                geometryAndLayoutOnly=true,playerLanding=false,custody=false,observerMutated=false});
+        }
         public void SlowWorld(World w)
         {
             if(!active||done)return;
             if(w.Tick>deadline){Stop(w,blocker??"bounded-no-complete-92-93");return;}
+            if(cameraOnly)
+            {
+                if(w.Tick>=nextStream){nextStream=w.Tick+90;Stream(w);}
+                return;
+            }
             if(w.Tick>=nextViewer&&w.Players.Seats.Count==1)
             {
                 nextViewer=w.Tick+150;

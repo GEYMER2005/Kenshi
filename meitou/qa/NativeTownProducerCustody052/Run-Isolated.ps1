@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Package,[ValidateRange(35000,49000)][int]$Port=38462,
  [ValidateSet(18000,36000,81000)][int]$MaxTicks=36000,[ValidateRange(3,18)][int]$WallMinutes=12,
- [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$PlaceObserver)
+ [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$PlaceObserver,[switch]$CameraOnly)
 $ErrorActionPreference='Stop'
 $enc=[Text.UTF8Encoding]::new($false)
 $lab='D:\Kenshi-LEB-Test';$sourceClient=Join-Path $lab 'client\0.52.0';$sourceGame=Join-Path $lab 'game'
@@ -9,7 +9,9 @@ $mod='LEBTownProducerCustody052QA'
 $case=@{OPT='OBSERVE-NATIVE-92-93-ONLY';TOWN='158-rebirth-INGAME';OWNER='1084-gamedata.base';SOURCE='43.29:2175-Newwworld-INGAME';TARGET='43.29:2299-rebirth-INGAME'}
 if($PrepareOnly -eq $LaunchApproved){throw 'Use exactly one of PrepareOnly or LaunchApproved.'}
 if($PrepareOnly -and $PlaceObserver){throw 'PrepareOnly may not authorize placement; no client.'}
-if($LaunchApproved -and !$PlaceObserver){throw 'Live census requires the single explicit player-only initial placement.'}
+if($CameraOnly -and $PlaceObserver){throw "CameraOnly forbids player placement."}
+if($LaunchApproved -and ($PlaceObserver -eq $CameraOnly)){throw "Select exactly one live startup: CameraOnly or the single explicit player-only initial placement."}
+$case.CAMERA_ONLY=if($CameraOnly){"1"}else{"0"}
 function Plain([string]$p){$f=Get-Item -LiteralPath $p -Force;if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Redirected QA input: $p"};$f}
 function Confined([string]$p){
     $p=[IO.Path]::GetFullPath($p)
@@ -23,7 +25,7 @@ function Stage {
     $null=Plain $lab; $pkg=Confined $Package
     if((Split-Path -Leaf $pkg) -cne $mod -or (Split-Path -Leaf (Split-Path -Parent $pkg)) -cnotmatch '^TownCustody052-Package-[0-9]{8}-[0-9]{9}$'){throw 'Exact isolated D package required.'}
     $expected=@{
-        'LebNativeTownProducerCustody052.dll'='996867DE1E7B600CAED1C8CA05E80DF6D548824D1970696D0A6E92D50F4B18A8'
+        'LebNativeTownProducerCustody052.dll'='9F7F94E65BA11D71C9AAC774152E1AC8C6AB9F1BCF3E2596F4DE5619565A3726'
         'meitou.json'='9E399DADA7F303949A34108936C2CDB7E5EE432915E8BE6DEAB0CEF14880F365'
         'LEBTownProducerCustody052QA.mod'='1CCCE0BE555CDF92E6F890949D05BCA4D3D04AC2EE55C2A504DB1ABC456DB158'
     }
@@ -57,13 +59,13 @@ function Stage {
     $cfg=Join-Path $run 'custody.mods.cfg';[IO.File]::WriteAllLines($cfg,[string[]]@("$mod.mod"),$enc)
     [pscustomobject]@{Run=$run;Game=$game;Profile=$profile;Client=$client;Exe=$exe;Config=$cfg}
 }
-$script:owned=$null;$script:tcp=$null;$script:seq=0;$script:placed=$false;$script:out=$null
+$script:owned=$null;$script:tcp=$null;$script:seq=0;$script:placed=$false;$script:focused=$false;$script:out=$null
 $lease=$null;$stage=$null
 $old=@{};foreach($k in @('KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME')+@($case.Keys|% {"LEB052_TOWN_CUSTODY_$_"})){$old[$k]=[Environment]::GetEnvironmentVariable($k)}
 function Match([string]$p){if($script:out -and (Test-Path -LiteralPath $script:out -PathType Leaf)){Select-String -LiteralPath $script:out -Pattern $p|Select-Object -Last 1}}
 function Listen {@(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)}
 function Start-Stage($item){
-    if(!$LaunchApproved -or $PrepareOnly -or !$PlaceObserver){throw 'Native client launch forbidden without explicit live and placement approvals.'}
+    if(!$LaunchApproved -or $PrepareOnly -or ($PlaceObserver -eq $CameraOnly)){throw "Native client launch forbidden without exact explicit live/startup flags."}
     Assert-LEB052DLabIdle $lease
     if(@(Listen).Count){throw "D-only port $Port already used."}
     $env:KENSHI_PATH=$item.Game;$env:MEITOU_DATA_DIR=$item.Profile;$env:MEITOU_LOG_NAME='town-custody052.log'
@@ -92,9 +94,15 @@ function Start-Stage($item){
     $s=$script:tcp.GetStream();$s.ReadTimeout=45000
     $script:writer=[IO.StreamWriter]::new($s);$script:writer.AutoFlush=$true;$script:reader=[IO.StreamReader]::new($s)
 }
-function Ask([ValidatePattern('^(speed 0|step (?:150|300)|observe --radius 1800|tp 52075 -9675|quit)$')][string]$cmd){
+function Ask([ValidatePattern('^(speed [01]|step (?:150|300)|observe --radius 1800|tp 52075 -9675|camera focus 52075 -9675|navnear 52075 -9675 200|town Eyesocket|quit)$')][string]$cmd){
     if(!$LaunchApproved -or $PrepareOnly -or !$lease -or !$script:tcp){throw 'No approved owned live protocol.'}
+    if($cmd -match "^(camera|navnear|town|speed 1)" -and !$CameraOnly){throw "Camera diagnostic command outside dedicated read-only mode."}
+    if($CameraOnly -and $cmd -like "camera focus *"){
+        if($script:focused){throw "Only one camera focus allowed."}
+        $script:focused=$true
+    }
     if($cmd.StartsWith('tp ')){
+        if($CameraOnly){throw "CameraOnly forbids player placement."}
         if(!$PlaceObserver -or $script:placed){throw 'Only one explicitly authorized initial player placement.'}
         $script:placed=$true
     }
@@ -124,6 +132,54 @@ try{
     Start-Stage $stage
     $null=Ask 'speed 0';$null=Ask 'step 150'
     if(!(Match 'TOWN_CUSTODY052 ARMED .*"readOnly":true')){throw 'Observer did not arm in exact fresh run.'}
+    if($CameraOnly){
+        $before=Observe-One
+        $null=Ask 'camera focus 52075 -9675'
+        $cameraUntil=[DateTime]::UtcNow.AddSeconds(90)
+        $readback=$null;$nav=$null;$loadedFace=$false;$exactTown=$null
+        try{
+            $null=Ask 'speed 1'
+            do{
+                Start-Sleep -Milliseconds 1500
+                $now=Observe-One
+                if($now.Id -cne $before.Id -or [Math]::Abs($now.X-$before.X) -gt 3 -or [Math]::Abs($now.Y-$before.Y) -gt 3 -or
+                   [Math]::Abs($now.Z-$before.Z) -gt 3){throw 'Camera-only run observed player motion; no correction or placement authorized.'}
+                $m=Match 'TOWN_CUSTODY052 STREAM (?<json>\{.+\})$'
+                if($m){$readback=$m.Matches[0].Groups['json'].Value|ConvertFrom-Json}
+                if($readback -and $readback.comparable -eq $true -and $readback.zone -ceq '43.29'){
+                    $nav=Ask 'navnear 52075 -9675 200'
+                    if($nav.text -and !$nav.zones){$nav=$nav.text|ConvertFrom-Json}
+                    $loadedFace=@($nav.zones|Where-Object {$_.x -eq 43 -and $_.z -eq 29 -and $_.loaded -eq $true}).Count -eq 1 -and
+                                @($nav.faces|Where-Object {$_.walkable -eq $true -and $_.zone -ceq '43,29'}).Count -gt 0 -and
+                                $nav.snap.via -ceq '3d'
+                    if($loadedFace){
+                        $exactTown=Ask 'town Eyesocket'
+                        if($exactTown.text -and !$exactTown.instance){$exactTown=$exactTown.text|ConvertFrom-Json}
+                        break
+                    }
+                }
+            }while([DateTime]::UtcNow -lt $cameraUntil)
+        }finally{$null=Ask 'speed 0'}
+        if(!$nav){$nav=Ask 'navnear 52075 -9675 200';if($nav.text -and !$nav.zones){$nav=$nav.text|ConvertFrom-Json}}
+        $end=Observe-One
+        if($end.Id -cne $before.Id -or [Math]::Abs($end.X-$before.X) -gt 3 -or [Math]::Abs($end.Z-$before.Z) -gt 3){throw 'Camera-only final player position changed.'}
+        $exactLayout=$readback.exactTown -eq $true -and $readback.exactSiteOwners -eq $true -and
+             $readback.donorRecord -ceq '1924-gamedata.base' -and $readback.targetRecord -ceq '40546-small_changes_otto.mod' -and
+             $exactTown.instance -ceq '158-rebirth-INGAME' -and $exactTown.playerOwned -eq $false
+        $classification=if(!$loadedFace){'native-stream-not-witnessed; no unwalkability conclusion'}
+                        elseif(!$exactLayout){'loaded geometry; exact authored owner/layout not independently bound'}
+                        elseif(!$readback.strictSurface){'loaded geometry and authored layout; exact strict outdoor surface not attested'}
+                        else{'native strict outdoor geometry and exact authored layout observed by camera only'}
+        @{mode='camera-only';classification=$classification;nativeStream=$readback;navmeshLoadedFace=$loadedFace;
+            exactLayout=$exactLayout;townInstance=$exactTown.instance;nativeNavZones=@($nav.zones);nativeSnapVia=$nav.snap.via;start=$before;end=$end;
+            playerPlacement=$false;npcOrdersIssued=0;nativeCustody=$false}|
+            ConvertTo-Json -Depth 7|Set-Content -LiteralPath (Join-Path $stage.Run 'STREAM.json') -Encoding utf8NoBOM
+        $null=Ask 'quit'
+        if(!$script:owned.WaitForExit(30000) -or $script:owned.ExitCode -ne 0){throw 'Exact isolated camera child did not quit normally.'}
+        if((Test-Path -LiteralPath (Join-Path $stage.Profile 'save')) -and @(Get-ChildItem -LiteralPath (Join-Path $stage.Profile 'save') -Force).Count){throw 'Unexpected native saves in fresh camera probe.'}
+        "STREAM ONLY: $($stage.Run) | $classification"
+        return
+    }
     $before=Observe-One
     $bound=Match 'TOWN_CUSTODY052 VIEWER (?<json>\{.+\})$'
     if(!$bound -or ("c:"+($bound.Matches[0].Groups['json'].Value|ConvertFrom-Json).viewer) -cne $before.Id){throw 'Native exact selected starter not witnessed.'}
