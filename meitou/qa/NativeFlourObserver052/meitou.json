@@ -1,1 +1,1 @@
-{"id":"leb-native-flour-observer-052-qa","apiVersion":11,"gameVersion":"0.52.0","version":"0.1.0","entry":"NativeFlourObserver052","assemblies":["LebNativeFlourObserver052.dll"]}
+{"id":"leb-native-flour-observer-052-qa","apiVersion":11,"gameVersion":"0.52.0","version":"0.1.0","entry":"LivingEconomyBridge.Qa.NativeFlourObserver052","assemblies":["LebNativeFlourObserver052.dll"]}
