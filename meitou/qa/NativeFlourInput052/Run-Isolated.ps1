@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory)][string]$ObserverManifest,
     [Parameter(Mandatory)][string]$ObserverDll,
     [ValidateRange(35000,49000)][int]$Port=38458,
-    [switch]$PrepareOnly,[switch]$LaunchApproved
+    [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$UseVerifiedSeed
 )
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
@@ -173,7 +173,7 @@ function Start-Stage($stage){
     $env:LEB052_FLOUR_INPUT_PHASE=if($stage.Name -ceq 'seed'){'seed'}else{'warm'}
     $env:LEB052_FLOUR_OBSERVE=if($stage.Name -ceq 'seed'){$null}else{$stage.Name}
     $env:LEB052_CIVIC_LAB_ROOT=$lab
-    $env:LEB052_FLOUR_INPUT_MULTI=if($stage.Name -ceq 'seed'){$null}else{'full-native-batch'}
+    $env:LEB052_FLOUR_INPUT_BUY_PLAN=if($stage.Name -ceq 'seed'){$null}else{'5x2'}
     $script:out=Join-Path $stage.Run 'stdout.txt';$err=Join-Path $stage.Run 'stderr.txt'
     $script:responses=Join-Path $stage.Run 'control.jsonl'
     $args=@('--no-gpu','--action-log','off','--control-port',"$Port",
@@ -256,7 +256,7 @@ function Clean-Exit {
     $script:tcp.Dispose();$script:tcp=$null;$script:owned=$null
 }
 $keys=@('KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_CIVIC_LAB_ROOT','LEB052_FLOUR_OBSERVE','LEB052_FLOUR_INPUT_PHASE',
-   'LEB052_FLOUR_INPUT_OPT','LEB052_FLOUR_INPUT_FED','LEB052_FLOUR_INPUT_EMPTY','LEB052_FLOUR_INPUT_SEED_SHA256','LEB052_FLOUR_INPUT_MULTI')
+   'LEB052_FLOUR_INPUT_OPT','LEB052_FLOUR_INPUT_FED','LEB052_FLOUR_INPUT_EMPTY','LEB052_FLOUR_INPUT_SEED_SHA256','LEB052_FLOUR_INPUT_BUY_PLAN')
 $old=@{};foreach($k in $keys){$old[$k]=[Environment]::GetEnvironmentVariable($k)}
 $lock=[Threading.Mutex]::new($false,'Local\KenshiLEBDFlour052Exclusive')
 $held=$false;$seedBase=$null;$cases=@()
@@ -266,24 +266,46 @@ try{
     GameHash (Join-Path $sourceGame 'data\gamedata.base') $fp.steamGameData
     GameHash (Join-Path $sourceClient 'MeitouClient.exe') $fp.testClient
     Tree (Join-Path $sourceGame 'data');Tree (Join-Path $sourceGame 'locale');Tree $sourceClient
-    $seed=Stage seed
-    "D seed: $($seed.Run)"
-    if($PrepareOnly){'PREPARED isolated D seed shell with audited lab-only asset junctions; no executable launched.';return}
-    Start-Stage $seed
-    $null=Pos
-    $pm=Wait-Mark ('FLOUR_INPUT052_SEED_END pass=True town=155-rebirth-INGAME owner=\d+ fed=([A-Za-z0-9.:-]+) empty=([A-Za-z0-9.:-]+) fedX=([-+0-9.Ee]+) fedY=([-+0-9.Ee]+) fedZ=([-+0-9.Ee]+) .* input=0/0 output=0/0 jobs=0/0 debugEmptyGeometryOnly=True noEnergy=True') 35
+    if($UseVerifiedSeed -and !$PrepareOnly){
+        $run=Join-Path $lab 'Flour052-Run-20261228-041244409-seed'
+        $seed=[pscustomobject]@{Slot=(Join-Path $run 'profile\save\Bridge-QA-FlourInput052')}
+        $null=LabPath $seed.Slot
+        $log=(LabPath (Join-Path $run 'stdout.txt'))
+        $pm=Select-String -LiteralPath $log -Pattern ('FLOUR_INPUT052_SEED_END pass=True town=155-rebirth-INGAME owner=\d+ fed=([A-Za-z0-9.:-]+) empty=([A-Za-z0-9.:-]+) fedX=([-+0-9.Ee]+) fedY=([-+0-9.Ee]+) fedZ=([-+0-9.Ee]+) .* input=0/0 output=0/0 jobs=0/0 debugEmptyGeometryOnly=True noEnergy=True') |Select-Object -Last 1
+        if(!$pm){throw 'Exact known virgin seed placement witness absent.'}
+        $native=Tree $seed.Slot -Hashes
+        if($native.Quick -cne '80CCE460FE3034BDDB0AD454051E72FA2CA94F0061F0551E5EB21CF6585B7ACF'){
+            throw 'The verified geometric seed quick.save differs.'
+        }
+        $tree=[string[]]@(Get-ChildItem -LiteralPath $seed.Slot -Recurse -File -Force|ForEach-Object {
+            $item=Plain $_.FullName
+            $rel=[IO.Path]::GetRelativePath($seed.Slot,$item.FullName).Replace([IO.Path]::DirectorySeparatorChar,'/')
+            "$rel|$($item.Length.ToString($inv))|$((Get-FileHash -LiteralPath $item.FullName).Hash)"
+        })
+        [Array]::Sort($tree,[StringComparer]::Ordinal)
+        $aggregate=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf.GetBytes([string]::Join([string][char]10,$tree))))
+        if($aggregate -cne 'C29CAC03F774F655F322A36A5D86378CD2494DC30AF4DBDC20C68746F3468645'){throw 'Verified whole native geometric seed files differ.'}
+        $seedBase=$native
+    }else{
+        $seed=Stage seed
+        "D seed: $($seed.Run)"
+        if($PrepareOnly){'PREPARED isolated D seed shell with audited lab-only asset junctions; no executable launched.';return}
+        Start-Stage $seed
+        $null=Pos
+        $pm=Wait-Mark ('FLOUR_INPUT052_SEED_END pass=True town=155-rebirth-INGAME owner=\d+ fed=([A-Za-z0-9.:-]+) empty=([A-Za-z0-9.:-]+) fedX=([-+0-9.Ee]+) fedY=([-+0-9.Ee]+) fedZ=([-+0-9.Ee]+) .* input=0/0 output=0/0 jobs=0/0 debugEmptyGeometryOnly=True noEnergy=True') 35
+        if(Test-Path -LiteralPath $seed.Slot){throw 'Seed already exists.'}
+        $null=Cmd 'quicksave Bridge-QA-FlourInput052'
+        $until=[DateTime]::UtcNow.AddSeconds(50)
+        while(!(Log 'save\s+.*Bridge-QA-FlourInput052: captured .* written in')){
+            if($script:owned.HasExited -or [DateTime]::UtcNow -gt $until){throw 'No completed virgin native seed Save As.'}
+            Start-Sleep -Milliseconds 250
+        }
+        Clean-Exit
+        $seedBase=Tree $seed.Slot -Hashes
+    }
     $g=$pm.Matches[0].Groups;$fed=$g[1].Value;$empty=$g[2].Value
     $siteX=[double]::Parse($g[3].Value,$inv);$siteY=[double]::Parse($g[4].Value,$inv);$siteZ=[double]::Parse($g[5].Value,$inv)
     if($fed -ceq $empty -or @($siteX,$siteY,$siteZ|Where-Object {![double]::IsFinite($_)}).Count){throw 'Invalid paired site evidence.'}
-    if(Test-Path -LiteralPath $seed.Slot){throw 'Seed already exists.'}
-    $null=Cmd 'quicksave Bridge-QA-FlourInput052'
-    $until=[DateTime]::UtcNow.AddSeconds(50)
-    while(!(Log 'save\s+.*Bridge-QA-FlourInput052: captured .* written in')){
-        if($script:owned.HasExited -or [DateTime]::UtcNow -gt $until){throw 'No completed virgin native seed Save As.'}
-        Start-Sleep -Milliseconds 250
-    }
-    Clean-Exit
-    $seedBase=Tree $seed.Slot -Hashes
     $env:LEB052_FLOUR_INPUT_FED=$fed;$env:LEB052_FLOUR_INPUT_EMPTY=$empty
     $env:LEB052_FLOUR_INPUT_SEED_SHA256=$seedBase.Quick
 
@@ -300,18 +322,28 @@ try{
         if($name -ceq 'active'){$null=Wait-Mark 'LEB052 civic production QA: exact scope armed' 3}
         elseif(Log 'LEB052 civic production QA: exact scope armed'){throw 'Disabled Civic control was armed.'}
         $who=(Pos).Id
-        Reach 'bridge exterior' 53483.7 -94754.414 29 10 $who 1006.8246 18
-        Reach 'vendor exterior' 53084.754 -95074.84 25 10 $who 990.858 18
-        Reach 'vendor interior' 53158.934 -95270.13 24 10 $who 1007.79956 12
-        $paid=Wait-Mark "FLOUR_INPUT052_PAID actor=1533661-rebirth\.mod vendor=43\.11:12-Newwworld-INGAME sku=1913-gamedata\.base paid=(\d+) .* carrier=0->10 .* fed=$escaped .*oneNativeSale=True" 15
-        $price=[int]$paid.Matches[0].Groups[1].Value
-        if($price -lt 1 -or $price -gt 400){throw 'Paid bid outside exact native wheat price cap.'}
-        Reach 'vendor exit' 53084.754 -95074.84 27 10 $who 990.858 18
-        Reach 'bridge return' 53483.7 -94754.414 30 10 $who 1006.8246 18
-        # The structural seed explicitly sampled walkability on the eastern plot
-        # rim; the physical contact is nevertheless checked by native runtime.
-        Reach 'verified fed silo contact candidate' ($siteX+26) $siteZ 15 11 $who $siteY 10
-        $inputHit=Wait-Mark "FLOUR_INPUT052_END pass=True town=155-rebirth-INGAME actor=1533661-rebirth\.mod fed=$escaped empty=$twin sku=1913-gamedata\.base paid=$price carrier=10->0 siloInput=0->10 twinInput=0 claimsBefore=0 outputBefore=0 nativePuts=([1-9]|10) guardsIntact=True noDebugSupply=True noWorkerAssignment=True" 18
+        $tripPrices=[Collections.Generic.List[int]]::new()
+        for($trip=1;$trip -le 5;$trip++){
+            Reach "trip $trip bridge exterior" 53483.7 -94754.414 29 10 $who 1006.8246 18
+            Reach "trip $trip vendor exterior" 53084.754 -95074.84 25 10 $who 990.858 18
+            Reach "trip $trip vendor interior" 53158.934 -95270.13 24 10 $who 1007.79956 12
+            $paid=Wait-Mark "FLOUR_INPUT052_PAID actor=1533661-rebirth\.mod vendor=43\.11:12-Newwworld-INGAME sku=1913-gamedata\.base trip=$trip/5 paid=(\d+) totalPaid=(\d+) sellerStock=\d+->\d+ carrier=0->2 packs=2 fed=$escaped .*oneNativeSale=True" 15
+            $q=[int]$paid.Matches[0].Groups[1].Value
+            $nativeTotal=[int]$paid.Matches[0].Groups[2].Value
+            if($q -lt 2 -or $q -gt 80 -or ($q % 2) -or ($trip -gt 1 -and $q -ne $tripPrices[0]) -or $nativeTotal -ne $q*$trip){
+                throw 'Trip quote or cumulative actual paid price differs.'
+            }
+            $tripPrices.Add($q)
+            Reach "trip $trip vendor exit" 53084.754 -95074.84 27 10 $who 990.858 18
+            Reach "trip $trip bridge return" 53483.7 -94754.414 30 10 $who 1006.8246 18
+            Reach "trip $trip exact silo approach" ($siteX+26) $siteZ 15 11 $who $siteY 10
+            $cumulative=2*$trip
+            $null=Wait-Mark "FLOUR_INPUT052_TRIP_END trip=$trip/5 exactPaid=2 carrier=2->0 siloInput=$cumulative twinInput=0 totalPaid=$nativeTotal noRetry=True" 18
+        }
+        $price=[int]($tripPrices|Measure-Object -Sum).Sum
+        if($name -ceq 'control'){$controlPrice=$price}
+        elseif($price -ne $controlPrice){throw 'Actual paid totals differ between paired same-seed branches.'}
+        $inputHit=Wait-Mark "FLOUR_INPUT052_END pass=True town=155-rebirth-INGAME actor=1533661-rebirth\.mod fed=$escaped empty=$twin sku=1913-gamedata\.base paid=$price carrier=10->0 siloInput=0->10 twinInput=0 claimsBefore=0 outputBefore=0 nativePuts=10 trips=5 guardsIntact=True noDebugSupply=True noWorkerAssignment=True" 18
         $inputObserved=Wait-Mark 'FLOUR_OBS052_INPUT .*raw=10/0 claims=0/0' 3
         $terminal=Wait-Mark "FLOUR_OBS052_END pass=True mode=$name .*fed=$escaped empty=$twin" 170 300
         $jobs=@(Select-String -LiteralPath $script:out -Pattern "LEB052 civic production QA: native job assigned in town=155-rebirth-INGAME; station=$escaped; worker=([0-9.]+); tick=([0-9]+)")
@@ -324,7 +356,7 @@ try{
         }elseif($jobs.Count -or (Log 'FLOUR_OBS052_ASSIGN|FLOUR_OBS052_OUTPUT')){
             throw 'Unexpected work or output in the disabled control.'
         }
-        @{phase=$name;seedSha256=$seedBase.Quick;paid=$paid.Line;handoff=$inputHit.Line;observerInput=$inputObserved.Line;terminal=$terminal.Line}|
+        @{phase=$name;seedSha256=$seedBase.Quick;lastPaid=$paid.Line;tripPrices=@($tripPrices);actualPaidTotal=$price;handoff=$inputHit.Line;observerInput=$inputObserved.Line;terminal=$terminal.Line}|
             ConvertTo-Json|Set-Content -LiteralPath (Join-Path $report "$name.json") -Encoding utf8NoBOM
         Clean-Exit
         if(!(Same $seedBase (Tree $case.Slot -Hashes))){throw "$name unexpectedly changed its exact loaded seed."}

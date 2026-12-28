@@ -35,28 +35,26 @@ QA probe(s) in the corresponding copied game's mod list.
    jobs. Initial Ensures create only native views for those empty structures;
    no disk cargo reconstruction. Load the independent read-only flour
    observer at the start; never have the fixture assign a worker.
-3. Move only the selected QA player to actual interior contact with the
-   exact native Sho-Battai shop `43.11:12-Newwworld-INGAME` and vendor
-   (<=45 world units). The probe issues a single buy for ten
-   `1913-gamedata.base` from an actual exact stock row at <=40 cats/unit.
-   It verifies one delivered purchase of the exact ten, native stock -10,
-   exact receipt price and both purses, unchanged other pack items and
-   the exact ordinary non-stolen wheat variant. Native wheat is a full 1/1
-   no-charge-bar ITEM, not a medical charge or a staged material. Refusal
-   or partial trade means no deposit and no retry. If staged contact is
-   needed for navigation, report it separately from actual route evidence.
-4. After `FLOUR_INPUT052_PAID`, take that same selected QA actor to the
-   fed silo's measured XYZ, outdoors, on the actual native surface,
-   within 42 XYZ and 10 vertical. Exactly one input command handles one
-   actual bag stack. By default any split purchase fails before deposit.
-   Only with the real full native batch staffing gate and exact site
-   allowlist active may the operator set
-   `LEB052_FLOUR_INPUT_MULTI=full-native-batch` plus
-   `LEB052_CIVIC_LAB_ROOT=D:\Kenshi-LEB-Test`: this allows serial handoff
-   of disjoint exact bought stacks. Each stack is issued once, then its
-   measured native bag/input delta must reconcile before the next, with
-   no worker claim before cumulative 10. Unexpected or partial native
-   deltas stop; no fallback, energy, cargo minting, or retry.
+3. Set `LEB052_FLOUR_INPUT_BUY_PLAN=5x2` and
+   `LEB052_CIVIC_LAB_ROOT=D:\Kenshi-LEB-Test`. Under the full-native-batch
+   Civic gate, use only the selected QA player on five separate vendor→silo
+   trips. The exact native bakery `43.11:12-Newwworld-INGAME` must hold
+   ten total before the first purchase. Each trip starts with no wheat
+   in the bag and makes just one native buy request for two units at the
+   same observed <=40 cats per unit. It requires the exact two-unit
+   receipt, physical shelf -2, unchanged variant, both purse deltas and
+   exactly two stack-limit-1 native main-grid cells. One bulk ten-unit buy
+   was observed fitting only two units at 5×5, so it is not retried.
+   After an ambiguous or short purchase stop; preserve already bought
+   test cargo and never source replacements.
+4. After `FLOUR_INPUT052_PAID trip=N/5`, take that same selected QA actor
+   to the exact fed silo's measured XYZ, outdoors, on the native surface,
+   within 42 XYZ and 10 vertical. Each of the two paid native single-stack
+   units is submitted exactly once and measured before the next input.
+   The probe checks unchanged purses, exact cumulative 2/4/6/8/10 input,
+   unchanged twin and no jobs on the fed silo before ten. Require
+   `FLOUR_INPUT052_TRIP_END trip=N/5` before returning to buy another pair.
+   An absent, partial or failed command stops the lane, never retries.
 5. The lane succeeds only at `FLOUR_INPUT052_END pass=True` with actual
    `carrier=10->0 siloInput=0->10 twinInput=0 claimsBefore=0`, unchanged
    two purses during deposit and zero flour yet. The independent observer
@@ -105,3 +103,10 @@ that actual amount from the building shop stock, debits/pays, and only then
 reports the callback. A partial reported sale is not deferred settlement:
 the probe stops and never makes a second attempt, overrides stack data, or
 tops up the buyer. It waits only boundedly for an observable native holder.
+
+Use `-UseVerifiedSeed` with the launch switch to skip the structural phase
+and take fresh full copies of the one proven geometric 041244409 seed.
+The runner checks its exact virgin placement log, quick.save hash and
+complete file manifest before copying. The paired disabled/active phases
+must each perform all five paid trips at the same measured total. Original
+seed slots remain unmodified; no trip is ever resumed from a partial save.
