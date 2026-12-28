@@ -217,6 +217,7 @@ function Cmd([ValidatePattern('^(speed 0|step (?:120|240|300)|quit|observe --rad
 }
 function Advance([int]$n){$null=Cmd "step $n";Start-Sleep -Milliseconds 140}
 function Start-Stage($stage){
+    if(!$LaunchApproved -or $PrepareOnly){throw "Native client launch forbidden without explicit LaunchApproved and PrepareOnly off."}
     if(@(Listen).Count){throw "D QA loopback port $Port already in use; no other processes are touched."}
     $script:current=$stage
     $env:KENSHI_PATH=$stage.Game;$env:MEITOU_DATA_DIR=$stage.Profile;$env:MEITOU_LOG_NAME="flour-$($stage.Name).log"
@@ -421,7 +422,13 @@ try{
         if(!(Same $seedBase (Tree $case.Slot -Hashes))){throw 'Full native control/active seed copies differ.'}
         $data=if($name -ceq 'active'){@{Enabled=$true;SaveFolder=$case.Slot;Towns=@('155-rebirth-INGAME');Sites=@($fed)}}else{@{Enabled=$false;SaveFolder=$case.Slot;Towns=@('155-rebirth-INGAME');Sites=@($fed)}}
         [IO.File]::WriteAllText($case.Civic,($data|ConvertTo-Json -Compress),$utf)
+        if($PrepareOnly){
+            if(!$PortalDiagnostic){throw "Unexpected prepare-only paid branch; no client started."}
+            "PREPARED exact virgin disabled portal control with four mods: $($case.Run)"
+            return
+        }
         Start-Stage $case
+        if($PortalDiagnostic){$null=Wait-Mark 'CIVIC_PORTAL052 ARMED .*"readOnly":true' 1}
         $escaped=[regex]::Escape($fed);$twin=[regex]::Escape($empty)
         $null=Wait-Mark "FLOUR_INPUT052_READY town=155-rebirth-INGAME .*fed=$escaped empty=$twin input=0/0 output=0/0 jobs=0/0" 25
         $null=Wait-Mark "FLOUR_OBS052_EMPTY .*fed=$escaped empty=$twin raw=0/0 output=0/0 claims=0/0" 25
