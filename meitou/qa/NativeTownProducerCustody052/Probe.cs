@@ -227,6 +227,21 @@ public sealed class NativeTownProducerCustody052 : IMod
                 var residents=groups.SelectMany(x=>x.Members).Distinct().Where(table.IsAlive)
                     .Select(x=>table.TryResolveNext(x,out int slot)?table.Cold(slot):null).Where(x=>x is {IsPlayer:false}).ToArray();
                 var currentSource=ProductionSystem.TownWorkOf(w,donor);var currentTarget=ProductionSystem.TownWorkOf(w,target);
+                // Recipe slots, current fill demand and authored workforce are different native facts.
+                var fill=currentTarget?.FillOrder.Select(slot=>slot.Item).Take(16).ToArray();
+                var rolePackages=groups.Select(g=>new{g.TemplateId, roles=g.Ai?.Packages
+                    .SelectMany(p=>p.Package.Roles).SelectMany(role=>role)
+                    .Select(goal=>goal.Task.Type).Distinct().ToArray()??[]}).ToArray();
+                var matching=town.Buildings.Select(b=>(b,work:ProductionSystem.TownWorkOf(w,b)))
+                    .Where(x=>currentSource?.Output is {} known&&x.work?.Output is {} output&&output.Recipe.Item==known.Recipe.Item)
+                    .OrderBy(x=>Vector3.DistanceSquared(x.b.Position,target.Position)).Take(6)
+                    .Select(x=>new{x.b.Key,x.work!.Data.Function,units=x.work.Output!.Count}).ToArray();
+                Note("DEMAND",new{w.Tick,gameHours=w.GameHours,town=townKey,
+                    fillOrder=fill, sourceFunction=currentSource?.Data.Function, targetFunction=currentTarget?.Data.Function,
+                    sourceCapacity=currentSource?.Output?.Recipe.Capacity, operated=residents.Count(x=>x?.Ai?.WorkOperate?.Key==targetKey),
+                    authoredMachineryGroups=rolePackages.Count(x=>x.roles.Contains(TaskType.OperateAutomaticMachinery)||x.roles.Contains(TaskType.OperateMachinery)),
+                    activeRows=residents.GroupBy(x=>x?.Ai?.Step.ToString()??"-").OrderByDescending(x=>x.Count()).Take(12)
+                        .Select(x=>new{row=x.Key,n=x.Count()}), matching,readOnly=true});
                 Note("CENSUS",new{w.Tick,gameHours=w.GameHours,town=townKey,owner=ownerKey,groups=groups.Length,
                     liveResidents=residents.Length,freeAdults=residents.Count(x=>x is {Age:>=0.9f,SlaveState:0,SlaveOwner:<0,IsImprisoned:false}),
                     plan92=residents.Count(x=>x?.Ai?.Step==TaskType.CollectOutputResource),
