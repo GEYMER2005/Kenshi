@@ -172,7 +172,7 @@ try {
     }
     Close-Clean 'sale'
     $pass=@((Select-String -LiteralPath $script:out -Pattern 'WILDSALE052 PASS (?<json>\{.+\})$')|ForEach-Object {$_.Matches[0].Groups['json'].Value|ConvertFrom-Json})
-    if($pass.Count -ne 1 -or $pass[0].receipts -ne 1 -or $pass[0].oldPack-$pass[0].newPack -ne 1 -or $pass[0].buyerCloth -ne 1){
+    if($pass.Count -ne 1 -or $pass[0].receipts -ne 1 -or $pass[0].oldPack-$pass[0].newPack -ne 1 -or $pass[0].buyerClothAfter-$pass[0].buyerClothBefore -ne 1 -or $pass[0].buyerCatsBefore-$pass[0].buyerCatsAfter -ne $pass[0].price -or $pass[0].sellerCatsAfter-$pass[0].sellerCatsBefore -ne $pass[0].price){
         throw 'No single native paid sale with physical reconciliation. Do not retry the same session.'
     }
     $result=[ordered]@{scope='native-single-wild-Hiver-sale';physicalPaidSale=$true;receipt=$pass[0];freight=$false;cityOwnership=$false;completedRoute=$false}
