@@ -19,7 +19,7 @@ From this worktree, use the fixed hash-matching sources:
     $lab = 'D:\Kenshi-LEB-Test'
     $old = "$lab\Flour052-Run-20261228-051230656-control\game\mods\LEBNativeFlourObserver052QA"
     ./meitou/qa/NativeFlourInput052/Run-Isolated.ps1 -PortalDiagnostic `
-      -PortalPackage "$lab\CivicPortal052-Package-20261228-051951774\LEBCivicPortal052QA" `
+      -PortalPackage "$lab\CivicPortal052-Package-20261228-053458500\LEBCivicPortal052QA" `
       -InputPackage "$lab\FlourInput052-Package-External-050438495\LEBFlourInput052QA" `
       -AutonomyPackage "$lab\CivicAutonomy052-Package-20261228-040226364\LivingEconomyBridge" `
       -ObserverManifest "$old\meitou.json" -ObserverDll "$old\LebNativeFlourObserver052.dll" -PrepareOnly

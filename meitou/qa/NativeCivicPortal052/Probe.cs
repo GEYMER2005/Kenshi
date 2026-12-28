@@ -59,59 +59,67 @@ public sealed class NativeCivicPortal052 : IMod
         using var stream=File.OpenRead(path);
         return Convert.ToHexString(SHA256.HashData(stream))==expected;
     }
-    static bool VerifiedAssets(string game,string run)
+    static bool VerifiedAssets(string game,string run,Dictionary<string,bool> gates)
     {
-        if(!OperatingSystem.IsWindows())return false;
-        // The only permitted reparse nodes point straight at the audited physical D copy.
-        // No path below Steam (including an indirectly relocated D symlink) can pass.
+        bool Gate(string key,bool value){gates[key]=value;return value;}
+        if(!Gate("windows",OperatingSystem.IsWindows()))return false;
         var labGame=Path.Combine(Lab,"game");
         var checkpoint=Path.Combine(Lab,"checkpoint");
         var marker=Path.Combine(checkpoint,"test-file-fingerprints.json");
         var exe=Environment.ProcessPath;
-        if(!Plain(Path.GetPathRoot(Lab)!)||!Plain(Lab)||!Plain(labGame)||!Plain(checkpoint)||!File.Exists(marker)||
-           (File.GetAttributes(marker)&FileAttributes.ReparsePoint)!=0||new FileInfo(marker).Length is <=0 or >8192||
-           !Plain(Path.Combine(run,"client"))||exe is null||!Child(exe,Path.Combine(run,"client")))return false;
-        foreach(var asset in new[]{"data","locale"})
-        {
-            var expected=Path.Combine(labGame,asset);
-            if(!VerifiedJunction(Path.Combine(game,asset),expected))return false;
-        }
-        try
-        {
-            using var json=JsonDocument.Parse(File.ReadAllText(marker));
-            if(json.RootElement.ValueKind!=JsonValueKind.Object)return false;
-            string? Entry(string key)=>json.RootElement.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString():null;
-            return Sha(Path.Combine(labGame,"data","gamedata.base"),Entry("steamGameData"))&&
-                   Sha(Path.Combine(labGame,"kenshi_x64.exe"),Entry("steamExecutable"))&&
-                   Sha(Path.Combine(game,"kenshi_x64.exe"),Entry("steamExecutable"))&&
-                   Sha(exe,Entry("testClient"));
-        }
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
-        {return false;}
+        if(!Gate("plainLabRoot",Plain(Path.GetPathRoot(Lab)!)&&Plain(Lab)&&Plain(labGame)&&Plain(checkpoint))||
+           !Gate("ordinaryFingerprintMarker",File.Exists(marker)&&(File.GetAttributes(marker)&FileAttributes.ReparsePoint)==0&&
+               new FileInfo(marker).Length is >0 and <=8192)||
+           !Gate("exactCopiedClientPath",Plain(Path.Combine(run,"client"))&&exe is not null&&Child(exe,Path.Combine(run,"client"))))return false;
+        bool data=Gate("verifiedDataJunction",VerifiedJunction(Path.Combine(game,"data"),Path.Combine(labGame,"data")));
+        bool locale=Gate("verifiedLocaleJunction",VerifiedJunction(Path.Combine(game,"locale"),Path.Combine(labGame,"locale")));
+        if(!data||!locale)return false;
+        using var json=JsonDocument.Parse(File.ReadAllText(marker));
+        if(!Gate("fingerprintsJsonObject",json.RootElement.ValueKind==JsonValueKind.Object))return false;
+        string? Entry(string key)=>json.RootElement.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString():null;
+        bool gameData=Gate("physicalDGameDataHash",Sha(Path.Combine(labGame,"data","gamedata.base"),Entry("steamGameData")));
+        bool sourceExe=Gate("physicalDBaseExeHash",Sha(Path.Combine(labGame,"kenshi_x64.exe"),Entry("steamExecutable")));
+        bool copiedExe=Gate("runCopiedBaseExeHash",Sha(Path.Combine(game,"kenshi_x64.exe"),Entry("steamExecutable")));
+        bool client=Gate("runningCopiedClientHash",Sha(exe!,Entry("testClient")));
+        return gameData&&sourceExe&&copiedExe&&client;
     }
     public void Initialize(ModContext ctx)
     {
-        if(Env("OPT")!="OBSERVE-OWNED-OPEN-PORTAL"||Env("PRODUCER") is not {} producer||
-           !Regex.IsMatch(producer,@"^[A-Za-z0-9.:-]{1,150}$")||Env("ACTOR") is not {} actor||
-           !Regex.IsMatch(actor,@"^[0-9]{1,10}\.[0-9]{1,10}$")||
-           Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} rawProfile||!Path.IsPathFullyQualified(rawProfile)||
-           Environment.GetEnvironmentVariable("KENSHI_PATH") is not {} rawGame||!Path.IsPathFullyQualified(rawGame))return;
+        var gates=new Dictionary<string,bool>(StringComparer.Ordinal);
+        bool Gate(string key,bool value){gates[key]=value;return value;}
+        void Refuse(string why)=>ctx.Log("CIVIC_PORTAL052 REFUSED "+JsonSerializer.Serialize(new{phase="initialize",why,gates}));
+        string? producer=Env("PRODUCER"),actor=Env("ACTOR");
+        string? rawProfile=Environment.GetEnvironmentVariable("MEITOU_DATA_DIR"),rawGame=Environment.GetEnvironmentVariable("KENSHI_PATH");
+        bool opt=Gate("explicitOptIn",Env("OPT")=="OBSERVE-OWNED-OPEN-PORTAL");
+        bool slot=Gate("exactProducerSyntax",producer is not null&&Regex.IsMatch(producer,@"^[A-Za-z0-9.:-]{1,150}$"));
+        bool actorInput=Gate("exactActorGenerationSyntax",actor is not null&&Regex.IsMatch(actor,@"^[0-9]{1,10}\.[0-9]{1,10}$"));
+        bool profileInput=Gate("fullyQualifiedProfile",rawProfile is not null&&Path.IsPathFullyQualified(rawProfile));
+        bool gameInput=Gate("fullyQualifiedGame",rawGame is not null&&Path.IsPathFullyQualified(rawGame));
+        if(!opt||!slot||!actorInput||!profileInput||!gameInput){Refuse("required-process-environment");return;}
         try
         {
-            string profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawProfile));
-            string game=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawGame));
-            if(Path.GetDirectoryName(profile) is not {} run||!string.Equals(Path.GetDirectoryName(run),Lab,PathCompare)||
-               !Regex.IsMatch(Path.GetFileName(run),@"^Flour052-Run-[0-9]{8}-[0-9]{9}-(control|active|portal)$")||
-               !string.Equals(profile,Path.Combine(run,"profile"),PathCompare)||
-               !string.Equals(game,Path.Combine(run,"game"),PathCompare)||
-               !string.Equals(Path.GetFullPath(ctx.Folder),Path.Combine(game,"mods","LEBCivicPortal052QA"),PathCompare)||
-               !new[]{run,profile,game,Path.Combine(game,"mods"),ctx.Folder}.All(Plain)||!VerifiedAssets(game,run))return;
+            string profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawProfile!));
+            string game=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawGame!));
+            string? run=Path.GetDirectoryName(profile);
+            if(!Gate("canonicalDRun",run is not null&&string.Equals(Path.GetDirectoryName(run),Lab,PathCompare)&&
+                Regex.IsMatch(Path.GetFileName(run),@"^Flour052-Run-[0-9]{8}-[0-9]{9}-(control|active|portal)$")))
+            {Refuse("run-path");return;}
+            bool profilePath=Gate("exactRunProfile",string.Equals(profile,Path.Combine(run!,"profile"),PathCompare));
+            bool gamePath=Gate("exactRunGame",string.Equals(game,Path.Combine(run!,"game"),PathCompare));
+            bool modPath=Gate("exactModFolder",string.Equals(Path.GetFullPath(ctx.Folder),Path.Combine(game,"mods","LEBCivicPortal052QA"),PathCompare));
+            if(!profilePath||!gamePath||!modPath){Refuse("scope-path");return;}
+            if(!Gate("ordinaryRunProfileGameMods",new[]{run!,profile,game,Path.Combine(game,"mods"),ctx.Folder}.All(Plain)))
+            {Refuse("redirected-or-missing-scope");return;}
+            if(!VerifiedAssets(game,run!,gates)){Refuse("audited-assets");return;}
             string saveRoot=Path.Combine(profile,"save"),save=Path.Combine(saveRoot,Slot);
-            if(!Plain(saveRoot)||!Plain(save)||!Sha(Path.Combine(save,"quick.save"),Env("SEED_SHA256")))return;
-            ctx.AddSystem("leb052-native-civic-portal-read-only",_=>new Watch(ctx.Log,save,producer,actor),SystemAnchor.End);
+            if(!Gate("ordinaryExactSlot",Plain(saveRoot)&&Plain(save))||
+               !Gate("exactVirginSlotHash",Sha(Path.Combine(save,"quick.save"),Env("SEED_SHA256"))))
+            {Refuse("copied-virgin-slot");return;}
+            ctx.AddSystem("leb052-native-civic-portal-read-only",_=>new Watch(ctx.Log,save,producer!,actor!),SystemAnchor.End);
+            ctx.Log("CIVIC_PORTAL052 REGISTERED "+JsonSerializer.Serialize(new{readOnly=true}));
         }
-        catch(Exception ex) when(ex is IOException or ArgumentException or UnauthorizedAccessException)
-        {ctx.LogError("CIVIC_PORTAL052 invalid D isolate: "+ex.GetType().Name);}
+        catch(Exception ex) when(ex is IOException or ArgumentException or UnauthorizedAccessException or JsonException)
+        {Refuse(ex.GetType().Name);}
     }
     static bool Finite(Vector3 v)=>float.IsFinite(v.X)&&float.IsFinite(v.Y)&&float.IsFinite(v.Z);
     static Vector2 Flat(Vector3 v)=>new(v.X,v.Z);
@@ -140,6 +148,8 @@ public sealed class NativeCivicPortal052 : IMod
             active=fromSave&&string.Equals(w.Start.SaveFolder,save,PathCompare)&&w.Settings.Server is null&&w.Players.Seats.Count==1;
             deadline=w.Tick+24500;
             if(active)Note("ARMED",new{actor,producer,home=Home,readOnly=true});
+            else Note("REFUSED",new{phase="world-ready",fromSave,exactSlot=string.Equals(w.Start.SaveFolder,save,PathCompare),
+                local=w.Settings.Server is null,soleSeat=w.Players.Seats.Count==1});
         }
         Scope? Find(World w,out string fail)
         {

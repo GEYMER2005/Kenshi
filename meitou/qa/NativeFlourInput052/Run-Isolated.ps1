@@ -117,7 +117,7 @@ if($PortalDiagnostic){
         foreach($file in $files){GameHash $file.FullName $expected[$file.Name]}
     }
     ExactPackage $portal @{
-        'LebNativeCivicPortal052.dll'='4CC8C3E1BA5825026781BA7F8B77D2B72D0435C4A42824EA7C140B6443720FAD'
+        'LebNativeCivicPortal052.dll'='ABA6A04F1FA76B6A479FFD4C2F0E0D05C0D1AE3145DE2FD71F6F349250A3A073'
         'meitou.json'='27CED22E04751B76BB0970C5CC634832A88D4BEF074348E02CD3CD63DE254A93'
         'LEBCivicPortal052QA.mod'='54D092B416D7291DA685E5C9E13431448A072A633EA43397C3B7EF993D738055'
     }
@@ -276,6 +276,7 @@ function Pos {
 }
 function Gap($p,[double]$x,[double]$z){[Math]::Sqrt([Math]::Pow($p.X-$x,2)+[Math]::Pow($p.Z-$z,2))}
 function Guard {
+    if($PortalDiagnostic -and ($refused=Log "CIVIC_PORTAL052 REFUSED ")){throw $refused.Line}
     if($bad=Log '(?:FLOUR_INPUT052_(?:SEED_)?END|FLOUR_OBS052_END) pass=False|FLOUR_OBS052_REFUSED|civic production not armed'){
         throw $bad.Line
     }
@@ -424,7 +425,19 @@ try{
         return
     }
 
-    foreach($name in 'control','active'){
+    if($PortalDiagnostic){
+        if($fed -cne '1-zone43.11-INGAME' -or $empty -cne '2-zone43.11-INGAME' -or $portalActor -cne '108.0'){
+            throw 'Different exact paid-control geometry or candidate.'
+        }
+        $env:LEB052_CIVIC_PORTAL_OPT='OBSERVE-OWNED-OPEN-PORTAL'
+        $env:LEB052_CIVIC_PORTAL_PRODUCER=$fed
+        $env:LEB052_CIVIC_PORTAL_ACTOR=$portalActor
+        $env:LEB052_CIVIC_PORTAL_SEED_SHA256=$seedBase.Quick
+    }else{
+        $env:LEB052_CIVIC_PORTAL_OPT=$null
+    }
+    $stageNames=if($PortalDiagnostic){@('control')}else{@('control','active')}
+    foreach($name in $stageNames){
         $case=Stage $name;$cases+=@($case)
         CopyTree $seed.Slot $case.Slot
         if(!(Same $seedBase (Tree $case.Slot -Hashes))){throw 'Full native control/active seed copies differ.'}
