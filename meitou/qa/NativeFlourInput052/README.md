@@ -1,8 +1,10 @@
 # Native paid wheat input for a manual grain silo, QA only
 
 Separate D lab only: `D:\Kenshi-LEB-Test\Flour052-Run-*/profile` with that
-same run's ordinary physical `game/data` directory and copied client under
-`client`. Never launch the ordinary installation or profile for this test.
+same run's audited `game/data` and `game/locale` junctions, plus separate
+copied client under `client`. The two junctions must directly target the
+verified **physical D lab copy** at `D:\Kenshi-LEB-Test\game\data|locale`
+(they never target Steam or another reparse point). Never launch the ordinary installation or profile for this test.
 The assembly declines to start outside the exact D scope, on a server, or
 without explicit `LEB052_FLOUR_INPUT_OPT=QA-FLOUR-PAID-WHEAT10`.
 
@@ -68,8 +70,10 @@ QA probe(s) in the corresponding copied game's mod list.
 -AutonomyPackage <D LivingEconomyBridge directory>
 -ObserverManifest <D observer meitou.json>
 -ObserverDll <D LebNativeFlourObserver052.dll> -Port 38458 -PrepareOnly`
-physically stages one independent virgin seed shell without launching the
-game. Use `-LaunchApproved` instead for the seed → disabled → active test.
+stages one independent virgin seed shell without launching the game.
+Only asset directories are shared with the verified D lab copy via the exact
+two approved junctions; all save/profile/config/client/mod files are in the
+individual run. No gameplay or QA writes are directed to shared assets. Use `-LaunchApproved` instead for the seed → disabled → active test.
 Both phases load the identical full virgin native seed; only the separate
 copied profiles' Civic setting differs. The runner verifies the independent
 D baseline fingerprints and exact three loaded code mods. It sets `Idle`

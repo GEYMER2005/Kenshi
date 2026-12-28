@@ -50,6 +50,18 @@ function Tree([string]$root,[switch]$Hashes){
     }
 }
 function Same($a,$b){$a.Quick -ceq $b.Quick -and $a.List -ceq $b.List}
+function SharedDAsset([string]$folder,[string]$destination){
+    if($folder -cnotin @('data','locale')){throw 'Not an approved immutable D lab asset folder.'}
+    $canonical=(Plain (Join-Path $sourceGame $folder)).FullName
+    if($canonical -ine (Join-Path $lab "game\$folder") -or !$canonical.StartsWith($lab+'\',[StringComparison]::OrdinalIgnoreCase)){
+        throw "Shared asset path did not resolve to the audited physical D lab: $folder"
+    }
+    $link=New-Item -ItemType Junction -Path $destination -Target $canonical
+    $direct=$link.ResolveLinkTarget($false)
+    if($link.LinkType -cne 'Junction' -or !$direct -or (Plain $direct.FullName).FullName -ine $canonical){
+        throw "Unexpected D lab junction target: $folder"
+    }
+}
 function CopyTree([string]$source,[string]$destination){
     $null=New-Item -ItemType Directory -Path $destination -Force
     & robocopy.exe $source $destination /E /R:0 /W:0 /MT:1 /XJ /NFL /NDL /NJH /NJS /NP | Out-Null
@@ -81,10 +93,7 @@ if($om.id -cne 'leb-native-flour-observer-052-qa' -or $om.gameVersion -cne '0.52
    @($om.assemblies).Count -ne 1 -or $om.assemblies[0] -cne (Split-Path -Leaf $dll)){throw 'Wrong read-only observer manifest.'}
 $checkpoint=LabPath (Join-Path $lab 'checkpoint\test-file-fingerprints.json')
 $fp=Get-Content -LiteralPath $checkpoint -Raw|ConvertFrom-Json
-GameHash (Join-Path $sourceGame 'kenshi_x64.exe') $fp.steamExecutable
-GameHash (Join-Path $sourceGame 'data\gamedata.base') $fp.steamGameData
-GameHash (Join-Path $sourceClient 'MeitouClient.exe') $fp.testClient
-Tree (Join-Path $sourceGame 'data');Tree (Join-Path $sourceGame 'locale');Tree $sourceClient
+
 
 $tag=Get-Date -Format 'yyyyMMdd-HHmmssfff'
 $report=Join-Path $lab "Flour052-Report-$tag"
@@ -118,8 +127,8 @@ function Stage([string]$name){
     if(Test-Path -LiteralPath $run){throw "Non-virgin D run: $run"}
     $game=Join-Path $run 'game';$profile=Join-Path $run 'profile';$client=Join-Path $run 'client'
     New-Item -ItemType Directory -Path (Join-Path $game 'mods'),(Join-Path $profile 'save'),$client|Out-Null
-    CopyTree (Join-Path $sourceGame 'data') (Join-Path $game 'data')
-    CopyTree (Join-Path $sourceGame 'locale') (Join-Path $game 'locale')
+    SharedDAsset 'data' (Join-Path $game 'data')
+    SharedDAsset 'locale' (Join-Path $game 'locale')
     Get-ChildItem -LiteralPath $sourceGame -File|Where-Object Name -Match '^(?:kenshi(?:_x64\.exe|\.cfg)|currentVersion\.txt|resources\.cfg|settings\.cfg|steam_appid\.txt|controls\.cfg)$'|
         ForEach-Object {Copy-Item -LiteralPath (Plain $_.FullName).FullName -Destination $game}
     CopyTree $sourceClient $client
@@ -253,9 +262,13 @@ $lock=[Threading.Mutex]::new($false,'Local\KenshiLEBDFlour052Exclusive')
 $held=$false;$seedBase=$null;$cases=@()
 try{
     if(!$PrepareOnly){$held=$lock.WaitOne(0);if(!$held){throw 'Another D flour QA runner owns this test lock.'}}
+    GameHash (Join-Path $sourceGame 'kenshi_x64.exe') $fp.steamExecutable
+    GameHash (Join-Path $sourceGame 'data\gamedata.base') $fp.steamGameData
+    GameHash (Join-Path $sourceClient 'MeitouClient.exe') $fp.testClient
+    Tree (Join-Path $sourceGame 'data');Tree (Join-Path $sourceGame 'locale');Tree $sourceClient
     $seed=Stage seed
     "D seed: $($seed.Run)"
-    if($PrepareOnly){'PREPARED D-only physical seed shell; no executable launched.';return}
+    if($PrepareOnly){'PREPARED isolated D seed shell with audited lab-only asset junctions; no executable launched.';return}
     Start-Stage $seed
     $null=Pos
     $pm=Wait-Mark ('FLOUR_INPUT052_SEED_END pass=True town=155-rebirth-INGAME owner=\d+ fed=([A-Za-z0-9.:-]+) empty=([A-Za-z0-9.:-]+) fedX=([-+0-9.Ee]+) fedY=([-+0-9.Ee]+) fedZ=([-+0-9.Ee]+) .* input=0/0 output=0/0 jobs=0/0 debugEmptyGeometryOnly=True noEnergy=True') 35
