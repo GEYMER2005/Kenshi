@@ -207,7 +207,7 @@ try {
     $base='18205201-LEBAuthoredDepot052QA-INGAME'
     $id=[regex]::Escape($base)
     if($ends.Count -ne 1 -or $ends[0] -cnotmatch 'status=bounded-scan-complete town=155-rebirth-INGAME .*emptyCandidates=1 .*writes=False custodyAuthorized=False' -or
-       $positive.Count -ne 1 -or $positive[0] -cnotmatch "parent=$id state=$id-S23 .* fixture=(?:43\.11:)?$id/0 itemRecord=654-gamedata.base .* empty=True sidecar=(?:empty|absent) liveAndStoredShopReferences=0 liveAndStoredHomeReferences=0 durableCargoUnproved=True custodyAuthorized=False" -or
+       $positive.Count -ne 1 -or $positive[0] -cnotmatch "parent=$id state=$id-S23 record=18205205-LEBAuthoredDepot052QA\.mod .* fixture=(?:43\.11:)?$id/0 itemRecord=654-gamedata.base .* empty=True sidecar=(?:empty|absent) liveAndStoredShopReferences=0 liveAndStoredHomeReferences=0 durableCargoUnproved=True custodyAuthorized=False" -or
        $control.Count -ne 1){
         throw "COLD EMPTY DEPOT NOT PROVED. End: $($ends -join '; ') Candidate: $($positive -join '; ') Control: $($control.Count)."
     }
