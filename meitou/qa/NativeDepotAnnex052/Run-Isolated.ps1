@@ -104,7 +104,7 @@ function Start-Stage([string]$stage,[switch]$Fresh){
     $err=Join-Path $run "$stage.err.txt"
     $script:responses=Join-Path $run "$stage.control.jsonl"
     $env:MEITOU_LOG_NAME="annex-$stage.log"
-    $env:LEB052_DEPOT_ANNEX_QA=if($Fresh){''}else{'read'}
+    $env:LEB052_DEPOT_ANNEX_QA=if($Fresh){''}elseif($stage -ceq 'bootstrap'){'prepare-read'}else{'read'}
     $arg=@('--no-gpu','--action-log','off','--control-port',"$Port",
         '--mods-cfg',('"{0}"' -f $cfg),'--quit-after','240')
     if($Fresh){$arg+=@('--new-game','"Гражданин Империи"')}
@@ -131,7 +131,7 @@ function Start-Stage([string]$stage,[switch]$Fresh){
     $script:reader=[IO.StreamReader]::new($socket)
     $null=Require 'speed 0'
 }
-function Ask([ValidatePattern('^(speed 0|step 300|quit|tp 55400 -94710|camera focus 55400 -94710|observe --radius 1800|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|quicksave Bridge-QA-DepotAnnex052)$')][string]$cmd){
+function Ask([ValidatePattern('^(speed 0|step 300|quit|tp 55400 -94710|camera focus 55400 -94710|observe --radius 1800|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|quicksave Bridge-QA-(?:DepotAnnex052|AnnexBootstrap052))$')][string]$cmd){
     $id="annex-fixture-"+(++$script:seq)
     $script:writer.WriteLine("$id $cmd")
     do{
@@ -184,14 +184,38 @@ try {
     if($at.Count -ne 3 -or [Math]::Abs([double]$at[0]-55400) -gt 100 -or [Math]::Abs([double]$at[2]+94710) -gt 100){
         throw 'Fresh observer did not reach the annex QA exterior. No Save As.'
     }
-    if(Test-Path -LiteralPath $slot){throw 'Exact isolated Save As slot already exists.'}
-    $null=Require "quicksave $slotName"
+    $finalSlot=$slot
+    $bootName='Bridge-QA-AnnexBootstrap052'
+    $slot=Join-Path $profile "save\$bootName"
+    if(Test-Path -LiteralPath $slot){throw 'Exact isolated bootstrap already exists.'}
+    $null=Require "quicksave $bootName"
     $deadline=[DateTime]::UtcNow.AddSeconds(40)
-    while(!(Test-Path -LiteralPath $save -PathType Leaf)){
-        if($script:proc.HasExited -or [DateTime]::UtcNow -gt $deadline){throw 'Native Save As did not write the exact QA slot.'}
+    while(!(Test-Path -LiteralPath (Join-Path $slot 'quick.save') -PathType Leaf)){
+        if($script:proc.HasExited -or [DateTime]::UtcNow -gt $deadline){throw 'Native bootstrap Save As was not written.'}
         Start-Sleep -Milliseconds 250
     }
     Close-Clean 'seed'
+    $bootSlot=$slot
+    $bootFingerprint=@(SlotFingerprint)
+    Start-Stage 'bootstrap'
+    for($n=0;$n -lt 38 -and !(Log 'ANNEX052_BOOT_READY ');$n++){Advance 300}
+    if(!(Log 'ANNEX052_BOOT_READY ')){
+        Close-Clean 'bootstrap'
+        throw 'Exact annex zone not yet natively visited; no final Save As.'
+    }
+    $slot=$finalSlot
+    if(Test-Path -LiteralPath $slot){throw 'Exact isolated final Save As slot already exists.'}
+    $null=Require "quicksave $slotName"
+    $deadline=[DateTime]::UtcNow.AddSeconds(40)
+    while(!(Test-Path -LiteralPath $save -PathType Leaf)){
+        if($script:proc.HasExited -or [DateTime]::UtcNow -gt $deadline){throw 'Native exact annex Save As not written.'}
+        Start-Sleep -Milliseconds 250
+    }
+    Close-Clean 'bootstrap'
+    $slot=$bootSlot
+    if(@(Compare-Object -ReferenceObject $bootFingerprint -DifferenceObject @(SlotFingerprint) -CaseSensitive).Count){throw 'Native bootstrap slot changed.'}
+    $slot=$finalSlot
+    if(!(Test-Path -LiteralPath (Join-Path $slot 'zone\zone.44.11.zone') -PathType Leaf)){throw 'Archived exact annex zone is still absent.'}
     $initial=@(SlotFingerprint)
     Start-Stage 'cold'
     for($n=0;$n -lt 55 -and !(Log 'ANNEX052_EMPTY_NAV |ANNEX052_END ');$n++){Advance 300}
