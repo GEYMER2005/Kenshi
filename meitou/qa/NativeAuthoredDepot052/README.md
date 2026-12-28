@@ -63,3 +63,20 @@ world XYZ is `53475.297,1015.83386,-94893.37`.
    deposit, variant/quantity identity before/after a new cold Save As, and no
    cargo reconstruction on failure. This asset and offline verification do
    not prove native logistics, runtime creation, or unloaded production.
+
+### Revision: exclude private infrastructure from native resident allocation
+
+The first runtime seed replaced the supplied `LEB QA Depot` role on the
+vanilla Small Shack with `Power Station` and native resident template
+`1974-gamedata.base`. On disk the exact placement stayed put. The cause was
+`ResidentHomes.Order.Candidate`, which accepts buildings with `CanHouse`.
+`TownBuildingBuilder.NewBuilding` chooses `CanHouse` from the actual building
+record (a normal interior with no links qualifies). The revised package adds
+one private building record `18205205-LEBAuthoredDepot052QA.mod`, cloned from the
+native Small Shack template, and sets its native `links together` flag. The
+offline native loader now explicitly requires `CanHouse=False` and
+`HasInterior=True`, confirms the same fixture coordinates and no shop, and
+still checks no other level placement changed. This does not claim that the
+private shell is walkable at runtime. Start a fresh isolated new game, not a
+copy of the earlier resident-occupied seed. Same parent/fixture IDs and
+runtime command sequence; match the new private shell record in the evidence.

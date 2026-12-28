@@ -6,7 +6,7 @@ using Meitou.Data.World;
 
 const string Mod="LEBAuthoredDepot052QA";
 const string Parent="18205201-LEBAuthoredDepot052QA-INGAME", ParentState=Parent+"-S23";
-const string ParentRecord="4092-TwoStorey.mod", LockerRecord="654-gamedata.base";
+const string BaseParentRecord="4092-TwoStorey.mod", ParentRecord="18205205-LEBAuthoredDepot052QA.mod", LockerRecord="654-gamedata.base";
 const string Layout="LEB QA Depot", Owner="defaultEmpireFactionSID", Town="155-rebirth-INGAME", Zone="43.11";
 Vector3 plot=new(53500,3,-94800);
 Vector3 lockerLocal=new(-24.702297f,3.8039932f,-93.36892f);
@@ -50,6 +50,15 @@ FcsRecord BuildingState(string key,bool inside)
 
 var install=GameInstall.Open(source);
 var order=LoadOrder.BaseGame(install);
+var baseData=GameDatabase.Load(order);
+if(baseData.Find(ParentRecord) is not null)throw new InvalidOperationException("Private shell record collision.");
+var shell=(baseData.Find(BaseParentRecord)??throw new InvalidOperationException("Missing vanilla shell source.")).ToFcsRecord();
+shell.Id=18205205;
+shell.StringId=ParentRecord;
+shell.Name="LEB QA Non-Residential Depot Shell";
+// Native TownBuildingBuilder excludes linked infrastructure from its resident-housing pool.
+// Preserve the vanilla mesh, interior references and stockroom layout in the new record only.
+shell.Bools["links together"]=true;
 var baseWorld=WorldLevelData.Load(install,order,true);
 var previous=baseWorld.BuildingListEntries().ToDictionary(p=>p.Key,StringComparer.Ordinal);
 if(previous.Keys.Any(id=>id==Parent||id==Zone+":"+Parent))
@@ -59,7 +68,9 @@ var vanillaNear=previous.Values.Where(p=>WorldLayout.ZoneOf(p.Position.X,p.Posit
 if(vanillaNear<180f)throw new InvalidOperationException($"Authored plot too near a native center: {vanillaNear:R}");
 
 Directory.CreateDirectory(levels);
-FcsWriter.WriteFile(new FcsFile{FileType=(FcsFileType)16,Version=1,Author="LEB QA",Description="Isolated 0.52 empty authored warehouse test only",NextId=1},mod);
+var content=new FcsFile{FileType=(FcsFileType)16,Version=1,Author="LEB QA",Description="Isolated 0.52 empty authored warehouse test only",NextId=18205206};
+content.Records.Add(shell);
+FcsWriter.WriteFile(content,mod);
 var list=Record(FcsRecordType.InstanceCollection,"0-buildinglist");
 list.Instances.Add(Instance(Parent,ParentRecord,plot,ParentState));
 var parent=BuildingState(ParentState,false);
@@ -101,17 +112,17 @@ if(found is not [{ } exact]||exact.Town!=Town)
 var home=exact.Home;
 foreach(var f in home.Fixtures)Console.WriteLine($"native fixture id={f.Id} rec={f.RecordId} pos={f.Position} stock={f.HoldsShopStock} sells={f.SellsToShoppers} function={f.Function} grid={f.StorageWidth}x{f.StorageHeight}");
 foreach(var f in home.LayoutBuildings)Console.WriteLine($"native child id={f.Id} rec={f.RecordId} pos={f.Position}");
-if(home.OwnerFactionId!=Owner||home.InteriorLayout!=Layout||home.IsShop||
+if(home.OwnerFactionId!=Owner||home.InteriorLayout!=Layout||home.IsShop||home.CanHouse||!home.HasInterior||
    !string.IsNullOrEmpty(home.ResidentsTemplate)||
    home.Fixtures.Where(f=>f.RecordId==LockerRecord).ToArray() is not [{ } fixture]||
    fixture.HoldsShopStock||fixture.SellsToShoppers||fixture.StorageWidth<=0||fixture.StorageHeight<=0||
    home.LayoutBuildings.Where(f=>f.Id==fixture.Id&&f.RecordId==LockerRecord).ToArray() is not [{ } child]||
    Vector3.Distance(fixture.Position,child.Position)>1f)
-    throw new InvalidOperationException($"Native layout/home ownership or fixture not as declared: owner={home.OwnerFactionId} layout={home.InteriorLayout} shop={home.IsShop} resident={home.ResidentsTemplate} fixtures={home.Fixtures.Count} children={home.LayoutBuildings.Count}");
+    throw new InvalidOperationException($"Native layout/home ownership or fixture not as declared: owner={home.OwnerFactionId} layout={home.InteriorLayout} shop={home.IsShop} resident={home.ResidentsTemplate} canHouse={home.CanHouse} hasInterior={home.HasInterior} fixtures={home.Fixtures.Count} children={home.LayoutBuildings.Count}");
 var baked=Path.Combine(output,"mods.cfg");
 File.WriteAllLines(baked,[Mod+".mod"]);
 File.WriteAllText(Path.Combine(output,"AUTHORIZED-QA-ONLY.txt"),"Test data only; never install in ordinary game. No cargo or custody authorized.");
 string evidence=FormattableString.Invariant(
-    $"AUTHORED_DEPOT052_OFFLINE_PASS town={Town} parent={native.Key} state={ParentState} plot={plot.X:R},{plot.Y:R},{plot.Z:R} nativeCenterClearance={vanillaNear:R} terrain={terrain.BuildingGroundAt(plot.X,plot.Z):R} owner={Owner} layout={Layout} locker={fixture.Id} record={LockerRecord} worldXYZ={fixture.Position.X:R},{fixture.Position.Y:R},{fixture.Position.Z:R} noResidents=True noShop=True noAuthoredStartCargo=True liveGridUnproved=True");
+    $"AUTHORED_DEPOT052_OFFLINE_PASS town={Town} parent={native.Key} state={ParentState} plot={plot.X:R},{plot.Y:R},{plot.Z:R} nativeCenterClearance={vanillaNear:R} terrain={terrain.BuildingGroundAt(plot.X,plot.Z):R} owner={Owner} parentRecord={ParentRecord} layout={Layout} canHouse=False hasInterior=True locker={fixture.Id} record={LockerRecord} worldXYZ={fixture.Position.X:R},{fixture.Position.Y:R},{fixture.Position.Z:R} noResidents=True noShop=True noAuthoredStartCargo=True liveGridUnproved=True");
 Console.WriteLine(evidence);
 File.WriteAllText(Path.Combine(output,"OFFLINE-WITNESS.txt"),evidence);
