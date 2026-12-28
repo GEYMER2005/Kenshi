@@ -289,7 +289,38 @@ function Wait-Mark([string]$re,[int]$steps,[int]$n=240){
     }
     throw "No bounded native marker: $re."
 }
-function Reach([string]$name,[double]$x,[double]$z,[double]$radius,[int]$steps,[string]$who,[double]$Y=0,[double]$Dy=0){
+# A completed exact native sale may stop the buyer before the path's arbitrary
+# approach centre. This is a real contact witness, not waypoint arrival or an exit shortcut.
+function Paid-VendorContact($p,[string]$who,[int]$trip,[long]$start,[double]$X,[double]$Z,[double]$Y){
+    if(!$PortalDiagnostic -or $trip -notin 1..5 -or $p.Id -cne $who -or
+       (Gap $p $X $Z) -gt 32 -or [Math]::Abs($p.Y-$Y) -gt 12){return $null}
+    $paid=Log ("FLOUR_INPUT052_PAID actor=1533661-rebirth\.mod vendor=43\.11:12-Newwworld-INGAME sku=1913-gamedata\.base trip=$trip/5 paid=(\d+) totalPaid=\d+ sellerStock=(\d+)->(\d+) carrier=0->2 packs=2 fed="+[regex]::Escape($fed)+" .*oneNativeSale=True")
+    $settle=Log 'FLOUR_INPUT052_BUY_SETTLE \{'
+    if(!$paid -or !$settle){return $null}
+    $receipt=$settle.Line.Substring($settle.Line.IndexOf('FLOUR_INPUT052_BUY_SETTLE ')+('FLOUR_INPUT052_BUY_SETTLE ').Length)|ConvertFrom-Json
+    $quoted=[int]$paid.Matches[0].Groups[1].Value
+    if($receipt.receiptKind -cne 'WindowBuy' -or $receipt.receiptTick -lt $start -or $receipt.receiptTick -gt $receipt.tick -or
+       $receipt.Units -ne 2 -or $receipt.Price -ne $quoted -or $receipt.quotedTotal -ne $quoted -or $quoted -notin 2..80 -or
+       $receipt.receipts -ne 1 -or $receipt.rawCallbacks -ne 1 -or $receipt.buyerPackQty -ne 2 -or $receipt.buyerPackStacks -ne 2 -or
+       $receipt.shelfBefore -ne [int]$paid.Matches[0].Groups[2].Value -or $receipt.shelfAfter -ne [int]$paid.Matches[0].Groups[3].Value -or
+       $receipt.shelfBefore-$receipt.shelfAfter -ne 2 -or
+       $receipt.exactReceipt -ne $true -or $receipt.exactBuyer -ne $true -or $receipt.exactSeller -ne $true -or
+       $receipt.exactStock -ne $true -or $receipt.exactPack -ne $true -or $receipt.exactVariant -ne $true -or
+       $receipt.unchangedOtherPack -ne $true -or $receipt.noRetry -ne $true){return $null}
+    $transit=Log 'FLOUR_INPUT052_TRANSIT \{'
+    if(!$transit){return $null}
+    $j=$transit.Line.Substring($transit.Line.IndexOf('FLOUR_INPUT052_TRANSIT ')+('FLOUR_INPUT052_TRANSIT ').Length)|ConvertFrom-Json
+    $v=$j.facts
+    if($j.trip -ne $trip -or $j.stage -ne 2 -or $j.stageTick -ne $receipt.tick -or $j.stageTick -lt $start -or $j.tick -lt $j.stageTick -or
+       $p.Tick -lt $j.tick -or $p.Tick-$j.tick -gt 360 -or $v.site -cne $fed -or "c:$($v.actor)" -cne $who -or
+       $v.actorInterior -cne '43.11:12-Newwworld-INGAME' -or $v.actorOutdoor -ne $false -or
+       $v.onSurface -ne $true -or $v.stand -ne $true -or $v.orderQueue -ne 0 -or
+       [Math]::Abs([double]$v.x-$p.X) -gt 3 -or [Math]::Abs([double]$v.y-$p.Y) -gt 3 -or [Math]::Abs([double]$v.z-$p.Z) -gt 3){
+        return $null
+    }
+    return $j
+}
+function Reach([string]$name,[double]$x,[double]$z,[double]$radius,[int]$steps,[string]$who,[double]$Y=0,[double]$Dy=0,[int]$PaidContactTrip=0){
     $p=Pos
     if($p.Id -cne $who){throw 'QA selection changed.'}
     $start=$p.Tick
@@ -305,6 +336,15 @@ function Reach([string]$name,[double]$x,[double]$z,[double]$radius,[int]$steps,[
             @{stage=$script:current.Name;leg=$name;actual=@($p.X,$p.Y,$p.Z);tick=$p.Tick}|ConvertTo-Json -Compress|
                Add-Content -LiteralPath (Join-Path $report 'arrivals.jsonl') -Encoding utf8NoBOM
             return
+        }
+        if($PaidContactTrip -gt 0){
+            $contact=Paid-VendorContact $p $who $PaidContactTrip $start $x $z $Y
+            if($contact){
+                @{stage=$script:current.Name;leg=$name;actual=@($p.X,$p.Y,$p.Z);tick=$p.Tick;
+                  kind='exact-native-paid-vendor-contact-not-waypoint';trip=$PaidContactTrip;nativePaidTick=$contact.stageTick}|
+                    ConvertTo-Json -Compress|Add-Content -LiteralPath (Join-Path $report 'arrivals.jsonl') -Encoding utf8NoBOM
+                return
+            }
         }
         $dead=Log 'dropped its move at tick (\d+): no path found'
         if($dead -and [long]$dead.Matches[0].Groups[1].Value -ge $start){throw "Actual ordinary $name path refused: $($dead.Line)"}
@@ -460,7 +500,7 @@ try{
         for($trip=1;$trip -le 5;$trip++){
             Reach "trip $trip bridge exterior" 53483.7 -94754.414 29 10 $who 1006.8246 18
             Reach "trip $trip vendor exterior" 53084.754 -95074.84 25 10 $who 990.858 18
-            Reach "trip $trip vendor interior" 53158.934 -95270.13 24 10 $who 1007.79956 12
+            Reach "trip $trip vendor interior" 53158.934 -95270.13 24 10 $who 1007.79956 12 -PaidContactTrip $trip
             $paid=Wait-Mark "FLOUR_INPUT052_PAID actor=1533661-rebirth\.mod vendor=43\.11:12-Newwworld-INGAME sku=1913-gamedata\.base trip=$trip/5 paid=(\d+) totalPaid=(\d+) sellerStock=\d+->\d+ carrier=0->2 packs=2 fed=$escaped .*oneNativeSale=True" 15
             $q=[int]$paid.Matches[0].Groups[1].Value
             $nativeTotal=[int]$paid.Matches[0].Groups[2].Value

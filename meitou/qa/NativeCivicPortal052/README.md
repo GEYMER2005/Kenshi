@@ -25,3 +25,5 @@ From this worktree, use the fixed hash-matching sources:
       -ObserverManifest "$old\meitou.json" -ObserverDll "$old\LebNativeFlourObserver052.dll" -PrepareOnly
 
 Only replace PrepareOnly with LaunchApproved during the exclusive QA slot. This authoring step syntax-checked the runner and built/packaged only the portal DLL; it did not execute either runner mode.
+
+Portal merchant-approach exception: the arbitrary interior waypoint still has its ordinary 24-unit radius. If the measured current-trip exact WindowBuy settled first and native trade stopped the player inside the exact bakery before that waypoint, the Portal diagnostic may record `exact-native-paid-vendor-contact-not-waypoint` instead. It requires the same clean receipt/stock/buyer/seller/bag reconciliation, exact live bakery-to-silo SKU and trip stage timestamp, same selected carrier plus on-surface native bakery interior and recent readback coordinates. The ordinary exit and subsequent walk commands are unchanged. This does not open doors, allow retries, skip exit travel, create a receipt, or change any other case.
