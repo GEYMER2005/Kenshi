@@ -69,12 +69,12 @@ function Listen{ @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAct
 function Log([string]$p){Select-String -LiteralPath $script:out -Pattern $p|Select-Object -Last 1}
 function Advance([int]$n){$null=Cmd "step $n";Start-Sleep -Milliseconds 140}
 function Pos {
-    $o=(Cmd 'observe --radius 1800').data;$a=@($o.squad)
-    if($o.squadCount -ne 1 -or $a.Count -ne 1 -or !$a[0].selected -or
+    $reply=Cmd 'observe --radius 1800';$o=$reply.data;$a=@($o.squad)
+    if($null -eq $reply.tick -or [long]$reply.tick -lt 0 -or $o.squadCount -ne 1 -or $a.Count -ne 1 -or !$a[0].selected -or
        $a[0].id -cnotmatch '^c:[0-9]+\.[0-9]+$' -or @($a[0].position).Count -ne 3){throw 'Exactly one selected QA player required.'}
     $v=@($a[0].position|% {[double]$_})
     if(@($v|Where-Object {![double]::IsFinite($_)}).Count){throw 'Invalid native player XYZ.'}
-    [pscustomobject]@{Id=[string]$a[0].id;X=$v[0];Y=$v[1];Z=$v[2];Tick=[long]$o.tick}
+    [pscustomobject]@{Id=[string]$a[0].id;X=$v[0];Y=$v[1];Z=$v[2];Tick=[long]$reply.tick}
 }
 function Gap($p,[double]$x,[double]$z){[Math]::Sqrt([Math]::Pow($p.X-$x,2)+[Math]::Pow($p.Z-$z,2))}
 function Guard {
@@ -91,7 +91,7 @@ function Wait-Mark([string]$re,[int]$steps,[int]$n=240){
     }
     throw "No bounded native marker: $re."
 }
-function Reach([string]$name,[double]$x,[double]$z,[double]$radius,[int]$steps,[string]$who,[double]$Y=0,[double]$Dy=0,[int]$PaidContactTrip=0){
+function Reach([string]$name,[double]$x,[double]$z,[double]$radius,[int]$steps,[string]$who,[double]$Y=0,[double]$Dy=0){
     $p=Pos
     if($p.Id -cne $who){throw 'QA selection changed.'}
     $start=$p.Tick
@@ -107,15 +107,6 @@ function Reach([string]$name,[double]$x,[double]$z,[double]$radius,[int]$steps,[
             @{stage=$script:current.Name;leg=$name;actual=@($p.X,$p.Y,$p.Z);tick=$p.Tick}|ConvertTo-Json -Compress|
                Add-Content -LiteralPath (Join-Path $report 'arrivals.jsonl') -Encoding utf8NoBOM
             return
-        }
-        if($PaidContactTrip -gt 0){
-            $contact=Paid-VendorContact $p $who $PaidContactTrip $start $x $z $Y
-            if($contact){
-                @{stage=$script:current.Name;leg=$name;actual=@($p.X,$p.Y,$p.Z);tick=$p.Tick;
-                  kind='exact-native-paid-vendor-contact-not-waypoint';trip=$PaidContactTrip;nativePaidTick=$contact.stageTick}|
-                    ConvertTo-Json -Compress|Add-Content -LiteralPath (Join-Path $report 'arrivals.jsonl') -Encoding utf8NoBOM
-                return
-            }
         }
         $dead=Log 'dropped its move at tick (\d+): no path found'
         if($dead -and [long]$dead.Matches[0].Groups[1].Value -ge $start){throw "Actual ordinary $name path refused: $($dead.Line)"}
@@ -159,51 +150,7 @@ function Start-Stage($stage){
     }while($true)
     if(!(Log '1 enabled, 1 loaded, 0 problems') -or !(Log '1 code mod\(s\) enabled') -or
        !(Log 'mod\s+leb-flour-input-052-qa: loaded from') -or !(@(Listen).Count) -or
-       @((Listen)|Where-Object {function Start-Stage($stage){
-    if(!$LaunchApproved -or $PrepareOnly){throw "Native client launch forbidden without explicit LaunchApproved and PrepareOnly off."}
-    Assert-LEB052DLabIdle $dLabLease
-    if(@(Listen).Count){throw "D QA loopback port $Port already in use; no other processes are touched."}
-    $script:current=$stage
-    $env:KENSHI_PATH=$stage.Game;$env:MEITOU_DATA_DIR=$stage.Profile;$env:MEITOU_LOG_NAME="flour-$($stage.Name).log"
-    $env:LEB052_FLOUR_INPUT_OPT='QA-FLOUR-PAID-WHEAT10'
-    $env:LEB052_FLOUR_INPUT_PHASE=if($stage.Name -ceq 'cargo-warm'){'warm'}else{'cargo-cold'}
-    $env:LEB052_FLOUR_INPUT_CARGO_CUT='PAID-TRIP1-EXTERIOR-NEVER-PUT'
-    $env:LEB052_CIVIC_LAB_ROOT=$lab
-    $env:LEB052_FLOUR_INPUT_BUY_PLAN='5x2'
-    $script:out=Join-Path $stage.Run 'stdout.txt';$err=Join-Path $stage.Run 'stderr.txt'
-    $script:responses=Join-Path $stage.Run 'control.jsonl'
-    $args=@('--no-gpu','--action-log','off','--control-port',"$Port",
-        '--mods-cfg',('"{0}"' -f $stage.Config),'--quit-after','1800')
-    if($stage.Name -ceq 'seed'){$args+=@('--new-game','"Empire Citizen"')}
-    else{$args+=@('--load',('"{0}"' -f $stage.Slot))}
-    $script:owned=Start-Process -FilePath $stage.Exe -WorkingDirectory $stage.Profile -ArgumentList $args -WindowStyle Hidden -RedirectStandardOutput $script:out -RedirectStandardError $err -PassThru
-    $script:owned.PriorityClass=[Diagnostics.ProcessPriorityClass]::Idle
-    $script:owned.ProcessorAffinity=[IntPtr]$lim
-    if($script:owned.PriorityClass -ne [Diagnostics.ProcessPriorityClass]::Idle -or [long]$script:owned.ProcessorAffinity -ne $lim){
-        throw 'D QA process failed Idle/two-CPU restrictions.'
-    }
-    $until=[DateTime]::UtcNow.AddSeconds(210)
-    do{
-        if($script:owned.HasExited -or [DateTime]::UtcNow -gt $until){throw "$($stage.Name) world did not boot."}
-        if((Test-Path -LiteralPath $script:out) -and (Log 'no-gpu\s+world ready')){break}
-        Start-Sleep -Milliseconds 250
-    }while($true)
-    $count=if($CohortOnly){1}elseif($PortalDiagnostic){4}else{3}
-    if(!(Log "$count enabled, $count loaded, 0 problems") -or !(Log "$count code mod\(s\) enabled") -or
-       !(@(Listen).Count) -or @((Listen)|Where-Object {$_.OwningProcess -ne $script:owned.Id}).Count){
-        throw 'Unexpected D QA mod count or loopback process identity.'
-    }
-    $loadedIds=if($CohortOnly){@($om.id)}else{@($ids['leb-flour-input-052-qa'],$ids['autonomy'],$om.id)}
-    foreach($id in $loadedIds){
-        if(!(Log ('mod\s+'+[regex]::Escape($id)+': loaded from'))){throw "Expected exact loaded module missing: $id"}
-    }
-    if($PortalDiagnostic -and !(Log ('mod\s+'+$portalId+': loaded from'))){throw "Exact portal observer not loaded."}
-    $script:tcp=[Net.Sockets.TcpClient]::new('127.0.0.1',$Port)
-    $stream=$script:tcp.GetStream();$stream.ReadTimeout=45000
-    $script:writer=[IO.StreamWriter]::new($stream);$script:writer.AutoFlush=$true
-    $script:reader=[IO.StreamReader]::new($stream)
-    $null=Cmd 'speed 0'
-}.OwningProcess -ne $script:owned.Id}).Count){throw 'Unexpected mod count or loopback identity.'}
+       @((Listen)|Where-Object {$_.OwningProcess -ne $script:owned.Id}).Count){throw 'Unexpected mod count or loopback identity.'}
     $script:tcp=[Net.Sockets.TcpClient]::new('127.0.0.1',$Port)
     $stream=$script:tcp.GetStream();$stream.ReadTimeout=45000
     $script:writer=[IO.StreamWriter]::new($stream);$script:writer.AutoFlush=$true

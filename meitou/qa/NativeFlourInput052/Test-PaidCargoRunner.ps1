@@ -28,3 +28,19 @@ try{
 }finally{
     if(Test-Path -LiteralPath $script:responses){Remove-Item -LiteralPath $script:responses}
 }
+
+
+# Native observe supplies game tick on the envelope, not in the data object.
+$nodes=$a.FindAll({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Start-Stage'},$true)
+if($nodes.Count -ne 1){throw 'Duplicate native startup function'}
+. ([scriptblock]::Create($a.Find({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Pos'},$true).Extent.Text))
+$script:mockTick=3120
+function Cmd([string]$line){
+    if($line -cne 'observe --radius 1800'){throw 'unexpected command'}
+    @{tick=$script:mockTick;data=@{squadCount=1;squad=@(@{id='c:0.0';selected=$true;position=@(1.0,2.0,3.0)})}}
+}
+$x=Pos
+if($x.Tick -ne 3120 -or $x.Id -cne 'c:0.0'){throw 'Native envelope tick join failed'}
+$script:mockTick=$null
+Reject {Pos} 'Exactly one selected QA player required'
+'PASS: observed clock uses exact native response envelope and refuses a missing tick'
