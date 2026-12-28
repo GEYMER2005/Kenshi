@@ -11,6 +11,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using Meitou.Data.Fcs;
 using Meitou.Data.World;
+using Meitou.Data.Save;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Construction;
@@ -117,8 +118,11 @@ public sealed class NativeFlourInput052 : IMod
             if(Env("CARGO_CUT")!="PAID-TRIP1-EXTERIOR-NEVER-PUT"||!Plain(folder)||!Plain(cold)||
                !Sha(Path.Combine(cold,"quick.save"),Env("COLD_SHA256"))||
                Env("CARGO_SHA256") is not {} cargo||!Regex.IsMatch(cargo,@"^[A-F0-9]{64}$")||
+               Env("DISK_CARGO_SHA256") is not {} diskDigest||!Regex.IsMatch(diskDigest,@"^[A-F0-9]{64}$")||
                Env("OTHER_SHA256") is not {} other||!Regex.IsMatch(other,@"^[A-F0-9]{64}$")||
                !long.TryParse(Env("COLD_PURSE"),NumberStyles.None,CultureInfo.InvariantCulture,out long purse))return;
+            if(!DiskCargo(cold,diskDigest)){ctx.Log("FLOUR_INPUT052_CARGO_DISK pass=False disk actor, slots or variant mismatch");return;}
+            ctx.Log("FLOUR_INPUT052_CARGO_DISK pass=True native records matched");
             ctx.AddSystem("leb052-paid-cargo-cold",_=>new ColdCargo(ctx.Log,cold,cargo,other,purse),SystemAnchor.End);
             return;
         }
@@ -319,6 +323,41 @@ public sealed class NativeFlourInput052 : IMod
     static string CargoDigest(string text)=>Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
     static string Cargo(ItemInstance[] goods)=>CargoDigest(string.Join("\n",goods.Select(x=>JsonSerializer.Serialize(new{Variant=Finger(x),
         x.Section,x.X,x.Y,x.Quantity})).OrderBy(x=>x,StringComparer.Ordinal)));
+
+    static string PersistedRow(string record,string? material,string? company,string? colour,string? modTag,int level,
+        float quality,string? crafter,string? clan,string? players,string? uniform,int function,
+        string section,int x,int y,int quantity,float charges)=>
+        JsonSerializer.Serialize(new{record,material=material??"",company=company??"",colour=colour??"",modTag=modTag??"",
+            level,quality,crafter=crafter??"",clan=clan??"",players=players??"",uniform=uniform??"",function,section,x,y,quantity,charges});
+    static string DiskDigest(IEnumerable<string> rows)=>CargoDigest(string.Join("\n",rows.OrderBy(x=>x,StringComparer.Ordinal)));
+    static string DiskProjection(ItemInstance[] rows)=>DiskDigest(rows.Select(x=>PersistedRow(x.Record,x.MaterialId,x.CompanyId,x.ColourId,
+        x.ModTag,x.Level,x.Quality,x.Crafter,x.CrafterClan,x.CrafterPlayers,x.Uniform,(int)x.ItemFunction,x.Section,x.X,x.Y,x.Quantity,x.Charges)));
+    static bool DiskCargo(string slot,string expected)
+    {
+        try
+        {
+            foreach(var dir in Directory.EnumerateDirectories(slot))
+            {
+                if(!Plain(dir)||Directory.EnumerateDirectories(dir).Any())return false;
+                if(Directory.EnumerateFiles(dir).Any(f=>(File.GetAttributes(f)&FileAttributes.ReparsePoint)!=0))return false;
+            }
+            if(Directory.EnumerateFiles(slot).Any(f=>(File.GetAttributes(f)&FileAttributes.ReparsePoint)!=0))return false;
+            var disk=SaveGame.Load(slot);
+            if(disk.Problems.Count!=0||disk.RejectedFiles.Count!=0||
+               disk.Platoons.Where(p=>p.FactionId=="204-gamedata.base").Take(2).ToArray() is not [var squad]||
+               squad.Characters is not [var actor]||actor.RecordId!=Actor||actor.OwnerFactionId!=squad.FactionId||
+               squad.File is not {} file||actor.Inventory is not {} inv||!Finite(actor.Position)||
+               Vector2.Distance(Flat(actor.Position),new Vector2(53084.754f,-95074.84f))>27)return false;
+            var rows=SaveInventory.Read(file,inv).Where(x=>x.BaseId==Wheat).ToArray();
+            if(rows.Length!=2||rows.Any(x=>x.Quantity!=1||x.Death||x.Unique||x.Lock is not null||
+               !string.IsNullOrEmpty(x.StolenFrom)||x.Contents is {Count:>0}||x.Charges!=1)||
+               rows.Select(x=>(x.Section,x.X,x.Y)).Distinct().Count()!=2)return false;
+            return DiskDigest(rows.Select(x=>PersistedRow(x.BaseId,x.MaterialId,x.CompanyId,x.ColourId,x.ModTag,x.Level,x.Quality,
+                x.Crafter,x.CrafterClan,x.CrafterPlayers,x.Uniform,x.ItemFunction,x.Section,x.X,x.Y,x.Quantity,x.Charges)))==expected;
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {return false;}
+    }
 
     sealed class ColdCargo(Action<string> log,string save,string cargo,string other,long purse):IWorldReady
     {
@@ -608,7 +647,7 @@ public sealed class NativeFlourInput052 : IMod
                        w.Characters.Cold(i)?.OrderQueue.Count!=0)return;
                     log("FLOUR_INPUT052_CARGO_CUT "+JsonSerializer.Serialize(new{tick=w.Tick,actor=carrier.ToString(),
                         record=Actor,sku=Wheat,units=2,purse=postBuyMoney,paid=quoted,puts=0,
-                        cargo=Cargo(goods),other=CargoDigest(Pack(bag)),x=here.X,y=here.Y,z=here.Z,terminalWithoutPut=true}));
+                        cargo=Cargo(goods),disk=DiskProjection(goods),other=CargoDigest(Pack(bag)),x=here.X,y=here.Y,z=here.Z,terminalWithoutPut=true}));
                     End("pass=True isolated paid cargo cut; no save or machine deposit by probe");
                     return;
                 }
