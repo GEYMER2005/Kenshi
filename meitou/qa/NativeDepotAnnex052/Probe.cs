@@ -28,7 +28,8 @@ public sealed class NativeDepotAnnex052 : IMod
 
     public void Initialize(ModContext ctx)
     {
-        if(Environment.GetEnvironmentVariable("LEB052_DEPOT_ANNEX_QA")!="read"||
+        string? mode=Environment.GetEnvironmentVariable("LEB052_DEPOT_ANNEX_QA");
+        if(mode is not ("read" or "prepare-read")||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} raw||!Path.IsPathFullyQualified(raw))return;
         var profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
         var parent=Path.GetDirectoryName(profile);
@@ -36,11 +37,51 @@ public sealed class NativeDepotAnnex052 : IMod
         if(parent is null||!string.Equals(Path.GetDirectoryName(parent),local,StringComparison.OrdinalIgnoreCase)||
            !Path.GetFileName(parent).StartsWith("Kenshi-DepotAnnex052-Run-",StringComparison.Ordinal)||
            Path.GetFileName(profile)!="profile"||!Plain(parent)||!Plain(profile))return;
-        string folder=Path.Combine(profile,"save"),save=Path.Combine(folder,"Bridge-QA-DepotAnnex052"),quick=Path.Combine(save,"quick.save");
+        string folder=Path.Combine(profile,"save");
+        string slot=mode=="prepare-read"?"Bridge-QA-AnnexBootstrap052":"Bridge-QA-DepotAnnex052";
+        string save=Path.Combine(folder,slot),quick=Path.Combine(save,"quick.save");
         if(!Plain(folder)||!Plain(save)||!File.Exists(quick)||(File.GetAttributes(quick)&FileAttributes.ReparsePoint)!=0)return;
-        ctx.AddSystem("leb052-native-depot-annex-read",_=>new Probe(ctx.Log,save),SystemAnchor.End);
+        if(mode=="prepare-read")
+            ctx.AddSystem("leb052-native-depot-annex-prepare-read",_=>new Prepare(ctx.Log,save),SystemAnchor.End);
+        else ctx.AddSystem("leb052-native-depot-annex-read",_=>new Probe(ctx.Log,save),SystemAnchor.End);
     }
 
+    // Does not open/write the bootstrap archive. Observe native zone registration after reloading it.
+    sealed class Prepare(Action<string> log,string save):ITickSystem,IWorldReady
+    {
+        bool enabled,terminal;
+        string? previous;
+        long next;
+        public void Ready(World w,bool fromSave)=>enabled=fromSave&&w.Settings.Server is null&&w.Players.Seats.Count==1&&
+            string.Equals(w.Start.SaveFolder,save,StringComparison.OrdinalIgnoreCase);
+        public void SlowWorld(World w)
+        {
+            if(!enabled||terminal||w.Tick<next||w.Settings.Server is not null||w.Players.Seats.Count!=1||
+                !string.Equals(w.Start.SaveFolder,save,StringComparison.OrdinalIgnoreCase))return;
+            next=w.Tick+120;
+            var z=new ZoneCoordinate(44,11);
+            bool active=w.ActiveZones?.Contains(z)==true, loaded=w.LoadedZones?.Contains(z)==true;
+            bool requested=w.RequestedZones?.Contains(z)==true, visited=w.VisitedZones.Contains(z);
+            string flags=$"zone={z} active={active} loaded={loaded} requested={requested} visited={visited}";
+            if(flags!=previous){log($"ANNEX052_BOOT_ZONE tick={w.Tick} "+flags);previous=flags;}
+            if(w.Tick>16500){terminal=true;log("ANNEX052_BOOT_END pass=False "+flags+" readOnly=True");return;}
+            if(!active||!loaded||!requested||!visited||w.SystemOf<PopulationSystem>()?.Data is not {} pd||
+               pd.Sites.Where(t=>t.InstanceId==Town).Take(2).ToArray() is not [{ } town]||
+               town.Buildings.Where(h=>(Alias(h.Key)||Alias(h.RuntimeKey))&&h.BuildingId==ParentRecord).Take(2).ToArray() is not [{ } exact])return;
+            int owner=pd.FactionOfSite(town.Index);
+            if(owner<0||owner==w.Player.Faction||pd.FactionId(owner)!=Owner||pd.LevelOwnerOf(exact,owner)!=owner||
+               exact.InteriorLayout!=Layout||exact.IsShop||w.Fixtures.IsDestroyed(exact)||!string.IsNullOrEmpty(exact.ResidentsTemplate))return;
+            var actors=w.Squads.All.SelectMany(s=>s.Members).Distinct().Where(id=>
+                w.Characters.TryResolveNext(id,out var i)&&w.Characters.Cold(i) is {IsPlayer:true,Medical:{Dead:false}}).Take(2).ToArray();
+            if(actors is not [{ } actor]||!w.Characters.TryResolveNext(actor,out var ix)||w.Characters.Cold(ix)?.RecordId!=Actor)return;
+            var p=w.Characters.Next[ix].Position;
+            if(!Finite(p)||WorldLayout.ZoneOf(p.X,p.Z)!=z||Vector2.Distance(new(p.X,p.Z),new(55400,-94710))>30||
+               !string.IsNullOrEmpty(w.Walkability.InteriorNear(p,1f))||w.Walkability.AwaitsMesh(p.X,p.Z)||
+               !w.Walkability.IsOnSurface(p.X,p.Z,p.Y))return;
+            terminal=true;
+            log($"ANNEX052_BOOT_READY {flags} actor={XYZ(p)} outdoor=True owner={owner} layout=LEB-QA-Depot readOnly=True");
+        }
+    }
     sealed class Probe(Action<string> log,string save):ITickSystem,IWorldReady
     {
         bool enabled,terminal,diskRead,reportedGrid,reportedNav;
@@ -58,7 +99,8 @@ public sealed class NativeDepotAnnex052 : IMod
                 if(!diskRead)
                 {
                     var disk=SaveGame.Load(save).Zones.Values.SingleOrDefault(z=>z.Coordinate.ToString()==Zone);
-                    if(disk?.BuildingList?.Instances.Where(i=>i.Id==Parent&&i.Target==ParentRecord&&i.States.Contains(State)&&
+                    if(disk is null){End("pass=False exact native zone archive 44.11 absent; use visited bootstrap preflight");return;}
+                    if(disk.BuildingList?.Instances.Where(i=>i.Id==Parent&&i.Target==ParentRecord&&i.States.Contains(State)&&
                         i.Position.X==55400&&i.Position.Z==-94880).Take(2).ToArray() is not [{ }]||
                        disk.File.Records.Where(r=>r.RecordType==FcsRecordType.GamestateBuilding&&r.StringId==State).Take(2).ToArray() is not [{ } record]||
                        record.Strings.GetValueOrDefault("owner faction ID")!=Owner||record.Strings.GetValueOrDefault("interior layout name")!=Layout||
