@@ -14,6 +14,7 @@ using Meitou.Data.World;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Construction;
+using Meitou.Simulation.Carrying;
 using Meitou.Simulation.Items;
 using Meitou.Simulation.Movement;
 using Meitou.Simulation.Population;
@@ -113,7 +114,7 @@ public sealed class NativeFlourInput052 : IMod
         if(phase=="seed")
         {
             if(Directory.Exists(save)||File.Exists(save))return;
-            ctx.AddSystem("leb052-flour-empty-seed",_=>new Seed(ctx.Log,save),SystemAnchor.End);
+            ctx.AddSystem("leb052-flour-empty-seed",_=>new Seed(ctx.Log,save,Env("NEAR_COHORT")=="exact-sho-outdoor-54021"),SystemAnchor.End);
             return;
         }
         string? fed=Env("FED"),empty=Env("EMPTY"),digest=Env("SEED_SHA256");
@@ -162,15 +163,19 @@ public sealed class NativeFlourInput052 : IMod
     }
     static bool Empty(Machine m)=>m.Inputs[0].Count==0&&m.Inputs[0].Level==0&&m.Output!.Count==0&&m.Operators==0;
 
-    static Vector3[] Plots(World w,Vector3 from,Vector3 city)
+    static Vector3[] Plots(World w,Vector3 origin,Vector3 city,Vector3[]? candidates=null,Vector3? preselected=null)
     {
         var result=new List<Vector3>(2);
-        foreach(float radius in new[]{86f,110f,140f,165f,194f,218f})
-        for(int j=0;j<12;j++)
+        if(preselected is {} first)result.Add(first);
+        var regular=from radius in new[]{86f,110f,140f,165f,194f,218f}
+                    from j in Enumerable.Range(0,12)
+                    let angle=j*MathF.PI/6
+                    select origin+radius*new Vector3(MathF.Cos(angle),0,MathF.Sin(angle));
+        foreach(var aimed in candidates??regular.ToArray())
         {
-            float angle=j*MathF.PI/6;
-            if(!WalkableSpots.Nearest(w.Walkability,Flat(from)+radius*new Vector2(MathF.Cos(angle),MathF.Sin(angle)),out var point,14)||
-               WalkableSpots.GroundLevel(w.Walkability,point) is not {} y||MathF.Abs(y-from.Y)>10||
+
+            if(!WalkableSpots.Nearest(w.Walkability,Flat(aimed),out var point,14)||
+               WalkableSpots.GroundLevel(w.Walkability,point) is not {} y||MathF.Abs(y-aimed.Y)>10||
                Vector2.DistanceSquared(point,Flat(city))>620*620||w.ActiveZones?.Contains(WorldLayout.ZoneOf(point.X,point.Y))!=true||
                w.Buildings.All.Any(b=>Vector2.DistanceSquared(Flat(b.Position),point)<75*75)||
                result.Any(b=>Vector2.DistanceSquared(Flat(b),point)<100*100))continue;
@@ -183,31 +188,82 @@ public sealed class NativeFlourInput052 : IMod
                 if(!w.Walkability.TryStand(q.X,q.Y,y,out float h)||MathF.Abs(h-y)>8||!Outdoor(w,new(q.X,h,q.Y))){clear=false;break;}
             }
             if(!clear)continue;
-            var route=w.Walkability.FindPath(from,target);
+            var route=w.Walkability.FindPath(origin,target);
             if(!route.Found||route.Unreachable||route.IsProvisional||route.Points.Count==0||Vector3.Distance(route.Points[^1],target)>3f)continue;
             result.Add(target);
-            if(result.Count==2)return result.ToArray();
+            if(candidates is not null||result.Count==2)return result.ToArray();
         }
         return [];
     }
 
-    sealed class Seed(Action<string> log,string save):ITickSystem,IWorldReady
+    static bool PathTo(World w,Vector3 from,Vector3 target)
+    {
+        var path=w.Walkability.FindPath(from,target);
+        return path.Found&&!path.Unreachable&&!path.IsProvisional&&path.Points.Count!=0&&Vector3.Distance(path.Points[^1],target)<=3;
+    }
+
+    static (CharacterId Id,Vector3 At) NativeWitness(World w,int owner)
+    {
+        var c=w.Characters;
+        for(int i=0;i<c.HighWater;i++)
+        {
+            if(c.Cold(i) is not {RecordId:"54021-rebirth.mod",IsPlayer:false,InCombat:false,Fleeing:false,IsImprisoned:false,
+                   Medical:{Dead:false,Incapacitated:false},Inventory:{},Jobs.Count:0} npc||
+               npc.Faction!=owner||npc.Age<0.9f||npc.OrderQueue.Count!=0||npc.Operating||
+               npc.Running?.Row.ToString()!="StayInHome"||!npc.Carrying.IsNone||!npc.CarriedBy.IsNone||CarrySystem.Asleep(c,i)||
+               w.Squads.Find(npc.SquadId) is not {Shop:null} team||team.Ai?.Contract is not null||
+               team.Faction!=owner||!team.Members.Contains(c.IdOf(i))||!c.IsAlive(c.IdOf(i))||
+               !c.TryResolveNext(c.IdOf(i),out int slot)||slot!=i)continue;
+            var at=c.Next[i].Position;
+            if(Vector3.Distance(at,new(53607.20f,1034.24f,-94896.97f))<=90&&
+               w.ActiveZones?.Contains(WorldLayout.ZoneOf(at.X,at.Z))==true&&Outdoor(w,at)&&
+               string.IsNullOrEmpty(w.Walkability.InteriorNear(at,8)))return(c.IdOf(i),at);
+        }
+        return(CharacterId.None,default);
+    }
+
+    sealed class Seed(Action<string> log,string save,bool nearCohort):ITickSystem,IWorldReady
     {
         bool enabled,terminal;
         long next;
+        string latest="no exact town or observer";
         public void Ready(World w,bool fromSave)=>enabled=!fromSave&&Local(w)&&string.IsNullOrEmpty(w.Start.SaveFolder)&&!Directory.Exists(save);
         void Fail(string s){terminal=true;log("FLOUR_INPUT052_SEED_END pass=False "+s);}
         public void SlowWorld(World w)
         {
             if(!enabled||terminal||!Local(w)||w.Tick<600||w.Tick<next)return;
             next=w.Tick+300;
-            if(w.Tick>9500){Fail("no safe exact empty silo pair plot");return;}
+            if(w.Tick>9500){Fail("no safe exact empty silo pair plot; last="+latest);return;}
             if(!NativeTown(w,out _,out var town,out int owner)||!Selected(w,out _,out int i,out _)||
                w.SystemOf<ConstructionSystem>() is not {} construction||construction.Data(Silo) is null||
                w.SystemOf<ProductionSystem>() is not {} power)return;
             var from=w.Characters.Next[i].Position;
             if(!Outdoor(w,from)||Vector2.Distance(Flat(from),Flat(town.Position))>580)return;
-            var plots=Plots(w,from,town.Position);
+            Vector3[] plots;
+            var witness=NativeWitness(w,owner);
+            if(nearCohort)
+            {
+                if(witness.Id.IsNone){latest="no exact eligible local native 54021 exterior civilian";return;}
+                latest="candidate seen; no bounded safe outdoor plot/bridge route";
+                Vector3 bridge=new(53483.7f,1006.8246f,-94754.414f);
+                var targets=(from x in new[]{53638f,53627f,53616f}
+                             from z in new[]{-94847f,-94862f,-94877f,-94892f}
+                             select new Vector3(x,1034,z)).ToArray();
+                plots=[];
+                foreach(var target in targets)
+                {
+                    if(Plots(w,from,town.Position,[target]) is not [var fedPlot])continue;
+                    if(Vector3.Distance(witness.At,fedPlot)>250||MathF.Abs(witness.At.Y-fedPlot.Y)>20||
+                       !string.Equals(w.Walkability.InteriorNear(witness.At,8),w.Walkability.InteriorNear(fedPlot,8),StringComparison.Ordinal)||
+                       !PathTo(w,witness.At,fedPlot)||!w.Walkability.TryStand(bridge.X,bridge.Z,bridge.Y,out float height)||MathF.Abs(height-bridge.Y)>8||
+                       !w.Walkability.TryStand(fedPlot.X+26,fedPlot.Z,fedPlot.Y,out float approachY)||MathF.Abs(approachY-fedPlot.Y)>8||
+                       !PathTo(w,new(bridge.X,height,bridge.Z),new(fedPlot.X+26,approachY,fedPlot.Z)))continue;
+                    latest="candidate and fed plot resolved; no separated empty twin plot";
+                    plots=Plots(w,from,town.Position,preselected:fedPlot);
+                    if(plots.Length==2)break;
+                }
+            }
+            else plots=Plots(w,from,town.Position);
             if(plots.Length!=2)return;
             var before=w.Buildings.All.Select(b=>b.Id).ToHashSet(StringComparer.Ordinal);
             terminal=true; // Never attempt another construction after this one bounded QA placement.
@@ -217,6 +273,13 @@ public sealed class NativeFlourInput052 : IMod
             var sites=plots.Select(p=>added.SingleOrDefault(b=>Vector3.Distance(b.Position,p)<=5)).ToArray();
             if(sites[0] is not {} a||sites[1] is not {} b||a.Id==b.Id||!Exact(w,a,town,owner)||!Exact(w,b,town,owner))
             {Fail("native town ownership/position did not match");return;}
+            if(nearCohort)
+            {
+                if(!Outdoor(w,a.Position)||Vector3.Distance(witness.At,a.Position)>250||MathF.Abs(witness.At.Y-a.Position.Y)>20||
+                   !string.Equals(w.Walkability.InteriorNear(witness.At,8),w.Walkability.InteriorNear(a.Position,8),StringComparison.Ordinal))
+                {Fail("native civilian geometry no longer matches placed station");return;}
+                log(FormattableString.Invariant($"FLOUR_INPUT052_NEAR_COHORT tick={w.Tick} candidate={witness.Id} record=54021-rebirth.mod candidateX={witness.At.X:R} candidateY={witness.At.Y:R} candidateZ={witness.At.Z:R} fed={a.Id} distance={Vector3.Distance(witness.At,a.Position):F2} noWorkerAssignment=True"));
+            }
             var fed=power.Ensure(w,a);var empty=power.Ensure(w,b);
             if(!Recipe(fed)||!Recipe(empty)||!Empty(fed!)||!Empty(empty!)||Claims(w,a.Id)!=0||Claims(w,b.Id)!=0)
             {Fail("new test silos do not certify empty no-power native batch and no jobs");return;}

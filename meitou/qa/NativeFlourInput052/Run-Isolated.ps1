@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory)][string]$ObserverManifest,
     [Parameter(Mandatory)][string]$ObserverDll,
     [ValidateRange(35000,49000)][int]$Port=38458,
-    [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$UseVerifiedSeed,[switch]$CohortOnly,[ValidateRange(1,2)][int]$CohortReports=1
+    [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$UseVerifiedSeed,[switch]$NearCohortSeed,[switch]$CohortOnly,[ValidateRange(1,2)][int]$CohortReports=1
 )
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
@@ -15,6 +15,7 @@ $lab='D:\Kenshi-LEB-Test'
 $sourceGame=Join-Path $lab 'game'
 $sourceClient=Join-Path $lab 'client\0.52.0'
 if($PrepareOnly -eq $LaunchApproved){throw 'Use exactly one of PrepareOnly or LaunchApproved.'}
+if($NearCohortSeed -and ($UseVerifiedSeed -or $CohortOnly)){throw "NearCohortSeed requires a fresh paired setup, not an archived seed or census."}
 function Plain([string]$path){
     $f=Get-Item -LiteralPath $path -Force
     if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Reparse point not permitted: $path"}
@@ -181,6 +182,7 @@ function Start-Stage($stage){
     $script:current=$stage
     $env:KENSHI_PATH=$stage.Game;$env:MEITOU_DATA_DIR=$stage.Profile;$env:MEITOU_LOG_NAME="flour-$($stage.Name).log"
     $env:LEB052_FLOUR_CENSUS_ONLY=if($CohortOnly){"exact-cold-cohort"}else{$null}
+    $env:LEB052_FLOUR_INPUT_NEAR_COHORT=if($NearCohortSeed -and $stage.Name -ceq "seed"){"exact-sho-outdoor-54021"}else{$null}
     $env:LEB052_FLOUR_INPUT_OPT='QA-FLOUR-PAID-WHEAT10'
     $env:LEB052_FLOUR_INPUT_PHASE=if($stage.Name -ceq 'seed'){'seed'}else{'warm'}
     $env:LEB052_FLOUR_OBSERVE=if($stage.Name -ceq 'seed'){$null}else{$stage.Name}
@@ -274,7 +276,7 @@ function Clean-Exit {
     if(!$script:owned.WaitForExit(30000) -or $script:owned.ExitCode -ne 0){throw 'Exact isolated test did not exit cleanly.'}
     $script:tcp.Dispose();$script:tcp=$null;$script:owned=$null
 }
-$keys=@('KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_FLOUR_CENSUS_ONLY','LEB052_CIVIC_LAB_ROOT','LEB052_FLOUR_OBSERVE','LEB052_FLOUR_INPUT_PHASE',
+$keys=@('KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_FLOUR_INPUT_NEAR_COHORT','LEB052_FLOUR_CENSUS_ONLY','LEB052_CIVIC_LAB_ROOT','LEB052_FLOUR_OBSERVE','LEB052_FLOUR_INPUT_PHASE',
    'LEB052_FLOUR_INPUT_OPT','LEB052_FLOUR_INPUT_FED','LEB052_FLOUR_INPUT_EMPTY','LEB052_FLOUR_INPUT_SEED_SHA256','LEB052_FLOUR_INPUT_BUY_PLAN')
 $old=@{};foreach($k in $keys){$old[$k]=[Environment]::GetEnvironmentVariable($k)}
 $lock=[Threading.Mutex]::new($false,'Local\KenshiLEBDFlour052Exclusive')
@@ -311,7 +313,10 @@ try{
         if($PrepareOnly){'PREPARED isolated D seed shell with audited lab-only asset junctions; no executable launched.';return}
         Start-Stage $seed
         $null=Pos
-        $pm=Wait-Mark ('FLOUR_INPUT052_SEED_END pass=True town=155-rebirth-INGAME owner=\d+ fed=([A-Za-z0-9.:-]+) empty=([A-Za-z0-9.:-]+) fedX=([-+0-9.Ee]+) fedY=([-+0-9.Ee]+) fedZ=([-+0-9.Ee]+) .* input=0/0 output=0/0 jobs=0/0 debugEmptyGeometryOnly=True noEnergy=True') 35
+        $pm=Wait-Mark ('FLOUR_INPUT052_SEED_END pass=True town=155-rebirth-INGAME owner=\d+ fed=([A-Za-z0-9.:-]+) empty=([A-Za-z0-9.:-]+) fedX=([-+0-9.Ee]+) fedY=([-+0-9.Ee]+) fedZ=([-+0-9.Ee]+) .* input=0/0 output=0/0 jobs=0/0 debugEmptyGeometryOnly=True noEnergy=True') 44
+        if($NearCohortSeed -and !(Log 'FLOUR_INPUT052_NEAR_COHORT .*record=54021-rebirth.mod .*noWorkerAssignment=True')){
+            throw 'No exact living civilian/native route witness for fresh QA silo seed.'
+        }
         if(Test-Path -LiteralPath $seed.Slot){throw 'Seed already exists.'}
         $null=Cmd 'quicksave Bridge-QA-FlourInput052'
         $until=[DateTime]::UtcNow.AddSeconds(50)

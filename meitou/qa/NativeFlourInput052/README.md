@@ -126,3 +126,14 @@ starts a client. No InputPackage or AutonomyPackage should be provided. The
 runner mounts one observer mod only, allows pause/step/quit only, checks the
 virgin pair marker, and verifies both donor and copied save are unchanged. This
 is a census, not proof of purchases, production, or an assigned worker.
+
+### Nearby-cohort fresh seed
+
+Use the NearCohort input package and add `-NearCohortSeed` to the regular
+paired run, omitting `-UseVerifiedSeed`. It requires an actual awake exterior
+civilian matching the native scope near the previously witnessed Sho-Battai
+location, twelve bounded approximate plots checked against actual native
+navigation and prior clearance guards, and the same exact bridge-to-east-rim
+approach as the subsequent ordinary trips. No NPC action is issued. The staged
+station remains geometry only; fresh seed evidence never predicts eligibility
+after cold reload/paid handoff. No placement/Save As when a required guard fails.
