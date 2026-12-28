@@ -195,7 +195,7 @@ try {
     $initial=@(SlotFingerprint)
     Start-Stage 'cold'
     for($n=0;$n -lt 55 -and !(Log 'ANNEX052_EMPTY_NAV |ANNEX052_END ');$n++){Advance 300}
-    $empty=@((Select-String -LiteralPath $script:out -SimpleMatch 'ANNEX052_EMPTY ').Line)
+    $empty=@(Select-String -LiteralPath $script:out -Pattern 'ANNEX052_EMPTY town=18205206-LEBAuthoredDepot052QA-INGAME parent=\S+ state=\S+ owner=[0-9]+ fixture=44\.11:18205201-LEBAuthoredDepot052QA-INGAME/0 containerRecord=654-gamedata.base .* empty=True diskEmpty=True exactNativeGrid=True homeRefs=0 shopRefs=0$' | ForEach-Object Line)
     $route=@(Select-String -LiteralPath $script:out -Pattern ('ANNEX052_EMPTY_NAV town=18205206-LEBAuthoredDepot052QA-INGAME owner=[0-9]+ fixture=44\.11:18205201-LEBAuthoredDepot052QA-INGAME/0 containerRecord=654-gamedata.base empty=True door=\S+ doorMotion=\S+ locked=False outside=(?<x>-?[0-9.]+),(?<y>-?[0-9.]+),(?<z>-?[0-9.]+) contact=(?<cx>-?[0-9.]+),(?<cy>-?[0-9.]+),(?<cz>-?[0-9.]+) '))
     if($empty.Count -eq 1 -and $route.Count -eq 1 -and !(Log 'ANNEX052_END ')){
         $want=$route[0].Matches[0].Groups
@@ -221,7 +221,7 @@ try {
     if($initial.Count -ne $last.Count -or @(Compare-Object -ReferenceObject $initial -DifferenceObject $last -CaseSensitive).Count -ne 0){
         throw 'The pristine isolated annex slot files changed.'
     }
-    $ends=@((Select-String -LiteralPath $script:out -SimpleMatch 'ANNEX052_END ').Line)
+    $ends=@(Select-String -LiteralPath $script:out -SimpleMatch 'ANNEX052_END ' | ForEach-Object Line)
     $passed=$empty.Count -eq 1 -and $route.Count -eq 1 -and $ends.Count -eq 1 -and $ends[0] -cmatch 'ANNEX052_END pass=True town=18205206-LEBAuthoredDepot052QA-INGAME fixture=44\.11:18205201-LEBAuthoredDepot052QA-INGAME/0 empty=True actualContact=.*pathWitness=True readOnly=True custodyAuthorized=False'
     $result=[ordered]@{scope='native-empty-authored-annex';nativeDiskAndLiveEmpty=($empty.Count -eq 1);portalDirectionProved=($route.Count -eq 1);
                       realPlayerContact=$passed;unchangedSlot=$true;freight=$false;cargoMoved=$false;custodyAuthorized=$false;terminal=$ends}
