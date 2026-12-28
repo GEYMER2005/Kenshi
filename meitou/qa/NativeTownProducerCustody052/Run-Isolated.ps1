@@ -1,19 +1,26 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Package,[ValidateRange(35000,49000)][int]$Port=38462,
  [ValidateSet(18000,36000,81000)][int]$MaxTicks=36000,[ValidateRange(3,18)][int]$WallMinutes=12,
- [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$PlaceObserver,[switch]$CameraOnly,[switch]$NativeStart,[switch]$ObserveDemand)
+ [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$PlaceObserver,[switch]$CameraOnly,[switch]$NativeStart,[switch]$ObserveDemand,[switch]$HolyPrequalify)
 $ErrorActionPreference='Stop'
 $enc=[Text.UTF8Encoding]::new($false)
 $lab='D:\Kenshi-LEB-Test';$sourceClient=Join-Path $lab 'client\0.52.0';$sourceGame=Join-Path $lab 'game'
 $mod='LEBTownProducerCustody052QA'
 $case=@{OPT='OBSERVE-NATIVE-92-93-ONLY';TOWN='158-rebirth-INGAME';OWNER='1084-gamedata.base';SOURCE='43.29:2175-Newwworld-INGAME';TARGET='43.29:2299-rebirth-INGAME'}
+if($HolyPrequalify){
+    if($NativeStart -or $PlaceObserver -or $CameraOnly -or $ObserveDemand){throw 'HolyPrequalify is an exclusive authored native start.'}
+    $NativeStart=$true
+    $case.TOWN='7-Newwworld-INGAME';$case.OWNER='1083-gamedata.base'
+    $case.SOURCE=$null;$case.TARGET=$null
+}
+$case.PREQUALIFY=if($HolyPrequalify){'1'}else{$null}
 if($PrepareOnly -eq $LaunchApproved){throw 'Use exactly one of PrepareOnly or LaunchApproved.'}
 if($PrepareOnly -and $PlaceObserver){throw 'PrepareOnly may not authorize placement; no client.'}
 if($CameraOnly -and $PlaceObserver){throw "CameraOnly forbids player placement."}
 if($NativeStart -and ($PlaceObserver -or $CameraOnly)){throw "NativeStart forbids placement and camera overrides."}
 if($ObserveDemand -and !$NativeStart){throw 'ObserveDemand requires NativeStart.'}
-$startupCount=[int]$PlaceObserver.IsPresent+[int]$CameraOnly.IsPresent+[int]$NativeStart.IsPresent
-$startName=if($NativeStart){'"LEB QA Eyesocket Start"'}else{'"Empire Citizen"'}
+$startupCount=[int]$PlaceObserver.IsPresent+[int]$CameraOnly.IsPresent+[int][bool]$NativeStart
+$startName=if($HolyPrequalify){'"LEB QA Holy Farm Scout"'}elseif($NativeStart){'"LEB QA Eyesocket Start"'}else{'"Empire Citizen"'}
 if($LaunchApproved -and ($startupCount -ne 1)){throw "Select exactly one live startup: CameraOnly or the single explicit player-only initial placement."}
 $case.CAMERA_ONLY=if($CameraOnly){"1"}else{"0"}
 function Plain([string]$p){$f=Get-Item -LiteralPath $p -Force;if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Redirected QA input: $p"};$f}
@@ -29,9 +36,9 @@ function Stage {
     $null=Plain $lab; $pkg=Confined $Package
     if((Split-Path -Leaf $pkg) -cne $mod -or (Split-Path -Leaf (Split-Path -Parent $pkg)) -cnotmatch '^TownCustody052-Package-[0-9]{8}-[0-9]{9}$'){throw 'Exact isolated D package required.'}
     $expected=@{
-        'LebNativeTownProducerCustody052.dll'=if($ObserveDemand){'63006A22E41111F1AA5E9870D02E250AB502D28DEDC22751823FD1CD7C69A8CE'}else{'9F7F94E65BA11D71C9AAC774152E1AC8C6AB9F1BCF3E2596F4DE5619565A3726'}
+        'LebNativeTownProducerCustody052.dll'=if($HolyPrequalify){'470A66D54BD3C4A2DC458281837910AB5CAD2EA09EF6BB958422F55CB1E385C2'}elseif($ObserveDemand){'63006A22E41111F1AA5E9870D02E250AB502D28DEDC22751823FD1CD7C69A8CE'}else{'9F7F94E65BA11D71C9AAC774152E1AC8C6AB9F1BCF3E2596F4DE5619565A3726'}
         'meitou.json'='9E399DADA7F303949A34108936C2CDB7E5EE432915E8BE6DEAB0CEF14880F365'
-        'LEBTownProducerCustody052QA.mod'=if($NativeStart){'36DF4F4850A7C0D493DF1F53CE7C7DE4D9C0F4D5C141B65F84F0187FB481D93B'}else{'1CCCE0BE555CDF92E6F890949D05BCA4D3D04AC2EE55C2A504DB1ABC456DB158'}
+        'LEBTownProducerCustody052QA.mod'=if($HolyPrequalify){'F1362A320A309EBD0D9DCB7F9B2E4B10AF35C7F81ED781F491638E06F2DFF1CC'}elseif($NativeStart){'36DF4F4850A7C0D493DF1F53CE7C7DE4D9C0F4D5C141B65F84F0187FB481D93B'}else{'1CCCE0BE555CDF92E6F890949D05BCA4D3D04AC2EE55C2A504DB1ABC456DB158'}
     }
     $files=@(Get-ChildItem -LiteralPath $pkg -Force)
     if($files.Count -ne $expected.Count -or @($files|Where-Object {$_.PSIsContainer -or !$expected.ContainsKey($_.Name)}).Count){throw 'Unexpected package entries.'}
@@ -73,7 +80,7 @@ function Start-Stage($item){
     Assert-LEB052DLabIdle $lease
     if(@(Listen).Count){throw "D-only port $Port already used."}
     $env:KENSHI_PATH=$item.Game;$env:MEITOU_DATA_DIR=$item.Profile;$env:MEITOU_LOG_NAME='town-custody052.log'
-    foreach($k in $case.Keys){[Environment]::SetEnvironmentVariable("LEB052_TOWN_CUSTODY_$k",$case[$k])}
+    foreach($k in $case.Keys){if($null -eq $case[$k]){[Environment]::SetEnvironmentVariable("LEB052_TOWN_CUSTODY_$k",[NullString]::Value)}else{[Environment]::SetEnvironmentVariable("LEB052_TOWN_CUSTODY_$k",$case[$k])}}
     $script:out=Join-Path $item.Run 'stdout.txt';$err=Join-Path $item.Run 'stderr.txt'
     $script:responses=Join-Path $item.Run 'control.jsonl'
     $arg=@('--no-gpu','--action-log','off','--control-port',"$Port",'--mods-cfg',('"{0}"' -f $item.Config),'--new-game',$startName,'--quit-after','1250')
@@ -133,7 +140,7 @@ try{
         $lease=Enter-LEB052DLabSlot $lab;Assert-LEB052DLabIdle $lease
     }
     $stage=Stage
-    if($PrepareOnly){"PREPARED virgin D Eyesocket observer; no process or shared lease: $($stage.Run)";return}
+    if($PrepareOnly){"PREPARED virgin D native observer; no process or shared lease: $($stage.Run)";return}
     Start-Stage $stage
     $null=Ask 'speed 0';$null=Ask 'step 150'
     if(!(Match 'TOWN_CUSTODY052 ARMED .*"readOnly":true')){throw 'Observer did not arm in exact fresh run.'}
@@ -193,7 +200,9 @@ try{
     for($i=0;$i -lt 15;$i++){
         $null=Ask 'step 150';$check=Observe-One;$bind=Match 'TOWN_CUSTODY052 VIEWER (?<json>\{.+\})$'
         if($check.Id -cne $before.Id){throw 'Player actor changed during sole placement.'}
-        $locationOk=if($NativeStart){
+        $locationOk=if($HolyPrequalify){
+            [Math]::Pow($check.X+36360,2)+[Math]::Pow($check.Z+30060,2) -le 14400
+        }elseif($NativeStart){
             [Math]::Pow($check.X-51537.953,2)+[Math]::Pow($check.Z+10402.466,2) -le 640000
         }else{[Math]::Abs($check.X-52075) -le 4 -and [Math]::Abs($check.Z+9675) -le 4}
         if($bind){
@@ -216,8 +225,8 @@ try{
     }
     $terminal=Match 'TOWN_CUSTODY052 (?:DELIVERED|STOP) '
     $census=@(Select-String -LiteralPath $script:out -Pattern 'TOWN_CUSTODY052 CENSUS '|ForEach-Object Line)
-    @{scenario='native-92-to-93 Eyesocket read-only';onePlayerPlacement=(!$NativeStart);authoredNativeStart=[bool]$NativeStart;placementIsNotTransport=$true;
-      landingTick=$initial;lastTick=$lastTick;census=$census;observeDemand=[bool]$ObserveDemand;demand=@(Select-String -LiteralPath $script:out -Pattern 'TOWN_CUSTODY052 DEMAND '|ForEach-Object Line);terminal=if($terminal){$terminal.Line}else{'bounded observation ended without custody proof'};
+    @{scenario=if($HolyPrequalify){ 'Holy Farm loaded native candidate inventory only' }else{'native-92-to-93 Eyesocket read-only'};onePlayerPlacement=(!$NativeStart);authoredNativeStart=[bool]$NativeStart;placementIsNotTransport=$true;
+      landingTick=$initial;lastTick=$lastTick;census=$census;observeDemand=[bool]$ObserveDemand;demand=@(Select-String -LiteralPath $script:out -Pattern 'TOWN_CUSTODY052 DEMAND '|ForEach-Object Line);prequalify=@(Select-String -LiteralPath $script:out -Pattern 'TOWN_CUSTODY052 PREQUALIFY '|ForEach-Object Line);terminal=if($terminal){$terminal.Line}else{'bounded observation ended without custody proof'};
       nativeWindowBuy=$false;npcOrdersIssued=0;createdStock=$false}|
         ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $stage.Run 'OBSERVATION.json') -Encoding utf8NoBOM
     $null=Ask 'quit'
@@ -228,6 +237,6 @@ try{
     try{
         try{if($script:tcp){$script:tcp.Dispose()}}finally{if($lease){Stop-LEB052OwnedDChild $lease $script:owned $stage.Exe}}
     }finally{
-        try{foreach($k in $old.Keys){[Environment]::SetEnvironmentVariable($k,$old[$k])}}finally{if($lease){Exit-LEB052DLabSlot $lease $script:owned}}
+        try{foreach($k in $old.Keys){if($null -eq $old[$k]){[Environment]::SetEnvironmentVariable($k,[NullString]::Value)}else{[Environment]::SetEnvironmentVariable($k,$old[$k])}}}finally{if($lease){Exit-LEB052DLabSlot $lease $script:owned}}
     }
 }

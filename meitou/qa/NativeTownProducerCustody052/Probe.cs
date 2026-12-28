@@ -199,7 +199,7 @@ public sealed class NativeTownProducerCustody052 : IMod
                 nextViewer=w.Tick+150;
                 var selected=w.Players.Seats[0].Selection.Take(2).ToArray();
                 if(selected is [var viewer]&&w.Characters.TryResolveNext(viewer,out int vi)&&
-                   w.Characters.Cold(vi) is {IsPlayer:true,RecordId:"1533661-rebirth.mod",Medical:{Dead:false}} view)
+                   w.Characters.Cold(vi) is {IsPlayer:true,RecordId:var viewerRecord,Medical:{Dead:false}} view&&viewerRecord==(prequalify&&townKey=="7-Newwworld-INGAME"?"1534418-rebirth.mod":"1533661-rebirth.mod"))
                 {
                     var q=w.Characters.Next[vi].Position;
                     if(Finite(q))

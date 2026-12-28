@@ -55,3 +55,28 @@ custody guards are bypassed only to report this independent discovery census;
 all pickup/arrival/delivery flags are always false. A future witnessed unique
 pair must be passed to a separate ordinary exact custody run. Ambiguous
 carrier/donor identities emit no selection, and caps fail closed.
+
+### Distinct Holy Farm authored-start inventory
+
+`-HolyPrequalify` is an exclusive startup (no NativeStart, CameraOnly or
+PlaceObserver flags alongside it). In a D-only isolated package, the native
+NewGameStartoff clone of Holy Nation Citizen is namespaced separately and
+uses a fixed initial world generation point (-36360,-30060). Holy Farm
+record 18024-Newwworld.mod has multiple authored placements, so the shared
+record alone would not bind the intended site. No actor moves after boot.
+Only the historic authored layout and no mutation command allowlist apply;
+first real floor/selected actor/position verification can still refuse.
+
+Exact static comparison: placed Holy Farm 7-Newwworld-INGAME, faction
+1083-gamedata.base, Well 24.25:2948-Newwworld-INGAME (model 1921-gamedata.base,
+functionality 1926-gamedata.base) produces Water 1914-gamedata.base. Local
+staffed wheat family 2742/2745/2748 uses functionality 1912-gamedata.base
+with a native water input. The older live harvested wheat/worker witness is
+independent, not proof this donor will have stock or that water moves.
+
+    ./meitou/qa/NativeTownProducerCustody052/Run-Isolated.ps1 -Package 'D:/Kenshi-LEB-Test/TownCustody052-Package-20261229-003511390/LEBTownProducerCustody052QA' -HolyPrequalify -PrepareOnly
+
+A separately approved run may replace PrepareOnly with LaunchApproved.
+Report only PREQUALIFY evidence, never pickup/arrival/delivery. NativeStart
+authoring mode --holy-prequalify verifies the clone and unchanged base
+layout offline by round-tripping FCS, no client.

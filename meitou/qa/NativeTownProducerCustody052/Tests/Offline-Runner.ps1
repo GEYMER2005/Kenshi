@@ -42,7 +42,7 @@ Expect 'PrepareOnly may not authorize placement*' @{Package=$pkg;PrepareOnly=$tr
 Expect 'Select exactly one live startup*' @{Package=$pkg;LaunchApproved=$true}
 Expect 'Exact isolated D package required*' @{Package="$root\game";PrepareOnly=$true}
 $out=& $run -Package $pkg -PrepareOnly
-if($out -notlike '*PREPARED virgin D Eyesocket observer*' -or $script:starts -ne 0 -or $script:leases -ne 0 -or $script:stages -ne 1){throw 'PrepareOnly staging boundary failed'}
+if($out -notlike '*PREPARED virgin D native observer*' -or $script:starts -ne 0 -or $script:leases -ne 0 -or $script:stages -ne 1){throw 'PrepareOnly staging boundary failed'}
 Expect 'MOCK ONLY PROCESS INTERCEPT*' @{Package=$pkg;LaunchApproved=$true;PlaceObserver=$true}
 if($script:starts -ne 1 -or $script:leases -ne 1 -or $script:stages -ne 2){throw 'Live mock authorization boundary failed'}
 $askNode=$ast.Find({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Ask'},$true)
@@ -65,7 +65,7 @@ Expect 'NativeStart forbids placement and camera overrides*' @{Package=$nativePk
 Expect 'Exact D QA hash mismatch*' @{Package=$pkg;PrepareOnly=$true;NativeStart=$true}
 Expect 'Exact D QA hash mismatch*' @{Package=$nativePkg;PrepareOnly=$true}
 $out=& $run -Package $nativePkg -PrepareOnly -NativeStart
-if($out -notlike '*PREPARED virgin D Eyesocket observer*' -or $script:starts -ne 2 -or $script:leases -ne 2){throw 'NativeStart PrepareOnly boundary failed'}
+if($out -notlike '*PREPARED virgin D native observer*' -or $script:starts -ne 2 -or $script:leases -ne 2){throw 'NativeStart PrepareOnly boundary failed'}
 Expect 'MOCK ONLY PROCESS INTERCEPT*' @{Package=$nativePkg;LaunchApproved=$true;NativeStart=$true}
 if($script:starts -ne 3 -or $script:bootMode -cne '0' -or $script:argList[[Array]::IndexOf($script:argList,'--new-game')+1] -cne '"LEB QA Eyesocket Start"'){throw 'NativeStart CLI interception failed'}
 $NativeStart=$true;$CameraOnly=$PlaceObserver=$false;$script:tcp='mock'
