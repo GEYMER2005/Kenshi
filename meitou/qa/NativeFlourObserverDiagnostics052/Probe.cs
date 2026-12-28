@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Meitou.Data.Gameplay.Ai;
@@ -29,7 +30,8 @@ public sealed class NativeFlourObserver052 : IMod
     {
         var mode=Environment.GetEnvironmentVariable("LEB052_FLOUR_OBSERVE");
         var censusMode=Environment.GetEnvironmentVariable("LEB052_FLOUR_CENSUS_ONLY");
-        bool censusDay=censusMode=="exact-native-day";
+        bool censusDay=censusMode=="exact-native-day"||censusMode=="exact-security-day";
+        bool screen=censusMode=="exact-security-day";
         bool censusOnly=censusMode=="exact-cold-cohort"||censusDay;
         if(mode is not ("control" or "active")||(censusOnly&&mode!="control")||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} raw||!Path.IsPathFullyQualified(raw)||
@@ -46,13 +48,13 @@ public sealed class NativeFlourObserver052 : IMod
                !Path.GetFileName(parent).StartsWith("Flour052-Run-",StringComparison.Ordinal)||
                !Plain(Lab)||!Plain(parent)||!Plain(profile)||!Plain(saveRoot)||!Plain(save)||
                !File.Exists(quick)||(File.GetAttributes(quick)&FileAttributes.ReparsePoint)!=0)return;
-            ctx.AddSystem("leb-native-flour-observer-052",_=>new Probe(ctx.Log,mode,save,fed,empty,censusOnly,censusDay),SystemAnchor.End);
+            ctx.AddSystem("leb-native-flour-observer-052",_=>new Probe(ctx.Log,mode,save,fed,empty,censusOnly,censusDay,screen),SystemAnchor.End);
         }
         catch(Exception e)when(e is IOException or ArgumentException or UnauthorizedAccessException)
         {ctx.Log("FLOUR_OBS052_REFUSED exact independent QA profile unavailable");}
     }
 
-    sealed class Probe(Action<string> log,string mode,string save,string fedId,string emptyId,bool censusOnly,bool censusDay):ITickSystem,IWorldReady
+    sealed class Probe(Action<string> log,string mode,string save,string fedId,string emptyId,bool censusOnly,bool censusDay,bool screen):ITickSystem,IWorldReady
     {
         bool enabled, terminal;
         long deadline,next,nextSample,emptyTick,fedTick,jobTick,outputTick,workSamples,eligibleSamples;
@@ -86,8 +88,28 @@ public sealed class NativeFlourObserver052 : IMod
         static float Raw(Machine m)=>m.Inputs[0].Count+m.Inputs[0].Level;
         [Flags]
         enum Reject { None=0, Unresolved=1, Faction=2, Status=4, Inventory=8, Busy=16, Behavior=32,
-            CarryOrSleep=64, Squad=128, Zone=256, Distance=512, Height=1024, Interior=2048 }
-        static Reject Reasons(World w,int i,int owner,Vector3 position)
+            CarryOrSleep=64, Squad=128, Zone=256, Distance=512, Height=1024, Interior=2048, AuthoredDuty=4096 }
+        static bool SecurityTask(TaskType t)=>t is TaskType.PatrolTown or TaskType.Patrol or TaskType.ManTheGate
+            or TaskType.StandAtGuardNodeHomebuilding or TaskType.StandAtGuardNodeHometownOutside
+            or TaskType.StandAtGuardNodeHomebuildingIndoorsOnly or TaskType.StandAtBuildingGuardNode
+            or TaskType.StandAtBuildingDefensiveNode or TaskType.ArrestTarget or TaskType.ArrestTargetsCarriedPerson
+            or TaskType.ManATurret or TaskType.ManATurretOnBuilding or TaskType.RaidTown or TaskType.AttackTown;
+
+        static IEnumerable<TaskType> DutyRows(CharacterCold npc,Meitou.Simulation.Factions.Squad? squad)
+        {
+            if(npc.Ai?.Duty is {} individual)yield return individual.Task.Type;
+            if(squad?.Ai is not {} ai)yield break;
+            foreach(var package in ai.Packages)
+                foreach(var role in package.Package.Roles)
+                    foreach(var goal in role)
+                        yield return goal.Task.Type;
+        }
+
+        static bool CivilianDuty(CharacterCold npc,Meitou.Simulation.Factions.Squad? squad)=>
+            npc.NpcClass.ToString()=="Civilian"&&squad is {Shop:null,HomeBuilding:{}}
+            &&squad.Ai?.Contract is null&&!DutyRows(npc,squad).Any(SecurityTask);
+
+        Reject Reasons(World w,int i,int owner,Vector3 position)
         {
             var c=w.Characters;
             if(c.Cold(i) is not {} npc)return Reject.Unresolved;
@@ -104,6 +126,7 @@ public sealed class NativeFlourObserver052 : IMod
             if(!npc.Carrying.IsNone||!npc.CarriedBy.IsNone||CarrySystem.Asleep(c,i))r|=Reject.CarryOrSleep;
             if(w.Squads.Find(npc.SquadId) is not {Shop:null} team||team.Ai?.Contract is not null||
                    team.Faction!=owner||!team.Members.Contains(id))r|=Reject.Squad;
+            if(screen&&!CivilianDuty(npc,w.Squads.Find(npc.SquadId)))r|=Reject.AuthoredDuty;
             var at=c.Next[i].Position;
             if(w.ActiveZones?.Contains(WorldLayout.ZoneOf(at.X,at.Z))!=true)r|=Reject.Zone;
             if(Vector3.DistanceSquared(at,position)>250*250)r|=Reject.Distance;
@@ -126,12 +149,14 @@ public sealed class NativeFlourObserver052 : IMod
             const Reject spatial=Reject.Zone|Reject.Distance|Reject.Height|Reject.Interior;
             var counts=string.Join(",",Enum.GetValues<Reject>().Where(x=>x!=Reject.None)
                 .Select(x=>$"{x}:{rows.Count(r=>(r.R&x)!=0)}"));
-            log(FormattableString.Invariant($"FLOUR_OBS052_COHORT tick={w.Tick} gameHours={w.GameHours:F4} station={site.Id} owner={owner} nativeMachineView={view} censusOnly={censusOnly} checkpoint={checkpoint} raw={raw:F2} x={site.Position.X:F2} y={site.Position.Y:F2} z={site.Position.Z:F2} factionLivingWithin1500={rows.Count(x=>x.D<=1500)} tracked54021Within4000={rows.Count(x=>c.Cold(x.I)?.RecordId=="54021-rebirth.mod")} exact={rows.Count(x=>x.R==Reject.None)} onlySpatial={rows.Count(x=>(x.R&~spatial)==0)} rejectCounts={counts} writes=False"));
+            log(FormattableString.Invariant($"FLOUR_OBS052_COHORT tick={w.Tick} gameHours={w.GameHours:F4} station={site.Id} owner={owner} nativeMachineView={view} censusOnly={censusOnly} checkpoint={checkpoint} raw={raw:F2} x={site.Position.X:F2} y={site.Position.Y:F2} z={site.Position.Z:F2} factionLivingWithin1500={rows.Count(x=>x.D<=1500)} tracked54021Within4000={rows.Count(x=>c.Cold(x.I)?.RecordId=="54021-rebirth.mod")} exact={rows.Count(x=>x.R==Reject.None)} securityScreen={screen} onlySpatial={rows.Count(x=>(x.R&~spatial)==0)} rejectCounts={counts} writes=False"));
             foreach(var x in rows.Take(5).Concat(rows.Where(x=>(x.R&~spatial)==0).Take(5)).Concat(rows.Where(x=>c.Cold(x.I)?.RecordId=="54021-rebirth.mod").Take(4)).Distinct())
             {
                 var npc=c.Cold(x.I)!;
+                var team=w.Squads.Find(npc.SquadId);
+                var duties=screen?string.Join(",",DutyRows(npc,team).Where(SecurityTask).Distinct().Take(12)):"-";
                 var at=c.Next[x.I].Position;
-                log(FormattableString.Invariant($"FLOUR_OBS052_CANDIDATE tick={w.Tick} id={c.IdOf(x.I)} record={npc.RecordId} squad={npc.SquadId} checkpoint={checkpoint} row={npc.Running?.Row.ToString()??"-"} d={x.D:F1} x={at.X:F2} y={at.Y:F2} z={at.Z:F2} interior={w.Walkability.InteriorNear(at,8)??"-"} reasons={x.R} writes=False"));
+                log(FormattableString.Invariant($"FLOUR_OBS052_CANDIDATE tick={w.Tick} id={c.IdOf(x.I)} record={npc.RecordId} squad={npc.SquadId} nativeClass={npc.NpcClass} template={team?.TemplateId??"-"} home={team?.HomeBuilding?.Key??"-"} securityTasks={duties} checkpoint={checkpoint} row={npc.Running?.Row.ToString()??"-"} d={x.D:F1} x={at.X:F2} y={at.Y:F2} z={at.Z:F2} interior={w.Walkability.InteriorNear(at,8)??"-"} reasons={x.R} writes=False"));
             }
         }
         double? dayStart;

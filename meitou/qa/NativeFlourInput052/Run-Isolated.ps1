@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory)][string]$ObserverManifest,
     [Parameter(Mandatory)][string]$ObserverDll,
     [ValidateRange(35000,49000)][int]$Port=38458,
-    [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$UseVerifiedSeed,[switch]$NearCohortSeed,[switch]$CohortOnly,[switch]$CohortNativeDay,[ValidateRange(1,2)][int]$CohortReports=1
+    [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$UseVerifiedSeed,[switch]$NearCohortSeed,[switch]$CohortOnly,[switch]$CohortNativeDay,[switch]$SecurityScreen,[ValidateRange(1,2)][int]$CohortReports=1
 )
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
@@ -20,6 +20,7 @@ if($NearCohortSeed -and ($UseVerifiedSeed -or $CohortOnly)){throw "NearCohortSee
 if($CohortNativeDay -and !$CohortOnly){throw "CohortNativeDay requires observer-only mode."}
 if($PortalDiagnostic -and (!$PortalPackage -or $CohortOnly -or $CohortNativeDay -or $NearCohortSeed)){throw "PortalDiagnostic is the fixed paid disabled-control case, not a census or seed."}
 if(!$PortalDiagnostic -and $PortalPackage){throw "PortalPackage requires PortalDiagnostic."}
+if($SecurityScreen -and (!$CohortNativeDay -or !$CohortOnly)){throw "SecurityScreen requires the read-only native-day cohort."}
 function Plain([string]$path){
     $f=Get-Item -LiteralPath $path -Force
     if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Reparse point not permitted: $path"}
@@ -83,7 +84,7 @@ $dll=LabPath $ObserverDll
 $ids=@{}
 if($CohortOnly){
     if($InputPackage -or $AutonomyPackage){throw 'CohortOnly accepts no input or Autonomy package.'}
-    $expectedObserver=if($CohortNativeDay){'DCD143776F18F3BE7D670DCAFB5F7CAFFFA9E5EB8841187C0B021EC1E110593C'}else{'C03414F36FEBCDCE497F5E2BDFBFBE1C9BF9207F841BC9225FF8F161E378B499'}
+    $expectedObserver=if($SecurityScreen){'7DF81E8158B5105637DBA02B179F14077C5CFAC4A508380F9DB8731AF04C60EC'}elseif($CohortNativeDay){'DCD143776F18F3BE7D670DCAFB5F7CAFFFA9E5EB8841187C0B021EC1E110593C'}else{'C03414F36FEBCDCE497F5E2BDFBFBE1C9BF9207F841BC9225FF8F161E378B499'}
     GameHash $dll $expectedObserver
     GameHash $manifest '1FB143DA60FA1F7EA220BE8377E9B0189BC0D9F7B3CA191418C076A1675F929B'
 }else{
@@ -219,7 +220,7 @@ function Start-Stage($stage){
     if(@(Listen).Count){throw "D QA loopback port $Port already in use; no other processes are touched."}
     $script:current=$stage
     $env:KENSHI_PATH=$stage.Game;$env:MEITOU_DATA_DIR=$stage.Profile;$env:MEITOU_LOG_NAME="flour-$($stage.Name).log"
-    $env:LEB052_FLOUR_CENSUS_ONLY=if($CohortNativeDay){"exact-native-day"}elseif($CohortOnly){"exact-cold-cohort"}else{$null}
+    $env:LEB052_FLOUR_CENSUS_ONLY=if($SecurityScreen){"exact-security-day"}elseif($CohortNativeDay){"exact-native-day"}elseif($CohortOnly){"exact-cold-cohort"}else{$null}
     $env:LEB052_FLOUR_INPUT_NEAR_COHORT=if($NearCohortSeed -and $stage.Name -ceq "seed"){"exact-sho-outdoor-54021"}else{$null}
     $env:LEB052_FLOUR_INPUT_OPT='QA-FLOUR-PAID-WHEAT10'
     $env:LEB052_FLOUR_INPUT_PHASE=if($stage.Name -ceq 'seed'){'seed'}else{'warm'}
