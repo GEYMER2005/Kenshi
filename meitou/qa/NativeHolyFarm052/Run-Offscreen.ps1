@@ -242,7 +242,7 @@ function Ask([ValidatePattern('^(speed [01]|step (?:30|100|300|600)|quit|tp -363
     if(($cmd -ceq 'tp -33610.28 -26713.60' -and !$script:isPrime) -or
        ($cmd -ceq 'speed 1' -and !$script:isPrime -and !$script:southNativeWait -and !$script:startupNativeWait -and !$script:southPassiveWatch) -or
        ($cmd -ceq 'step 30' -and (!$WallPacedNativeStartup -or !$script:startupReadback)) -or
-       ($cmd -ceq 'step 100' -and (!$SouthAuthoredRoad -or !$script:southArrivalReadback)) -or
+       ($cmd -ceq 'step 100' -and (!$SouthAuthoredRoad -or (!$script:southArrivalReadback -and !$script:southArmReadback))) -or
        ($cmd -ceq 'leb-holy-farm-post-combat begin' -and (!$SouthPostCombatContinuation -or !$script:southDeclareTicket))){
         throw 'Natural speed/prime placement command is only allowed in the separate nav prime or bounded southern readiness process.'
     }
@@ -271,7 +271,7 @@ function Close-Clean([string]$stage){
 $oldEnv=@{}
 $envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN','LEB052_HOLY_FARM_NAV_DIAG','LEB052_HOLY_FARM_ROAD_PREWARM','LEB052_HOLY_FARM_NAV_PRIME','LEB052_HOLY_FARM_SOUTH_ROAD','LEB052_HOLY_FARM_OBSERVE_ARM','LEB052_HOLY_FARM_POST_COMBAT'
 foreach($key in $envKeys){$oldEnv[$key]=[Environment]::GetEnvironmentVariable($key)}
-$script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false;$script:southNativeWait=$false;$script:startupNativeWait=$false;$script:startupReadback=$false;$script:southArrivalReadback=$false;$script:southPassiveWatch=$false;$script:southDeclareTicket=$false
+$script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false;$script:southNativeWait=$false;$script:startupNativeWait=$false;$script:startupReadback=$false;$script:southArrivalReadback=$false;$script:southPassiveWatch=$false;$script:southDeclareTicket=$false;$script:southArmReadback=$false
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeHolyFarmOffscreen052')
 $locked=$false
 try {
@@ -426,8 +426,18 @@ try {
             normalWallSeconds=$normalWall.Elapsed.TotalSeconds;normalEndTick=$after.tick;
             ready=$ready;continuedToHarvestObservation=($null -ne $ready);writes=$false}
     }
+    $armStepTicks=if($SouthAuthoredRoad){100}else{600}
+    $armStepCap=99600
     if(!$WallPacedNativeStartup -or $startup.continuedToHarvestObservation){
-        for($n=0;$n -lt 166 -and !(Log "${prefix}(?:ARM|END) ");$n++){Advance 600}
+        # The exact southern path may publish its first native plan during the
+        # same step as ARM. Retain the 150-tick join rather than accepting a
+        # 600-tick-old plan or issuing another focus/order to force a new plan.
+        if($SouthAuthoredRoad){$script:southArmReadback=$true}
+        try{
+            for($advanced=0;$advanced -lt $armStepCap -and !(Log "${prefix}(?:ARM|END) ");$advanced+=$armStepTicks){
+                Advance $armStepTicks
+            }
+        }finally{$script:southArmReadback=$false}
     }
     $armed=Log "${prefix}ARM "
     $reached=0
@@ -959,7 +969,7 @@ try {
             elseif($counts['ready-weather-unavailable']){'ready-but-native-weather-unavailable'}
             else{'exact-native-source-not-ready-near-observer'}
         $result.activeArmObservation=[ordered]@{diagnosis=$diagnosis;lastNativeSample=$armSample;
-            runnerStepCapTicks=99600;freshWorldSeedArgument=0;nativeWeatherScheduleBootLine=($armWeatherBoot | Select-Object -First 1);nativeWaypointsReached=$reached}
+            runnerStepCapTicks=$armStepCap;runnerArmStepTicks=$armStepTicks;freshWorldSeedArgument=0;nativeWeatherScheduleBootLine=($armWeatherBoot | Select-Object -First 1);nativeWaypointsReached=$reached}
     }
     if($PrimeNativeRoadCache){
         $result.roadCachePrime=$primeWitness

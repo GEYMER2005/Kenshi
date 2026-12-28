@@ -552,3 +552,12 @@ but whether a real self-preservation interrupt naturally reaches all of
 those clean predicates is not yet a runtime result. Pure join denials:
 `pwsh -File Test-PostCombatJoin.ps1` (optional real historical log with
 `-HistoricalObservation`).
+
+The first southern arm wait also uses 100-tick substeps (same 99,600-tick
+cap; non-southern arm stays at 600). The real first plan in D run
+`065959221` was tick 7080 and the next old coarse console observation t7275,
+195 ticks later; that exact pair must still be rejected. Finer polling hands
+off at the original harvest gate without repeat focus or movement, and
+preserves the independent 150-tick plan/actor/position join.
+`Test-SouthFirstPlanJoin.ps1 -HistoricalRun <065959221-run>` replays the
+untouched stale pair and sanity-checks a synthetic fresh/moved input.
