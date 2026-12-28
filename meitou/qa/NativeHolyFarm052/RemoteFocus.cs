@@ -44,12 +44,16 @@ public sealed partial class NativeHolyFarm052
             }
             if(focusTick==0)
             {
-                if(!absent){End("source entered coverage before verified remote native focus",w.Tick);return;}
+                if(focusRelay is not null)DispatchFocusRequest(w,field,player,absent);
+                if(closed)return;
                 if(!onFarm)
                 {
+                    if(!absent){End("source entered coverage before verified remote native focus",w.Tick);return;}
+                    if(w.Tick>=nextLog){nextLog=w.Tick+300;Observe("WAIT_FOCUS");}
                     if(w.Tick-absenceStarted>RequestTicks)End("no native remote focus command seen after absence",w.Tick);
                     return;
                 }
+                if(focusRelay is not null&&!sentNativeFocus){End("native focus changed without exact relay dispatch",w.Tick);return;}
                 focusTick=w.Tick;
                 stationary=player;
                 Observe("FOCUS_REQUEST");

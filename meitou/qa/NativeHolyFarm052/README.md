@@ -216,3 +216,32 @@ or unknown. **A positive is real distant but loaded-sector production,
 not fully unloaded staffed production.** No new labour, cargo, commands,
 settings, handoff, payroll, hydration or simulation ticks are issued by the
 observer, and no UI/client launch was used for building it.
+
+#### Explicit native focus queue (separate diagnostic opt-in)
+
+The installed NoGPU console `camera focus X Z` returns the client camera
+pivot. Its JSON `focus` is the followed **character**, not
+`PopulationSystem.Focus`. `AgentWorld.CameraFocus` calls `CameraRig.Place`;
+the independent `HeadlessGameLoop.MoveCamera → CameraSync.SendFocus` is
+responsible for submitting native `FocusCommand` later (and de-duplicates
+nearby positions). A successful console response alone does not establish
+that this native command reached the simulation.
+
+Run the same D-only command above with **both `-RemoteFocus -NativeFocusQueue`**
+to enable a guarded operator console pair `leb-holy-farm-sector farm` /
+`leb-holy-farm-sector return`. The simulation submits exactly one public
+native `FocusCommand(field.Position)` and one return to the exact original
+stationary observer, at the next native tick on local seat 0. No user-supplied
+target coordinates, repeated command, direct loading, state override, or
+synthetic step. No renderer camera command at the remote point in this
+variant. The native command is an explicit reversible **focus action**;
+the harvest witness itself remains read-only. Requests are refused before
+the exact absent stationary baseline and on the wrong live scope. The
+ordinary camera-only remote lane is left unchanged as a control.
+
+Look for `NATIVE_FOCUS_QUEUED` / `NATIVE_RETURN_QUEUED` and also the regular
+native `FOCUS_REQUEST` / `ACTIVE` / `RESULT`. Queue markers and console
+acceptance alone prove neither activation, harvest nor release. The
+simulation input handler still has to publish actual focus, request active
+coverage, materialize native work and emit existing strict evidence.
+Runtime testing is pending.

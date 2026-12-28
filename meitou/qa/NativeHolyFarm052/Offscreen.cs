@@ -12,7 +12,7 @@ using Meitou.Simulation.Production;
 
 public sealed partial class NativeHolyFarm052
 {
-    sealed partial class Offscreen(Action<string> log,bool remote):ITickSystem,IWorldReady
+    sealed partial class Offscreen(Action<string> log,bool remote,FocusRelay? focusRelay):ITickSystem,IWorldReady
     {
         const string Key="24.25:2745-Newwworld-INGAME", Native="townwork:"+Key;
         const int Cadence=30, Gap=90, FullWindow=16000;
@@ -37,6 +37,7 @@ public sealed partial class NativeHolyFarm052
         void End(string reason,long tick,bool physical=false,bool staffed=false)
         {
             closed=true;
+            focusRelay?.CancelUnsent();
             if(remote)
             {
                 Row("END",new{reason,tick,field=Key,armed=boundMachine is not null,absenceStarted,
@@ -53,7 +54,9 @@ public sealed partial class NativeHolyFarm052
         }
         public void SlowWorld(World w)
         {
-            if(!enabled||closed||w.Tick<next)return;
+            if(!enabled)return;
+            if(focusRelay is not null)DispatchFocusReturn(w);
+            if(closed||w.Tick<next)return;
             next=w.Tick+Cadence;
             bool armed=boundMachine is not null;
             if(w.Settings.Server is not null||w.Players.Seats.Count!=1||w.Start.SaveFolder is not null)

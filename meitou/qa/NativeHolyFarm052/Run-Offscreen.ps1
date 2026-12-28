@@ -6,6 +6,7 @@ param(
     [ValidateRange(35000,49000)][int]$Port=38458,
     [string]$ParallelLabRoot,
     [switch]$RemoteFocus,
+    [switch]$NativeFocusQueue,
     [switch]$PrepareOnly,
     [switch]$LaunchApproved
 )
@@ -20,6 +21,7 @@ if($RemoteFocus -and (!$ParallelLabRoot -or $ParallelLabRoot.TrimEnd('\') -ine '
    !$PSScriptRoot.StartsWith('D:\Kenshi-LEB-Test\',[StringComparison]::OrdinalIgnoreCase))){
     throw 'Remote focus requires the exact independent D lab.'
 }
+if($NativeFocusQueue -and !$RemoteFocus){throw 'Use -NativeFocusQueue only with -RemoteFocus.'}
 $prefix=if($RemoteFocus){'HOLY_FARM052_REMOTE_'}else{'HOLY_FARM052_OFFSCREEN_'}
 $stageName=if($RemoteFocus){'remote-focus'}else{'offscreen'}
 $lab=$null
@@ -145,6 +147,7 @@ function Start-Stage([string]$stage){
     $script:responses=Join-Path $run "$stage.control.jsonl"
     $env:MEITOU_LOG_NAME="farm-offscreen-$stage.log"
     $env:LEB052_HOLY_FARM_MODE=$stageName
+    $env:LEB052_HOLY_FARM_NATIVE_FOCUS=if($NativeFocusQueue){'1'}else{''}
     $arg=@('--no-gpu','--action-log','off','--control-port',"$Port",
         '--mods-cfg',('"{0}"' -f $cfg),'--quit-after',$(if($lab){'1500'}else{'450'}))
     # The independent base copy uses English defaults, deliberately not the user's settings.
@@ -185,7 +188,7 @@ function Start-Stage([string]$stage){
     $script:reader=[IO.StreamReader]::new($socket)
     $null=Require 'speed 0'
 }
-function Ask([ValidatePattern('^(speed 0|step (?:300|600)|quit|tp -36360 -30060|camera focus -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|observe --radius 100|observe --radius 1800)$')][string]$cmd){
+function Ask([ValidatePattern('^(speed 0|step (?:300|600)|quit|tp -36360 -30060|camera focus -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|observe --radius 100|observe --radius 1800|leb-holy-farm-sector (?:farm|return))$')][string]$cmd){
     $id="farm-"+(++$script:seq)
     $script:writer.WriteLine("$id $cmd")
     do{
@@ -209,7 +212,7 @@ function Close-Clean([string]$stage){
     $script:tcp.Dispose();$script:tcp=$null;$script:proc=$null
 }
 $oldEnv=@{}
-$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT'
+$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS'
 foreach($key in $envKeys){$oldEnv[$key]=[Environment]::GetEnvironmentVariable($key)}
 $script:seq=0;$script:proc=$null;$script:tcp=$null
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeHolyFarmOffscreen052')
@@ -272,11 +275,24 @@ try {
                     $old=$fixed
                 }
                 if($still -ge 2 -and !(Log "${prefix}END ")){
-                    $null=Require 'camera focus -36326 -29870'
+                    if($NativeFocusQueue){
+                        $focusAck=Require 'leb-holy-farm-sector farm'
+                        if([string]$focusAck.data.text -notmatch 'ACCEPTED: isolated native farm focus'){
+                            throw 'Native farm focus request refused; no generic fallback.'
+                        }
+                    }else{$null=Require 'camera focus -36326 -29870'}
                     for($n=0;$n -lt 56 -and !(Log "${prefix}(?:RETURN_REQUIRED|END) ");$n++){Advance 600}
                     # Always release a requested focus back to the real seated observer.
                     $x=([double]$fixed[0]).ToString('0.###',$fmt); $z=([double]$fixed[2]).ToString('0.###',$fmt)
-                    $null=Require "camera focus $x $z"
+                    if($NativeFocusQueue){
+                        if(Log "${prefix}NATIVE_FOCUS_QUEUED "){
+                            $returnAck=Require 'leb-holy-farm-sector return'
+                            if([string]$returnAck.data.text -notmatch 'ACCEPTED: isolated native return focus'){
+                                throw 'Native return focus request refused; no generic fallback.'
+                            }
+                            Advance 300
+                        }
+                    }else{$null=Require "camera focus $x $z"}
                     for($n=0;$n -lt 17 -and !(Log "${prefix}END ");$n++){Advance 600}
                 }
             }
@@ -291,7 +307,7 @@ try {
     $remoteResults=if($RemoteFocus){@(Select-String -LiteralPath $script:out -Pattern ("${prefix}RESULT "+'(?<j>\{.+\})$')|ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json})}else{@()}
     $result=[ordered]@{scope=$scope;exactActiveHarvestArmed=$armed;
                        nativeWaypointsReached=$reached;fullAbsenceBaseline=[bool](Log "${prefix}BASELINE ");terminal=$ends;saveWritten=$false}
-    if($RemoteFocus){$result.remoteActiveAndRelease=$remoteResults;$result.fullyUnloadedProduction=$false}
+    if($RemoteFocus){$result.remoteActiveAndRelease=$remoteResults;$result.fullyUnloadedProduction=$false;$result.nativeFocusQueue=[bool]$NativeFocusQueue}
     [IO.File]::WriteAllText((Join-Path $run 'OBSERVATION.json'),($result|ConvertTo-Json -Depth 6),$utf)
     $result|ConvertTo-Json -Depth 6
 } finally {
