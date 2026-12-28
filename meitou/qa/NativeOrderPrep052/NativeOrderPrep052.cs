@@ -104,7 +104,7 @@ public sealed class NativeOrderPrep052 : IMod
                    (map.Held||map.Campaign is not null||map.ModSpawned))
                 {Hit("squad-assigned-to-native-campaign-hold-or-qa-spawn");continue;}
                 Hit("squad-same-owner-no-shop-no-contract");
-                foreach(var who in group.Members.OrderBy(x=>x))
+                foreach(var who in group.Members.OrderBy(x=>x.Slot).ThenBy(x=>x.ToString(),StringComparer.Ordinal))
                 {
                     if(!Live(who,out int j)){Hit("member-not-live");continue;}
                     if(j>=ActorLimit){Hit("member-outside-actor-bound");continue;}

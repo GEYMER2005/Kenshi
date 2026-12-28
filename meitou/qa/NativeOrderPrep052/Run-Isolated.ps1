@@ -184,6 +184,10 @@ try{
 
     Start-Stage 'prep' 'LebOrderPrepQa052' 'leb-order-prep-052-qa' -Fresh
     for($i=0;$i -lt 17 -and !(Log 'LEB_ORDER_PREP052 READY ');$i++){
+        $fault="system 'leb-native-order-prep-052' stopped for this world"
+        if((Log $fault) -or (Select-String -LiteralPath (Join-Path $run 'prep.err.txt') -SimpleMatch $fault -Quiet)){
+            throw 'Native preparation probe threw; not saving. See prep.err.txt.'
+        }
         if(Log 'LEB_ORDER_PREP052 FAIL '){throw 'Setup failed in the dedicated scene; not saving. See prep.out.txt.'}
         Advance 300
     }
