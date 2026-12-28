@@ -310,7 +310,8 @@ public sealed class NativeFlourInput052 : IMod
         bool enabled,terminal,ready,openRequested;
         int stage,receipts,sellerSquad,credited,pending,puts,trip,acquired;
         long next,stageTick,initialMoney,originalSeller,shelf,quoted,quotedUnit,quotedWindowBuyer,quotedWindowSeller,postBuyMoney,postBuySeller,totalPaid,rootBuyer,rootSeller,rootShelf,rootUnit;
-        int rawCallbacks, externalNotices;
+        int rawCallbacks, externalNotices, externalCredits;
+        long externalSellerCats;
         long nextTransit;
         string? variant,pack,sellerRecord,sellerHomeKey,sellerRuntimeKey;
         int sellerPlatoon,sellerFaction; ulong sellerStable; long sellerPaidTick;
@@ -324,10 +325,27 @@ public sealed class NativeFlourInput052 : IMod
             bool expected=stage==1&&sale.Buyer.Character==carrier&&sale.Seller.Character==seller&&sale.Record==Wheat;
             if(!expected)
             {
-                if(!seller.IsNone&&(sale.Seller.Character==seller||sale.Buyer.Character==seller)&&externalNotices++<32)
+                bool exactStoreParty=sale.Seller.Squad==sellerSquad&&sale.Seller.Faction==sellerFaction&&SellerBuilding(sale.Site);
+                if(!seller.IsNone&&(exactStoreParty||sale.Seller.Character==seller||sale.Buyer.Character==seller)&&externalNotices++<32)
+                {
+                    long? balance=null;
+                    string resolved="not-evaluated";
+                    bool valid=variant is not null&&stage!=1&&exactStoreParty&&sale.Seller.Character.IsNone&&
+                        (int)sale.Kind==0&&sale.Delivered&&!sale.Buyback&&sale.Units==1&&sale.Price>0&&sale.Price<=1000000&&
+                        sale.Record!=Wheat&&sale.Buyer.Character!=carrier&&!sale.Buyer.Character.IsNone&&
+                        w.Characters.TryResolveNext(sale.Buyer.Character,out int i)&&
+                        w.Characters.Cold(i) is {IsPlayer:false} shopper&&shopper.SquadId==sale.Buyer.Squad&&shopper.Faction==sale.Buyer.Faction&&
+                        sale.Buyer.Squad!=sellerSquad&&externalCredits<32;
+                    if(valid)balance=SellerWallet(w,out resolved);
+                    bool matched=valid&&balance==rootSeller+totalPaid+externalSellerCats+sale.Price&&
+                        w.Player.Money==rootBuyer-totalPaid;
+                    if(matched){externalSellerCats+=sale.Price;externalCredits++;}
                     log("FLOUR_INPUT052_VENDOR_EVENT "+JsonSerializer.Serialize(new{tick=w.Tick,sale.Tick,
-                        buyer=sale.Buyer.Character.ToString(),sellerActor=sale.Seller.Character.ToString(),sale.Record,
-                        sale.Units,sale.Price,kind=sale.Kind.ToString(),sale.Delivered,sale.Buyback,diagnosticOnly=true}));
+                        buyer=sale.Buyer.Character.ToString(),buyerSquad=sale.Buyer.Squad,sellerActor=sale.Seller.Character.ToString(),
+                        sellerEventSquad=sale.Seller.Squad,sellerEventFaction=sale.Seller.Faction,sale.Site,sale.Record,
+                        sale.Units,sale.Price,kind=sale.Kind.ToString(),sale.Delivered,sale.Buyback,exactStoreParty,
+                        actualSeller=balance,resolved,matched,attributedCats=externalSellerCats}));
+                }
                 return;
             }
             rawCallbacks++;
@@ -382,7 +400,7 @@ public sealed class NativeFlourInput052 : IMod
             var ok=w.Player.Money==expectedBuyer&&balance==expectedSeller;
             log("FLOUR_INPUT052_PURSE "+JsonSerializer.Serialize(new{tick=w.Tick,trip=trip+1,checkpoint,ok,
                 expectedBuyer,actualBuyer=w.Player.Money,expectedSeller,actualSeller=balance,resolution=reason,
-                disposition=balance is null?"unverifiable":balance==expectedSeller?"unchanged":"actual-balance-drift",
+                qaPaid=totalPaid,verifiedSeparateSellerCredits=externalSellerCats,creditedEvents=externalCredits,disposition=balance is null?"unverifiable":balance==expectedSeller?"unchanged":"actual-balance-drift",
                 actor=seller.ToString(),sellerStable,sellerRecord,sellerSquad,sellerPlatoon,sellerFaction,sellerHomeKey,sellerRuntimeKey}));
             return ok;
         }
@@ -480,7 +498,7 @@ public sealed class NativeFlourInput052 : IMod
                     if(rootShelf<Units){End("pass=False initial shelf does not cover five exact two-unit purchases");return;}
                 }
                 if(nowVariant!=variant||row.UnitPrice!=rootUnit||original.Quantity!=rootShelf-acquired||
-                   w.Player.Money!=rootBuyer-totalPaid||shop.Money!=rootSeller+totalPaid)
+                   w.Player.Money!=rootBuyer-totalPaid||shop.Money!=rootSeller+totalPaid+externalSellerCats)
                 {End("pass=False exact seller stock, variant, or cumulative purses changed before trip");return;}
                 shelf=original.Quantity;initialMoney=w.Player.Money;originalSeller=shop.Money;
                 quotedUnit=row.UnitPrice;quoted=quotedUnit*TripUnits;quotedWindowBuyer=view.PlayerMoney;quotedWindowSeller=view.ShopMoney;
@@ -547,7 +565,7 @@ public sealed class NativeFlourInput052 : IMod
                         orderQueue=w.Characters.Cold(i)?.OrderQueue.Count});
                     return;
                 }
-                if(!Purses(w,postBuyMoney,postBuySeller,"handoff"))
+                if(!Purses(w,postBuyMoney,rootSeller+totalPaid+externalSellerCats,"handoff"))
                 {End("pass=False paid purses diverged before input or vendor no longer verifiable");return;}
                 var token=new InventoryItemToken(-1,batch.Record,batch.Section,batch.X,batch.Y,batch.Quantity,batch.Quality);
                 pending=batch.Quantity;puts++;stage=3;stageTick=w.Tick;
@@ -560,7 +578,7 @@ public sealed class NativeFlourInput052 : IMod
             if(actual==credited&&carried==acquired-credited)return; // Await the one already-issued command; never repeat it.
             int expected=credited+pending;
             if(actual!=expected||carried!=acquired-expected||fed.Inputs[0].Level!=0||fed.Output!.Count!=0||
-               goods.Any(x=>!PlainWheat(x)||Finger(x)!=variant)||!Purses(w,postBuyMoney,postBuySeller,"handoff"))
+               goods.Any(x=>!PlainWheat(x)||Finger(x)!=variant)||!Purses(w,postBuyMoney,rootSeller+totalPaid+externalSellerCats,"handoff"))
             {End($"pass=False native put {puts} did not reconcile exactly input={actual} carried={carried} expected={expected}/{acquired-expected} noRetry=True");return;}
             if(expected<Units&&(Claims(w,fedId)!=0||fed.Operators!=0))
             {End("pass=False a partial native batch had staffing before ten; no retry");return;}
@@ -571,9 +589,9 @@ public sealed class NativeFlourInput052 : IMod
             log($"FLOUR_INPUT052_TRIP_END trip={trip}/5 exactPaid=2 carrier=2->0 siloInput={credited} twinInput=0 totalPaid={totalPaid} noRetry=True tick={w.Tick}");
             if(credited!=Units){openRequested=false;stage=0;stageTick=w.Tick;return;}
             if(trip!=Trips||puts!=Units||totalPaid<=0||totalPaid>Units*MaxEach||
-               !Purses(w,rootBuyer-totalPaid,rootSeller+totalPaid,"final"))
+               !Purses(w,rootBuyer-totalPaid,rootSeller+totalPaid+externalSellerCats,"final"))
             {End("pass=False final cumulative paid ledger diverged");return;}
-            End($"pass=True town={Town} actor={Actor} fed={fedId} empty={emptyId} sku={Wheat} paid={totalPaid} carrier=10->0 siloInput=0->10 twinInput=0 claimsBefore=0 outputBefore=0 nativePuts={puts} trips=5 guardsIntact=True noDebugSupply=True noWorkerAssignment=True");
+            End($"pass=True town={Town} actor={Actor} fed={fedId} empty={emptyId} sku={Wheat} paid={totalPaid} carrier=10->0 siloInput=0->10 twinInput=0 claimsBefore=0 outputBefore=0 nativePuts={puts} trips=5 guardsIntact=True noDebugSupply=True noWorkerAssignment=True verifiedSeparateSellerCredits={externalSellerCats} nativeCreditEvents={externalCredits}");
         }
     }
 }

@@ -137,3 +137,16 @@ navigation and prior clearance guards, and the same exact bridge-to-east-rim
 approach as the subsequent ordinary trips. No NPC action is issued. The staged
 station remains geometry only; fresh seed evidence never predicts eligibility
 after cold reload/paid handoff. No placement/Save As when a required guard fails.
+
+### NPC store credits during transport
+
+Installed .52 `NpcTrade.Buy` credits Squad.Money on the ordinary NPC
+store branch before reporting a native event with Seller.Character=None and
+the true squad, faction and site. This is separate from the five QA purchases.
+A third-party credit counts only for a native delivered non-buyback credited
+one-unit NPC purchase of unrelated stock from the exact authored vendor,
+resolved live non-player buyer, and matching actual live seller cash at the
+callback. The QA purse, 10 wheat, per-purchase seller credit and physical
+wheat stock reconciliation remain strict. Unknown or aggregate money changes
+still fail; native SquadWages writers are not inferred from amount/timing.
+No cross-save authorization is asserted.
