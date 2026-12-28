@@ -79,3 +79,11 @@ Growth or Harvest status alone is not produced inventory.
   AutoLabouringMinesPretend, missing true hydrated/powered output, or
   indefinitely unchanged inventory is not a pass. Inspect separate water
   and role evidence; do not stage actors or inputs to rescue this proof.
+
+On the project's established isolated Windows shell, `Run-Isolated.ps1
+-ClientDirectory <0.52.0> -IsolatedSourceGame <qa052/game> -Dotnet <.NET 11>
+-LaunchApproved` automates the fresh observer-only run. It refuses to open
+a second game, verifies the exact player position after the QA-only move,
+issues only native bounded steps, and does not save. `-PrepareOnly` builds
+and stages without a client. `OBSERVATION.json` reporting zero harvest is
+not success.
