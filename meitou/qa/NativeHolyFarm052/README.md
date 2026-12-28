@@ -523,3 +523,32 @@ regenerate the intended authored next-edge plan, and require a new native
 post-order arrival paired with the console witness. It must not credit edge
 26 retroactively or restart its cancelled move. This diagnostic never runs
 such a continuation.
+
+### Optional one-shot continuation (implemented, not runtime-qualified)
+
+Add both `-ObserveSouthNaturalResolution -SouthPostCombatContinuation` to
+the exclusive D wall-paced south command. Do not combine with
+`-WaitForNativeRain` or `-NativeFocusQueue`. After the special edge 26 stop,
+the original observer remains terminal. The operator-approved runner may
+request one `leb-holy-farm-post-combat begin` ticket (no movement command)
+only if the exact passive known encounter calms. The world independently
+requires three renewed native calm samples, an exact outdoor anchor and
+empty current, follow, actor queue and world command state. It rechecks the
+ticket on a native tick and checks the known native wolf is still alive and
+resolvable, otherwise fails closed. It does not validate edge 26. The new
+branch first plans edge 27; the same independently validated authored
+move/arrival logic applies, once per edge. A second combat/critical scope
+change, absent native path, or lost actor/medical/physical evidence stops
+without retry.
+
+The separate `postCombatContinuation` report cannot claim absence until
+it joins the new branch declaration, uninterrupted sampled 300-tick
+tri-false window with unchanged exact native wheat/harvested counts, and
+all independently matched native and console arrivals (15–25, then 27
+through the last separately verified authored endpoint). Do not read this
+as fully unloaded production. The old combat receipt stays in the report.
+The 0.52 idle predicate is checked through public runtime properties,
+but whether a real self-preservation interrupt naturally reaches all of
+those clean predicates is not yet a runtime result. Pure join denials:
+`pwsh -File Test-PostCombatJoin.ps1` (optional real historical log with
+`-HistoricalObservation`).

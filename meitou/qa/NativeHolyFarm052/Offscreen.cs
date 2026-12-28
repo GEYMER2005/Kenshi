@@ -12,7 +12,7 @@ using Meitou.Simulation.Production;
 
 public sealed partial class NativeHolyFarm052
 {
-    sealed partial class Offscreen(Action<string> log,bool remote,FocusRelay? focusRelay,bool waitForRain,SouthRoad? south,bool observeArm):ITickSystem,IWorldReady
+    sealed partial class Offscreen(Action<string> log,bool remote,FocusRelay? focusRelay,bool waitForRain,SouthRoad? south,PostCombatTicket? continuation,bool observeArm):ITickSystem,IWorldReady
     {
         const string Key="24.25:2745-Newwworld-INGAME", Native="townwork:"+Key;
         const int Cadence=30, Gap=90, FullWindow=16000;
@@ -217,6 +217,11 @@ public sealed partial class NativeHolyFarm052
                 return workers.Distinct().ToArray();
             }
 
+            if(continuation is not null&&south is {Interrupted:not null})
+            {
+                continuation.Tick(w,south,playerId,player,field,machine,active,loaded,requested);
+                return;
+            }
             if(remote)
             {
                 RemoteTick(w,field,machine,player,distance,active!.Value,loaded!.Value,requested!.Value,

@@ -16,6 +16,7 @@ param(
     [switch]$ObserveNativeArm,
     [switch]$WallPacedNativeStartup,
     [switch]$ObserveSouthNaturalResolution,
+    [switch]$SouthPostCombatContinuation,
     [switch]$PrepareOnly,
     [switch]$LaunchApproved
 )
@@ -48,6 +49,9 @@ if($ObserveNativeArm -and !$SouthAuthoredRoad){throw 'Use -ObserveNativeArm only
 if($WallPacedNativeStartup -and !$ObserveNativeArm){throw 'Use -WallPacedNativeStartup only with -ObserveNativeArm -SouthAuthoredRoad.'}
 if($ObserveSouthNaturalResolution -and !$WallPacedNativeStartup){
     throw 'Use -ObserveSouthNaturalResolution only with the opt-in wall-paced southern test.'
+}
+if($SouthPostCombatContinuation -and (!$ObserveSouthNaturalResolution -or $NativeFocusQueue -or $WaitForNativeRain)){
+    throw 'Post-combat continuation requires the passive southern diagnostic and cannot mount remote focus or rain.'
 }
 $prefix=if($RemoteFocus){'HOLY_FARM052_REMOTE_'}else{'HOLY_FARM052_OFFSCREEN_'}
 $stageName=if($RemoteFocus){'remote-focus'}else{'offscreen'}
@@ -186,6 +190,7 @@ function Start-Stage([string]$stage){
     $script:responses=Join-Path $run "$stage.control.jsonl"
     $env:MEITOU_LOG_NAME="farm-offscreen-$stage.log"
     $env:LEB052_HOLY_FARM_MODE=$stageName
+    $env:LEB052_HOLY_FARM_POST_COMBAT=if($SouthPostCombatContinuation){'1'}else{''}
     $env:LEB052_HOLY_FARM_OBSERVE_ARM=if($ObserveNativeArm){'1'}else{''}
     $env:LEB052_HOLY_FARM_SOUTH_ROAD=if($SouthAuthoredRoad){'1'}else{''}
     $env:LEB052_HOLY_FARM_ROAD_PREWARM=if($PrewarmRoadSector){'1'}else{''}
@@ -233,11 +238,12 @@ function Start-Stage([string]$stage){
     $script:reader=[IO.StreamReader]::new($socket)
     $null=Require 'speed 0'
 }
-function Ask([ValidatePattern('^(speed [01]|step (?:30|100|300|600)|quit|tp -36360 -30060|tp -33610\.28 -26713\.60|camera focus -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|observe --radius 100|observe --radius 1800|leb-holy-farm-sector (?:farm|return)|leb-holy-road-focus (?:prewarm|return))$')][string]$cmd){
+function Ask([ValidatePattern('^(speed [01]|step (?:30|100|300|600)|quit|tp -36360 -30060|tp -33610\.28 -26713\.60|camera focus -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|observe --radius 100|observe --radius 1800|leb-holy-farm-sector (?:farm|return)|leb-holy-road-focus (?:prewarm|return)|leb-holy-farm-post-combat begin)$')][string]$cmd){
     if(($cmd -ceq 'tp -33610.28 -26713.60' -and !$script:isPrime) -or
        ($cmd -ceq 'speed 1' -and !$script:isPrime -and !$script:southNativeWait -and !$script:startupNativeWait -and !$script:southPassiveWatch) -or
        ($cmd -ceq 'step 30' -and (!$WallPacedNativeStartup -or !$script:startupReadback)) -or
-       ($cmd -ceq 'step 100' -and (!$SouthAuthoredRoad -or !$script:southArrivalReadback))){
+       ($cmd -ceq 'step 100' -and (!$SouthAuthoredRoad -or !$script:southArrivalReadback)) -or
+       ($cmd -ceq 'leb-holy-farm-post-combat begin' -and (!$SouthPostCombatContinuation -or !$script:southDeclareTicket))){
         throw 'Natural speed/prime placement command is only allowed in the separate nav prime or bounded southern readiness process.'
     }
     $id="farm-"+(++$script:seq)
@@ -263,9 +269,9 @@ function Close-Clean([string]$stage){
     $script:tcp.Dispose();$script:tcp=$null;$script:proc=$null
 }
 $oldEnv=@{}
-$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN','LEB052_HOLY_FARM_NAV_DIAG','LEB052_HOLY_FARM_ROAD_PREWARM','LEB052_HOLY_FARM_NAV_PRIME','LEB052_HOLY_FARM_SOUTH_ROAD','LEB052_HOLY_FARM_OBSERVE_ARM'
+$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN','LEB052_HOLY_FARM_NAV_DIAG','LEB052_HOLY_FARM_ROAD_PREWARM','LEB052_HOLY_FARM_NAV_PRIME','LEB052_HOLY_FARM_SOUTH_ROAD','LEB052_HOLY_FARM_OBSERVE_ARM','LEB052_HOLY_FARM_POST_COMBAT'
 foreach($key in $envKeys){$oldEnv[$key]=[Environment]::GetEnvironmentVariable($key)}
-$script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false;$script:southNativeWait=$false;$script:startupNativeWait=$false;$script:startupReadback=$false;$script:southArrivalReadback=$false;$script:southPassiveWatch=$false
+$script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false;$script:southNativeWait=$false;$script:startupNativeWait=$false;$script:startupReadback=$false;$script:southArrivalReadback=$false;$script:southPassiveWatch=$false;$script:southDeclareTicket=$false
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeHolyFarmOffscreen052')
 $locked=$false
 try {
@@ -428,6 +434,7 @@ try {
     $southEnded=$false
     $southBlock=$null
     $southNaturalResolution=$null
+    $southContinuationDeclaration=$null;$southContinuationConfirmed=$null;$southContinuationStarted=$false
     $southEdgeEvidence=[Collections.Generic.List[object]]::new()
     $routeRetried=$false
     $routeDiagnosticStopped=$false
@@ -440,7 +447,7 @@ try {
         if($SouthAuthoredRoad){
             $fmt=[Globalization.CultureInfo]::InvariantCulture
             $wallLeft=480.0
-            function SouthEvidence([string]$kind,[int]$index){
+            function SouthEvidence([string]$kind,[int]$index,[bool]$post=$southContinuationStarted){
                 $pattern='HOLY_FARM052_SOUTH_'+$kind+' (?<j>\{.+\})$'
                 $row=Select-String -LiteralPath $script:out -Pattern $pattern |
                     ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json} |
@@ -628,8 +635,35 @@ try {
                 $result.lastSampleTick=$previousTick
                 return $result
             }
+            function Join-SouthPostCombatAbsence($declaration,$nativeAbsence,$edges){
+                if(!$declaration -or !$nativeAbsence -or $declaration.priorEdge26DidNotAdvance -ne $true -or
+                   $declaration.firstAuthorizedEdge -ne 27 -or $nativeAbsence.priorEdge26DidNotAdvance -ne $true -or
+                   $nativeAbsence.unchangedPhysicalStock -ne $true -or $nativeAbsence.fullyUnloadedProduction -ne $false -or
+                   $nativeAbsence.active -ne $false -or $nativeAbsence.loaded -ne $false -or $nativeAbsence.requested -ne $false -or
+                   $nativeAbsence.actor -cne $declaration.actor -or !$declaration.tick -or !$nativeAbsence.firstAbsent -or
+                   [long]$nativeAbsence.firstAbsent -le [long]$declaration.tick -or
+                   [long]$nativeAbsence.tick-[long]$nativeAbsence.firstAbsent -lt 300){return}
+                $last=[int]$nativeAbsence.confirmedThrough
+                if($last -lt 27 -or $last -gt 40){return}
+                $expected=@(15..25)+@(27..$last)
+                if($edges.Count -ne $expected.Count){return}
+                for($i=0;$i -lt $expected.Count;$i++){
+                    $edge=$edges[$i]
+                    if($edge.arrived.index -ne $expected[$i] -or $edge.arrived.actor -cne $declaration.actor -or
+                       !$edge.orderResponseId -or !$edge.beforeOrderTick -or !$edge.consoleArrival.tick -or
+                       [long]$edge.arrived.tick -le [long]$edge.beforeOrderTick -or
+                       [long]$edge.consoleArrival.tick -lt [long]$edge.arrived.tick -or
+                       [long]$edge.consoleArrival.tick-[long]$edge.arrived.tick -gt 150 -or
+                       ($expected[$i] -ge 27 -and [long]$edge.beforeOrderTick -le [long]$declaration.tick)){return}
+                }
+                return $nativeAbsence
+            }
+            function SouthIsTerminal {
+                if($southContinuationStarted){Log 'HOLY_FARM052_POST_COMBAT_(?:TERMINAL|ABSENCE_START|ABSENCE_PROVED|END) '}
+                else{Log 'HOLY_FARM052_SOUTH_(?:END|ABSENT) '}
+            }
             for($edge=15;$edge -le 40;$edge++){
-                if((Log 'HOLY_FARM052_SOUTH_(?:END|ABSENT) ') -or (Log "${prefix}END ")){break}
+                if((SouthIsTerminal) -or (Log "${prefix}END ")){break}
                 $plan=SouthEvidence 'EDGE_READY' $edge
                 if(!$plan -and $wallLeft -gt 0){
                     $began=Get-Date
@@ -637,7 +671,7 @@ try {
                     $script:southNativeWait=$true
                     try{
                         $null=Require 'speed 1'
-                        while([DateTime]::UtcNow -lt $until -and !(Log 'HOLY_FARM052_SOUTH_(?:END|ABSENT) ') -and !(Log "${prefix}END ")){
+                        while([DateTime]::UtcNow -lt $until -and !(SouthIsTerminal) -and !(Log "${prefix}END ")){
                             $plan=SouthEvidence 'EDGE_READY' $edge
                             if($plan){break}
                             Start-Sleep -Seconds 1
@@ -648,7 +682,7 @@ try {
                     }
                     $wallLeft-=(Get-Date).Subtract($began).TotalSeconds
                 }
-                if((Log 'HOLY_FARM052_SOUTH_(?:END|ABSENT) ') -or (Log "${prefix}END ")){break}
+                if((SouthIsTerminal) -or (Log "${prefix}END ")){break}
                 if(!$plan){
                     $southBlock=[ordered]@{edge=$edge;reason='exact edge not natively ready within wall budget';
                         pending=(SouthEvidence 'PENDING' $edge);unattested=(SouthEvidence 'PATH_UNATTESTED' $edge);
@@ -676,13 +710,15 @@ try {
                 # Same 6600-tick per-leg bound, same periodic follow-camera cadence.
                 # A native ARRIVED inside a 300-step request used to be too old for
                 # the independent 150-tick join before the runner could read it.
-                for($walk=1;$walk -le 66 -and !(Log 'HOLY_FARM052_SOUTH_END ') -and !(Log "${prefix}END ");$walk++){
+                for($walk=1;$walk -le 66 -and !(SouthIsTerminal) -and !(Log "${prefix}END ");$walk++){
                     $script:southArrivalReadback=$true
                     try{Advance 100}finally{$script:southArrivalReadback=$false}
                     $nativeArrival=SouthEvidence 'ARRIVED' $edge
                     if(!$nativeArrival -and $walk%3 -ne 0){continue}
                     $snapshot=Require 'observe --radius 100'
-                    if(!(SameSouthPlayer $snapshot)){
+                    if(!(SameSouthPlayer $snapshot) -or ($southContinuationStarted -and (
+                        $snapshot.data.squad[0].needsAid -ne $false -or [double]$snapshot.data.squad[0].hp -lt 700 -or
+                        [double]$snapshot.data.squad[0].bleeding -ne 0))){
                         $arrivalMismatch=@('console-player-not-exact-selected-live');break
                     }
                     $at=$snapshot.data.squad[0].position
@@ -706,6 +742,27 @@ try {
                         consoleActor=$snapshot.data.squad[0].id; beforeOrderTick=$beforeOrderTick; nativeArrival=$nativeArrival}
                     if($ObserveSouthNaturalResolution -and $edge -eq 26 -and !$nativeArrival){
                         $southNaturalResolution=Observe-SouthPassiveResolution (SouthEvidence 'END' 26) $plan $beforeOrderTick
+                        if($SouthPostCombatContinuation -and $reached -eq 11 -and
+                            $southNaturalResolution.diagnosis -ceq 'same-player-naturally-idle-and-stationary-observed'){
+                            $stop=SouthEvidence 'COMBAT_STOP' 26 $false
+                            if($stop -and $stop.didNotAdvance -eq $true -and $stop.tick -eq $southNaturalResolution.nativeTerminal.tick -and
+                               (CanonicalSouthCharacter $stop.actor $false) -ceq $southActorKey){
+                                $script:southDeclareTicket=$true
+                                try{$declare=Require 'leb-holy-farm-post-combat begin'}finally{$script:southDeclareTicket=$false}
+                                if([string]$declare.data.text -match 'AACCEPTED: isolated one-shot continuation awaiting exact native readback.'){
+                                    $script:startupReadback=$true
+                                    try{Advance 30}finally{$script:startupReadback=$false}
+                                    $southContinuationDeclaration=SouthEvidence 'DECLARED' -1 $true
+                                    if($southContinuationDeclaration -and $southContinuationDeclaration.firstAuthorizedEdge -eq 27 -and
+                                       $southContinuationDeclaration.priorEdge26DidNotAdvance -eq $true -and
+                                       $southContinuationDeclaration.stopTick -eq $stop.tick -and
+                                       (CanonicalSouthCharacter $southContinuationDeclaration.actor $false) -ceq $southActorKey){
+                                        $southContinuationStarted=$true
+                                        continue
+                                    }
+                                }
+                            }
+                        }
                     }
                     break
                 }
@@ -713,7 +770,12 @@ try {
                 $southEdgeEvidence.Add([pscustomobject]@{plan=$plan;arrived=$arrival;consoleArrival=$arrivalConsole;
                     beforeOrderTick=$beforeOrderTick;orderResponseId=$orderAck.id})
             }
-            if(!$southBlock -and !(Log 'HOLY_FARM052_SOUTH_(?:END|ABSENT) ') -and !(Log "${prefix}END ")){Advance 300}
+            if(!$southBlock -and !(SouthIsTerminal) -and !(Log "${prefix}END ")){Advance 300}
+            if($southContinuationStarted -and (Log 'HOLY_FARM052_POST_COMBAT_ABSENCE_START ')){
+                for($audit=0;$audit -lt 3 -and !(Log 'HOLY_FARM052_POST_COMBAT_(?:TERMINAL|ABSENCE_PROVED) ');$audit++){Advance 300}
+                $nativeAbsence=SouthEvidence 'ABSENCE_PROVED' -1 $true
+                $southContinuationConfirmed=Join-SouthPostCombatAbsence $southContinuationDeclaration $nativeAbsence $southEdgeEvidence.ToArray()
+            }
             $southEnded=(Log 'HOLY_FARM052_SOUTH_ABSENT ') -and (Log "${prefix}BASELINE ")
         }else{
         $route='-34726 -30406','-34429 -29790','-34504 -29472','-34394 -29128','-33754 -27719','-33610 -26714','-33127 -25771','-32364 -23953','-32150 -22088','-32608 -21530','-32968 -20765','-33299 -20463'
@@ -910,6 +972,9 @@ try {
         $result.southEdgeEvidence=$southEdgeEvidence.ToArray()
         $result.southBlocked=$southBlock
         if($ObserveSouthNaturalResolution){$result.southNaturalResolution=$southNaturalResolution}
+        if($SouthPostCombatContinuation){$result.postCombatContinuation=[ordered]@{
+            declared=$southContinuationDeclaration;didNotAdvanceEdge26=[bool](Log 'HOLY_FARM052_SOUTH_COMBAT_STOP ');absence=$southContinuationConfirmed;
+            branchTerminal=(Select-String -LiteralPath $script:out -Pattern ('HOLY_FARM052_POST_COMBAT_TERMINAL (?<j>\{.+\})$') | Select-Object -Last 1 | ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json})}}
         $result.southTerminal=Select-String -LiteralPath $script:out -Pattern ('HOLY_FARM052_SOUTH_(?:END|ABSENT) (?<j>\{.+\})$') |
             ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json} | Select-Object -Last 1
     }
@@ -924,7 +989,9 @@ try {
     }
     $result.stage=if($routeDiagnosticStopped -and $PrewarmRoadSector){'adjacent-road-prewarm-planning-only'}
         elseif($routeDiagnosticStopped){'native-road-planning-only-before-bottleneck'}
-        elseif($WallPacedNativeStartup -and !$startup.continuedToHarvestObservation){'startup-native-readiness-timeout-before-harvest'}elseif(!$armed){'active-arm-not-witnessed'}elseif($SouthAuthoredRoad -and !$southEnded){'south-road-blocked-before-native-absence'}
+        elseif($WallPacedNativeStartup -and !$startup.continuedToHarvestObservation){'startup-native-readiness-timeout-before-harvest'}elseif(!$armed){'active-arm-not-witnessed'}
+        elseif($SouthPostCombatContinuation -and $southContinuationConfirmed){'post-combat-absence-with-unchanged-stock'}
+        elseif($SouthAuthoredRoad -and !$southEnded){'south-road-blocked-before-native-absence'}
         elseif($routeFailed){'route-blocked-before-native-absence'}
         elseif(!$result.fullAbsenceBaseline){'native-absence-not-witnessed'}
         elseif($SouthAuthoredRoad -and $southEnded -and !$WaitForNativeRain){'south-native-absence-complete'}

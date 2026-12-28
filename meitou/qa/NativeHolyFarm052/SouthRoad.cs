@@ -10,12 +10,19 @@ public sealed partial class NativeHolyFarm052
 {
     /// This probe emits native planning/arrival evidence only; runner separately
     /// owns normal selected-player movement. No native order or mesh request here.
-    sealed class SouthRoad(Action<string> log,Vector3[] points)
+    sealed class SouthRoad(Action<string> log,Vector3[] points,bool continuation=false)
     {
         const string Road="399-Newwworld";
         const int First=15, Last=40;
         const float Arrival=60;
-        int index=First;
+        int index=continuation?27:First;
+        internal bool CaptureCombat {get;set;}
+        internal (World World,CharacterId Actor,long Tick,Vector3 Floor)? Interrupted {get;private set;}
+        internal SouthRoad Branch()=>new(log,points,true);
+        Vector3? plannedFloor;
+        internal bool CanVerifyAbsence=>!closed&&!approved&&index>27;
+        internal bool Closed=>closed;
+        internal int ConfirmedThrough=>index-1;
         bool approved,closed;
         long lastTick,lastLog,startTick;
         CharacterId only=CharacterId.None;
@@ -41,7 +48,7 @@ public sealed partial class NativeHolyFarm052
         static Vector2 Flat(Vector3 v)=>new(v.X,v.Z);
         static bool Close(Vector3 a,Vector3 b,float radius)=>Vector2.DistanceSquared(Flat(a),Flat(b))<=radius*radius;
         static object Pt(Vector3 v)=>new{x=v.X,y=v.Y,z=v.Z};
-        void Row<T>(string phase,T data)=>log("HOLY_FARM052_SOUTH_"+phase+" "+Json(data));
+        void Row<T>(string phase,T data)=>log((continuation?"HOLY_FARM052_POST_COMBAT_":"HOLY_FARM052_SOUTH_")+phase+" "+Json(data));
         void End(World w,string reason)
         {
             closed=true;
@@ -53,9 +60,21 @@ public sealed partial class NativeHolyFarm052
             if(only.IsNone)
             {
                 only=playerId;previousTarget=at;lastPlayer=at;startTick=w.Tick;
-                Row("BEGIN",new{tick=w.Tick,road=Road,start=3053,end=3303,first=First,last=Last,actor=only.ToString(),player=Pt(at)});
+                Row("BEGIN",new{tick=w.Tick,road=Road,start=3053,end=3303,first=index,last=Last,actor=only.ToString(),player=Pt(at)});
             }
-            if(only!=playerId||w.Tick-startTick>95000||
+            if(CaptureCombat&&!continuation&&approved&&index==26&&plannedFloor is {} exactFloor&&only==playerId&&
+               w.Characters.TryResolveNext(only,out int interruptedSlot)&&w.Characters.IsAlive(only)&&
+               w.Characters.Cold(interruptedSlot) is {IsPlayer:true,InCombat:true,Fleeing:false,IsImprisoned:false,
+                   Medical:{Dead:false,Incapacitated:false}}&&w.Players.Seats[0].Selection.Distinct().ToArray() is [{ } selectedActor]&&
+               selectedActor==only&&Close(at,exactFloor,60))
+            {
+                Interrupted=(w,only,w.Tick,exactFloor);
+                Row("COMBAT_STOP",new{tick=w.Tick,road=Road,index,actor=only.ToString(),floor=Pt(exactFloor),
+                    confirmedThrough=25,didNotAdvance=true,writes=false});
+                End(w,"sole selected player changed, ineligible or route budget expired");
+                return;
+            }
+            if(only!=playerId||w.Tick-startTick>(continuation?48000:95000)||
                !w.Characters.TryResolveNext(only,out int slot)||!w.Characters.IsAlive(only)||
                w.Characters.Cold(slot) is not {IsPlayer:true,InCombat:false,Fleeing:false,IsImprisoned:false,
                    Medical:{Dead:false,Incapacitated:false}} person||
@@ -75,14 +94,14 @@ public sealed partial class NativeHolyFarm052
             lastPlayer=at;lastTick=w.Tick;
             bool far=w.ActiveZones?.Contains(farm)==false&&w.LoadedZones?.Contains(farm)==false&&
                 w.RequestedZones?.Contains(farm)==false&&!Close(at,new(-36326.484f,0,-29869.574f),1500);
-            if(!approved&&far&&still&&Ready(at))
+            if(!continuation&&!approved&&far&&still&&Ready(at))
             {
                 closed=true;
                 Row("ABSENT",new{tick=w.Tick,road=Road,lastConfirmed=index-1,actor=only.ToString(),
                     player=Pt(at),active=false,loaded=false,requested=false,arrived=true,writes=false});
                 return;
             }
-            if(index>Last){End(w,"all bounded authored vertices reached without stationary full absence");return;}
+            if(index>Last){if(!continuation)End(w,"all bounded authored vertices reached without stationary full absence");return;}
             var target=points[index];
             var dest=WorldLayout.ZoneOf(target.X,target.Z);
             var active=w.ActiveZones?.Contains(dest);
@@ -101,13 +120,18 @@ public sealed partial class NativeHolyFarm052
             {
                 if(floor is null||!Ready(at))
                 {End(w,"native readiness/surface lost before arrival on attested edge");return;}
-                if(Close(at,target,Arrival)&&still)
+                if(Close(at,target,Arrival)&&still&&(!continuation||PostCombatTicket.NoOrder(w,person)))
                 {
                     Row("ARRIVED",new{tick=w.Tick,road=Road,index,actor=only.ToString(),player=Pt(at),
                         target=Pt(target),task=person.Running?.Row.ToString(),writes=false});
                     previousTarget=target;index++;approved=false;
                     lastLog=0;
                 }
+                return;
+            }
+            if(continuation&&!PostCombatTicket.NoOrder(w,person))
+            {
+                End(w,"native order is not empty at exact continuation anchor");
                 return;
             }
             if(!Close(at,previousTarget,Arrival))
@@ -142,6 +166,7 @@ public sealed partial class NativeHolyFarm052
             }
             approved=path.Found&&!path.Unreachable&&!path.IsProvisional&&path.Exact>=path.Points.Count&&
                 readyPts&&residual<=15&&float.IsFinite(metres)&&metres<=2400;
+            plannedFloor=approved?floor:null;
             Row(approved?"EDGE_READY":"PATH_UNATTESTED",new{tick=w.Tick,road=Road,index,actor=only.ToString(),
                 player=Pt(at),target=Pt(target),floor=Pt(floor.Value),zone=dest.ToString(),active,loaded,requested,
                 path.Found,path.Unreachable,path.IsProvisional,path.Exact,pathPoints=path.Points.Count,

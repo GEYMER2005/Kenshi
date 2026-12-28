@@ -104,7 +104,16 @@ public sealed partial class NativeHolyFarm052 : IMod
                     if(game is null||SouthRoad.Open(ctx.Log,game) is not {} road)return;
                     south=road;
                 }
-                ctx.AddSystem("leb-native-holy-farm-offscreen-052",_=>new Offscreen(ctx.Log,mode=="remote-focus",relay,waitForRain,south,
+                PostCombatTicket? continuation=null;
+                if(south is not null&&relay is null&&!waitForRain&&
+                   Environment.GetEnvironmentVariable("LEB052_HOLY_FARM_POST_COMBAT")=="1")
+                {
+                    continuation=new(ctx.Log);
+                    south.CaptureCombat=true;
+                    ctx.AddConsoleCommand("leb-holy-farm-post-combat","leb-holy-farm-post-combat begin",
+                        "Read-only one-shot exact southern continuation ticket.",continuation.Request);
+                }
+                ctx.AddSystem("leb-native-holy-farm-offscreen-052",_=>new Offscreen(ctx.Log,mode=="remote-focus",relay,waitForRain,south,continuation,
                     south is not null&&Environment.GetEnvironmentVariable("LEB052_HOLY_FARM_OBSERVE_ARM")=="1"),SystemAnchor.End);
                 return;
             }
