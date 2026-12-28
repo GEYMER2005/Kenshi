@@ -50,6 +50,8 @@ public sealed class NaturalCaravanProbe : IMod
                !string.Equals(Canonical(ctx.Folder),Path.Combine(game,"mods","LEBNaturalCaravan052"),Cmp)||
                !new[]{root,profile,game,Path.Combine(game,"mods"),ctx.Folder}.All(Dir))return;
             ctx.AddSystem("leb-natural-caravan-observe-052",_=>new Watch(ctx.Log),SystemAnchor.End);
+            if(Environment.GetEnvironmentVariable("LEB052_NATURAL_CARAVAN_SALE")=="ONE-WILD-HIVER-CLOTH")
+                ctx.AddSystem("leb-natural-caravan-sale-052",_=>new WildSale(ctx.Log),SystemAnchor.End);
         }
         catch(Exception e)when(e is IOException or ArgumentException or UnauthorizedAccessException)
         {ctx.LogError("NATCAR052 isolate refused: "+e.GetType().Name);}
