@@ -8,6 +8,7 @@ param(
     [switch]$RemoteFocus,
     [switch]$NativeFocusQueue,
     [switch]$WaitForNativeRain,
+    [switch]$RetryKnownRoadStall,
     [switch]$PrepareOnly,
     [switch]$LaunchApproved
 )
@@ -24,6 +25,7 @@ if($RemoteFocus -and (!$ParallelLabRoot -or $ParallelLabRoot.TrimEnd('\') -ine '
 }
 if($NativeFocusQueue -and !$RemoteFocus){throw 'Use -NativeFocusQueue only with -RemoteFocus.'}
 if($WaitForNativeRain -and !$NativeFocusQueue){throw 'Use -WaitForNativeRain only with -RemoteFocus -NativeFocusQueue.'}
+if($RetryKnownRoadStall -and !$RemoteFocus){throw 'Use -RetryKnownRoadStall only with -RemoteFocus.'}
 $prefix=if($RemoteFocus){'HOLY_FARM052_REMOTE_'}else{'HOLY_FARM052_OFFSCREEN_'}
 $stageName=if($RemoteFocus){'remote-focus'}else{'offscreen'}
 $lab=$null
@@ -231,33 +233,96 @@ try {
     $null=Require 'tp -36360 -30060'
     $null=Require 'camera focus -36360 -30060'
     Advance 300; Advance 300
-    $at=(Require 'observe --radius 1800').data.origin
+    $initial=(Require 'observe --radius 1800').data
+    $at=$initial.origin
+    if($initial.squad.Count -ne 1 -or !$initial.squad[0].selected -or $initial.squad[0].state -cne 'alive'){
+        throw 'Initial sole selected QA observer was not verified.'
+    }
+    $initialPlayer=$initial.squad[0]
     if($at.Count -ne 3 -or [Math]::Abs([double]$at[0]+36360) -gt 300 -or [Math]::Abs([double]$at[2]+30060) -gt 300){throw 'Initial QA spectator placement not observed'}
     for($n=0;$n -lt 166 -and !(Log "${prefix}(?:ARM|END) ");$n++){Advance 600}
     $armed=Log "${prefix}ARM "
     $reached=0
+    $routeRetried=$false
+    $routeFailed=$false
+    $routeEvidence=[Collections.Generic.List[object]]::new()
     $allEnded="${prefix}(?:BASELINE|END) "
     if($armed -and !(Log $allEnded)){
         # Waypoints are bounded authored native roads, not a path guarantee. Each is
         # only credited after actual sole player coordinates. Never target NPC IDs.
         $route='-34726 -30406','-34429 -29790','-34504 -29472','-34394 -29128','-33754 -27719','-33610 -26714','-33127 -25771','-32364 -23953','-32150 -22088','-32608 -21530','-32968 -20765','-33299 -20463'
         $fmt=[Globalization.CultureInfo]::InvariantCulture
+        function Watch-Leg([string]$goal,[int]$limit,[string]$attempt) {
+            $parts=$goal.Split(' ')
+            $frames=[Collections.Generic.List[object]]::new()
+            $arrived=$false
+            $fault=$null
+            $null=Require "order move $goal"
+            for($i=0;$i -lt $limit -and !(Log $allEnded);$i++){
+                Advance 300
+                $reply=(Require 'observe --radius 100').data
+                if($reply.squad.Count -ne 1 -or $reply.squad[0].position.Count -ne 3){
+                    $fault='no exact sole player position';break
+                }
+                $npc=$reply.squad[0]
+                $point=[double[]]$npc.position
+                if(!$npc.selected -or $npc.state -cne 'alive' -or $npc.id -cne $routeActor -or
+                   $point.Where({![double]::IsFinite($_)}).Count -ne 0){
+                    $fault='sole selected live player identity or position changed';break
+                }
+                $dx=$point[0]-[double]$parts[0];$dz=$point[2]-[double]$parts[1]
+                $residual=[Math]::Sqrt($dx*$dx+$dz*$dz)
+                $frames.Add([pscustomobject]@{
+                    tick=$reply.tick;actor=$npc.id;position=$point;task=$npc.task;order=$npc.order;
+                    selected=$npc.selected;state=$npc.state;inCombat=$npc.inCombat;residual=$residual
+                })
+                if($npc.inCombat){$fault='observer entered combat';break}
+                # Ordinary local camera follow only; never focus an unvisited road target.
+                $x=$point[0].ToString('0.###',$fmt); $z=$point[2].ToString('0.###',$fmt)
+                $null=Require "camera focus $x $z"
+                if($residual -le 60){$arrived=$true;break}
+            }
+            return [pscustomobject]@{goal=$goal;attempt=$attempt;arrived=$arrived;fault=$fault;frames=$frames.ToArray()}
+        }
+        $routeActor=$initialPlayer.id
+        $lastWaypoint=$null
         foreach($waypoint in $route){
             if(Log $allEnded){break}
-            $goal=$waypoint.Split(' ')
-            $null=Require "order move $waypoint"
-            $arrived=$false
-            for($try=0;$try -lt 22 -and !(Log $allEnded);$try++){
-                Advance 300
-                $at=(Require 'observe --radius 100').data.origin
-                if($at.Count -ne 3){throw 'Cannot attest actual observer position.'}
-                # Reflect ordinary follow-camera focus at the real player only, not at unvisited targets.
-                $x=([double]$at[0]).ToString('0.###',$fmt); $z=([double]$at[2]).ToString('0.###',$fmt)
-                $null=Require "camera focus $x $z"
-                $dx=[double]$at[0]-[double]$goal[0];$dz=[double]$at[2]-[double]$goal[1]
-                if([Math]::Sqrt($dx*$dx+$dz*$dz) -le 60){$arrived=$true;$reached++;break}
+            $leg=Watch-Leg $waypoint 22 'initial'
+            if($leg.arrived){$reached++;$lastWaypoint=$waypoint;continue}
+            if(Log $allEnded){break}
+            $tail=@($leg.frames|Select-Object -Last 6)
+            $stalled=$false
+            if($tail.Count -eq 6 -and $null -eq $leg.fault){
+                $origin=$tail[0].position
+                $stalled=@($tail|Where-Object {
+                    $_.actor -cne $routeActor -or $_.inCombat -or $_.task -cne 'GoTo' -or $_.order -cne 'GoTo' -or
+                    $_.residual -le 60 -or [Math]::Abs($_.position[0]-$origin[0]) -gt 2 -or
+                    [Math]::Abs($_.position[2]-$origin[2]) -gt 2 -or [Math]::Abs($_.position[1]-$origin[1]) -gt 3
+                }).Count -eq 0
             }
-            if(!$arrived){break}
+            $last=if($tail.Count){$tail[-1]}else{$null}
+            $fingerprint=$stalled -and $waypoint -ceq '-33610 -26714' -and $lastWaypoint -ceq '-33754 -27719' -and
+                [Math]::Abs($last.position[0]+33743.7) -le 65 -and [Math]::Abs($last.position[2]+27647.1) -le 65
+            $routeEvidence.Add([pscustomobject]@{
+                attempted=$waypoint;previousConfirmed=$lastWaypoint;attempt='initial';fault=$leg.fault;
+                samples=$leg.frames.Count;stationaryGoTo=$stalled;knownBottleneck=$fingerprint;tail=$tail
+            })
+            if($RetryKnownRoadStall -and !$routeRetried -and $fingerprint){
+                $routeRetried=$true
+                "ROUTE052_RETRY goal=$waypoint actor=$routeActor priorTick=$($last.tick) task=$($last.task) order=$($last.order)"
+                $leg=Watch-Leg $waypoint 12 'known-stall-reissue'
+                $routeEvidence.Add([pscustomobject]@{
+                    attempted=$waypoint;attempt=$leg.attempt;arrived=$leg.arrived;fault=$leg.fault;
+                    samples=$leg.frames.Count;tail=@($leg.frames|Select-Object -Last 6)
+                })
+                if($leg.arrived){$reached++;$lastWaypoint=$waypoint;continue}
+                if(Log $allEnded){break}
+            }
+            $routeFailed=$true
+            $blockedReason=if($leg.fault){$leg.fault}else{"bounded native move made no confirmed arrival"}
+            "ROUTE052_BLOCKED goal=$waypoint attempt=$($leg.attempt) previous=$lastWaypoint reason=$blockedReason"
+            break
         }
         if((Log "${prefix}BASELINE ") -and !(Log "${prefix}END ")){
             if(!$RemoteFocus){
@@ -320,6 +385,16 @@ try {
     $remoteResults=if($RemoteFocus){@(Select-String -LiteralPath $script:out -Pattern ("${prefix}RESULT "+'(?<j>\{.+\})$')|ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json})}else{@()}
     $result=[ordered]@{scope=$scope;exactActiveHarvestArmed=$armed;
                        nativeWaypointsReached=$reached;fullAbsenceBaseline=[bool](Log "${prefix}BASELINE ");terminal=$ends;saveWritten=$false}
+    $result.routeRetryApproved=[bool]$RetryKnownRoadStall
+    $result.routeRetried=$routeRetried
+    $result.routeEvidence=$routeEvidence.ToArray()
+    $result.stage=if(!$armed){'active-arm-not-witnessed'}elseif($routeFailed){'route-blocked-before-native-absence'}
+        elseif(!$result.fullAbsenceBaseline){'native-absence-not-witnessed'}
+        elseif($RemoteFocus -and (Log "${prefix}WET_TIMEOUT ")){'native-wetness-timeout-after-absence'}
+        elseif($RemoteFocus -and (Log "${prefix}RESULT ")){'remote-active-and-release-evaluated'}
+        elseif($RemoteFocus -and (Log "${prefix}FOCUS_REQUEST ")){'native-focus-evaluated'}
+        elseif($RemoteFocus){'native-absence-witnessed-no-remote-focus'}
+        else{'fully-unloaded-window-evaluated'}
     if($RemoteFocus){$result.remoteActiveAndRelease=$remoteResults;$result.fullyUnloadedProduction=$false;$result.nativeFocusQueue=[bool]$NativeFocusQueue;$result.nativeRainWait=[bool]$WaitForNativeRain;$result.wetReadyObserved=[bool](Log "${prefix}WET_READY ")}
     [IO.File]::WriteAllText((Join-Path $run 'OBSERVATION.json'),($result|ConvertTo-Json -Depth 6),$utf)
     $result|ConvertTo-Json -Depth 6

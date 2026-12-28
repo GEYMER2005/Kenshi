@@ -271,3 +271,24 @@ ordinary `ACTIVE`, `HARVEST`, and `RESULT` only if witnessed. This phase
 does not change weather, time-of-day, staff, crop, inputs or the clock rate;
 the operator advances normal simulation ticks where the original runner
 already did so. It does not claim production in a fully-unloaded sector.
+
+#### Optional known road-stall retry
+
+Add `-RetryKnownRoadStall` to the remote experiment when testing route
+recovery. The route and normal 22-observation leg budget stay unchanged.
+Both recorded D runs reached the preceding `(-33754,-27719)`; the successful
+one then paused with native task/order `GoTo/GoTo` at
+`(-33743.7,1052.5,-27647.1)` before actually reaching
+`(-33610,-26714)`. The other stopped before absence on the same road leg.
+
+Only after the ordinary leg fails may the runner reissue that **same already
+traversed goal** once, for at most 12 more 300-tick chunks. It must have
+verified the preceding actual waypoint, exact same selected living sole
+player, no combat, and six stationary native GoTo/GoTo frames at the known
+road fingerprint. No alternate coordinates, teleport, waypoint credit by
+acknowledgment, NPC order, or relaxed arrival or absence gate. If still
+blocked, the result records the exact goal, attempt, final frames/task/order,
+and stage `route-blocked-before-native-absence`; that's not a rain timeout.
+Raw native replies remain in the run control JSONL. Source-side replay
+checking used recorded success/failure snapshots and a mock command sink;
+it is not a new game result.
