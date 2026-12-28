@@ -233,9 +233,14 @@ try {
             $null=Require 'step 2'
             $after=Quote $item
             $purse1=[long](Require 'observe --radius 15000').money
-            $wanted=if($case -eq 'active'){[long][math]::Round($before.Price*1.25,0,[MidpointRounding]::AwayFromZero)}else{$before.Price}
-            if(!$after -or $after.Qty -ne ($before.Qty-1) -or $after.Price -ne $wanted -or $after.Total -ne ($after.Qty*$wanted) -or ($purse0-$purse1) -ne $before.Price){
-                throw "$case wrong post-buy price/stock/payment: after=$($after | ConvertTo-Json -Compress), target=$wanted, payment=$($purse0-$purse1)"
+            # The native receipt rounds a one-unit quote and the complete row independently.
+            # E.g. 1454 x 1.25 gives unit 1818, but three units total 5453 (not 5454).
+            $factor=if($case -eq 'active'){[decimal]1.25}else{[decimal]1}
+            $rawUnit=[decimal]$before.Price*$factor
+            $wanted=[long][math]::Round($rawUnit,0,[MidpointRounding]::AwayFromZero)
+            $wantedTotal=[long][math]::Round($rawUnit*($before.Qty-1),0,[MidpointRounding]::AwayFromZero)
+            if(!$after -or $after.Qty -ne ($before.Qty-1) -or $after.Price -ne $wanted -or $after.Total -ne $wantedTotal -or ($purse0-$purse1) -ne $before.Price){
+                throw "$case wrong post-buy price/stock/payment: after=$($after | ConvertTo-Json -Compress), targetUnit=$wanted, targetTotal=$wantedTotal, payment=$($purse0-$purse1)"
             }
             $coldQuote=$null
             if($VerifyCold -and $case -eq 'active'){
