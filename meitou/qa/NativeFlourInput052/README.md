@@ -61,3 +61,29 @@ QA probe(s) in the corresponding copied game's mod list.
    and actual Autonomy must prove staffing and the 10-to-1 flour cycle.
    This probe does not claim production, autonomous sourcing, sellability,
    or cold persistence of town-owned machine inventory.
+
+## D-only serial paired runner
+
+`Run-Isolated.ps1 -InputPackage <D LEBFlourInput052QA directory>
+-AutonomyPackage <D LivingEconomyBridge directory>
+-ObserverManifest <D observer meitou.json>
+-ObserverDll <D LebNativeFlourObserver052.dll> -Port 38458 -PrepareOnly`
+physically stages one independent virgin seed shell without launching the
+game. Use `-LaunchApproved` instead for the seed → disabled → active test.
+Both phases load the identical full virgin native seed; only the separate
+copied profiles' Civic setting differs. The runner verifies the independent
+D baseline fingerprints and exact three loaded code mods. It sets `Idle`
+priority and inherits/enforces at most two CPUs for the test client only;
+it neither enumerates ordinary game processes nor changes their settings.
+The test lock is D-lab-specific. The native start is English `Empire Citizen`.
+
+The only staged save is the two **empty** geometry seed; both warm branches
+are never saved. Both require the actual native paid-input markers and an
+independent read-only empty/input witness. The active branch enrolls only the
+exact fed site and matches the actual Civic's worker against the independent
+native job/output log. The disabled branch must positively see an eligible
+civilian, real paid input sustained with no spontaneous staffing/output, and
+an untouched twin. If ordinary player movement fails one segment, it reports
+the exact actual XYZ and stops; there is no teleport, placement of goods,
+command to an NPC, retrying native commerce, or silent movement fallback.
+Keep all D test evidence outside normal gameplay.

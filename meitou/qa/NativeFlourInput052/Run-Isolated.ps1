@@ -1,0 +1,341 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$InputPackage,
+    [Parameter(Mandatory)][string]$AutonomyPackage,
+    [Parameter(Mandatory)][string]$ObserverManifest,
+    [Parameter(Mandatory)][string]$ObserverDll,
+    [ValidateRange(35000,49000)][int]$Port=38458,
+    [switch]$PrepareOnly,[switch]$LaunchApproved
+)
+$ErrorActionPreference='Stop'
+[Console]::OutputEncoding=[Text.Encoding]::UTF8
+$utf=[Text.UTF8Encoding]::new($false)
+$inv=[Globalization.CultureInfo]::InvariantCulture
+$lab='D:\Kenshi-LEB-Test'
+$sourceGame=Join-Path $lab 'game'
+$sourceClient=Join-Path $lab 'client\0.52.0'
+if($PrepareOnly -eq $LaunchApproved){throw 'Use exactly one of PrepareOnly or LaunchApproved.'}
+function Plain([string]$path){
+    $f=Get-Item -LiteralPath $path -Force
+    if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Reparse point not permitted: $path"}
+    return $f
+}
+function LabPath([string]$path){
+    $f=Plain $path
+    if(!$f.FullName.StartsWith($lab+'\',[StringComparison]::OrdinalIgnoreCase)){throw "Not a D lab source: $path"}
+    $current=$f.FullName
+    while($current -ine $lab){$null=Plain $current;$current=Split-Path -Parent $current}
+    return $f.FullName
+}
+function Tree([string]$root,[switch]$Hashes){
+    $todo=[Collections.Generic.Queue[string]]::new();$todo.Enqueue($root)
+    $rows=[Collections.Generic.List[string]]::new()
+    while($todo.Count){
+        $d=Plain ($todo.Dequeue())
+        foreach($f in Get-ChildItem -LiteralPath $d.FullName -Force){
+            $i=Plain $f.FullName
+            if($i.PSIsContainer){$todo.Enqueue($i.FullName)}
+            if($Hashes){
+                $rel=[IO.Path]::GetRelativePath($root,$i.FullName)
+                if($i.PSIsContainer){$rows.Add("D $rel");continue}
+                $h=(Get-FileHash -LiteralPath $i.FullName -Algorithm SHA256).Hash
+                $rows.Add("F $rel $($i.Length) $h")
+                if($rows.Count -gt 3000){throw 'Unbounded native QA save tree.'}
+            }
+        }
+    }
+    if($Hashes){
+        $line=$rows.ToArray();[Array]::Sort($line,[StringComparer]::Ordinal)
+        [pscustomobject]@{List=[string]::Join("`n",$line);Quick=(Get-FileHash -LiteralPath (Plain (Join-Path $root 'quick.save')).FullName).Hash}
+    }
+}
+function Same($a,$b){$a.Quick -ceq $b.Quick -and $a.List -ceq $b.List}
+function CopyTree([string]$source,[string]$destination){
+    $null=New-Item -ItemType Directory -Path $destination -Force
+    & robocopy.exe $source $destination /E /R:0 /W:0 /MT:1 /XJ /NFL /NDL /NJH /NJS /NP | Out-Null
+    if($LASTEXITCODE -ge 8){throw "D-only physical copy failed: $source -> $destination"}
+}
+function GameHash([string]$path,[string]$expected){
+    if($expected -cnotmatch '^[A-F0-9]{64}$' -or (Get-FileHash -LiteralPath (Plain $path).FullName).Hash -cne $expected){
+        throw "D test-fingerprint mismatch: $path"
+    }
+}
+$null=Plain $lab
+$inputRoot=LabPath $InputPackage
+$autonomy=LabPath $AutonomyPackage
+$manifest=LabPath $ObserverManifest
+$dll=LabPath $ObserverDll
+if((Split-Path -Leaf $inputRoot) -cne 'LEBFlourInput052QA' -or (Split-Path -Leaf $autonomy) -cne 'LivingEconomyBridge' -or
+   (Split-Path -Leaf $manifest) -cne 'meitou.json' -or (Split-Path -Leaf $dll) -cne 'LebNativeFlourObserver052.dll'){
+    throw 'Exact input pack, Autonomy pack and read-only observer required.'
+}
+$ids=@{}
+foreach($pair in @(@($inputRoot,'leb-flour-input-052-qa'),@($autonomy,'autonomy'))){
+    $p=Join-Path $pair[0] 'meitou.json';$m=Get-Content -LiteralPath (Plain $p).FullName -Raw|ConvertFrom-Json
+    if($m.gameVersion -cne '0.52.0' -or ($pair[1] -cne 'autonomy' -and $m.id -cne $pair[1])){throw "Wrong package version/ID: $p"}
+    $ids[$pair[1]]=[string]$m.id
+    Tree $pair[0]
+}
+$om=Get-Content -LiteralPath $manifest -Raw|ConvertFrom-Json
+if($om.id -cne 'leb-native-flour-observer-052-qa' -or $om.gameVersion -cne '0.52.0' -or
+   @($om.assemblies).Count -ne 1 -or $om.assemblies[0] -cne (Split-Path -Leaf $dll)){throw 'Wrong read-only observer manifest.'}
+$checkpoint=LabPath (Join-Path $lab 'checkpoint\test-file-fingerprints.json')
+$fp=Get-Content -LiteralPath $checkpoint -Raw|ConvertFrom-Json
+GameHash (Join-Path $sourceGame 'kenshi_x64.exe') $fp.steamExecutable
+GameHash (Join-Path $sourceGame 'data\gamedata.base') $fp.steamGameData
+GameHash (Join-Path $sourceClient 'MeitouClient.exe') $fp.testClient
+Tree (Join-Path $sourceGame 'data');Tree (Join-Path $sourceGame 'locale');Tree $sourceClient
+
+$tag=Get-Date -Format 'yyyyMMdd-HHmmssfff'
+$report=Join-Path $lab "Flour052-Report-$tag"
+New-Item -ItemType Directory -Path $report|Out-Null
+$state=@{}
+$process=[Diagnostics.Process]::GetCurrentProcess()
+$originalAffinity=$process.ProcessorAffinity
+$originalPriority=$process.PriorityClass
+$allowed=[long]$originalAffinity
+$lim=[long]0
+for($bit=0;$bit -lt 63 -and [System.Numerics.BitOperations]::PopCount([ulong]$lim) -lt 2;$bit++){
+    $mask=([long]1 -shl $bit)
+    if($allowed -band $mask){$lim=$lim -bor $mask}
+}
+if($lim -eq 0){throw 'Cannot determine a test-only affinity of at most two CPUs.'}
+$process.ProcessorAffinity=[IntPtr]$lim
+$process.PriorityClass=[Diagnostics.ProcessPriorityClass]::Idle
+
+function MinimalMod([string]$dir,[string]$name){
+    $w=[IO.BinaryWriter]::new([IO.File]::Open((Join-Path $dir "$name.mod"),[IO.FileMode]::CreateNew))
+    try{
+        $w.Write([int]16);$w.Write([int]1)
+        foreach($a in 'GEYMER2005','D-only read-only flour QA observer','',''){
+            $b=$utf.GetBytes($a);$w.Write([int]$b.Length);$w.Write($b)
+        }
+        $w.Write([int]1);$w.Write([int]0)
+    }finally{$w.Dispose()}
+}
+function Stage([string]$name){
+    $run=Join-Path $lab "Flour052-Run-$tag-$name"
+    if(Test-Path -LiteralPath $run){throw "Non-virgin D run: $run"}
+    $game=Join-Path $run 'game';$profile=Join-Path $run 'profile';$client=Join-Path $run 'client'
+    New-Item -ItemType Directory -Path (Join-Path $game 'mods'),(Join-Path $profile 'save'),$client|Out-Null
+    CopyTree (Join-Path $sourceGame 'data') (Join-Path $game 'data')
+    CopyTree (Join-Path $sourceGame 'locale') (Join-Path $game 'locale')
+    Get-ChildItem -LiteralPath $sourceGame -File|Where-Object Name -Match '^(?:kenshi(?:_x64\.exe|\.cfg)|currentVersion\.txt|resources\.cfg|settings\.cfg|steam_appid\.txt|controls\.cfg)$'|
+        ForEach-Object {Copy-Item -LiteralPath (Plain $_.FullName).FullName -Destination $game}
+    CopyTree $sourceClient $client
+    GameHash (Join-Path $game 'kenshi_x64.exe') $fp.steamExecutable
+    GameHash (Join-Path $game 'data\gamedata.base') $fp.steamGameData
+    $exe=Join-Path $client 'MeitouClient.exe';GameHash $exe $fp.testClient
+    $modRoot=Join-Path $game 'mods'
+    CopyTree $inputRoot (Join-Path $modRoot 'LEBFlourInput052QA')
+    CopyTree $autonomy (Join-Path $modRoot 'LivingEconomyBridge')
+    $obs=Join-Path $modRoot 'LEBNativeFlourObserver052QA'
+    New-Item -ItemType Directory -Path $obs|Out-Null
+    Copy-Item -LiteralPath $manifest,$dll -Destination $obs
+    MinimalMod $obs 'LEBNativeFlourObserver052QA'
+    $cfg=Join-Path $run 'flour.mods.cfg'
+    [IO.File]::WriteAllLines($cfg,[string[]]@('LEBFlourInput052QA.mod','LEBNativeFlourObserver052QA.mod','LivingEconomyBridge.mod'),$utf)
+    $civic=Join-Path $modRoot 'LivingEconomyBridge\civic-production052.json'
+    if(Test-Path -LiteralPath $civic){throw 'Use an unconfigured actual Autonomy package; do not inherit another scope.'}
+    [pscustomobject]@{Name=$name;Run=$run;Game=$game;Profile=$profile;Client=$client;Exe=$exe;Config=$cfg;Civic=$civic;
+        Slot=(Join-Path $profile 'save\Bridge-QA-FlourInput052')}
+}
+$script:owned=$null;$script:tcp=$null;$script:seq=0
+function Listen{ @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) }
+function Log([string]$p){Select-String -LiteralPath $script:out -Pattern $p|Select-Object -Last 1}
+function Cmd([ValidatePattern('^(speed 0|step (?:120|240|300)|quit|observe --radius 1800|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|quicksave Bridge-QA-FlourInput052)$')][string]$cmd){
+    if($cmd.StartsWith('quicksave') -and $script:current.Name -cne 'seed'){throw 'Only the virgin geometric seed may be saved.'}
+    $id="flour-"+(++$script:seq);$script:writer.WriteLine("$id $cmd")
+    do{
+        $line=$script:reader.ReadLine()
+        if([string]::IsNullOrEmpty($line)){throw "No response: $cmd"}
+        [IO.File]::AppendAllText($script:responses,$line+[Environment]::NewLine,$utf)
+        $item=$line|ConvertFrom-Json
+    }until($item.id -ceq $id)
+    if(!$item.ok){throw "Native D-lab command refused: $cmd"}
+    return $item
+}
+function Advance([int]$n){$null=Cmd "step $n";Start-Sleep -Milliseconds 140}
+function Start-Stage($stage){
+    if(@(Listen).Count){throw "D QA loopback port $Port already in use; no other processes are touched."}
+    $script:current=$stage
+    $env:KENSHI_PATH=$stage.Game;$env:MEITOU_DATA_DIR=$stage.Profile;$env:MEITOU_LOG_NAME="flour-$($stage.Name).log"
+    $env:LEB052_FLOUR_INPUT_OPT='QA-FLOUR-PAID-WHEAT10'
+    $env:LEB052_FLOUR_INPUT_PHASE=if($stage.Name -ceq 'seed'){'seed'}else{'warm'}
+    $env:LEB052_FLOUR_OBSERVE=if($stage.Name -ceq 'seed'){$null}else{$stage.Name}
+    $env:LEB052_CIVIC_LAB_ROOT=$lab
+    $env:LEB052_FLOUR_INPUT_MULTI=if($stage.Name -ceq 'seed'){$null}else{'full-native-batch'}
+    $script:out=Join-Path $stage.Run 'stdout.txt';$err=Join-Path $stage.Run 'stderr.txt'
+    $script:responses=Join-Path $stage.Run 'control.jsonl'
+    $args=@('--no-gpu','--action-log','off','--control-port',"$Port",
+        '--mods-cfg',('"{0}"' -f $stage.Config),'--quit-after','1800')
+    if($stage.Name -ceq 'seed'){$args+=@('--new-game','"Empire Citizen"')}
+    else{$args+=@('--load',('"{0}"' -f $stage.Slot))}
+    $script:owned=Start-Process -FilePath $stage.Exe -WorkingDirectory $stage.Profile -ArgumentList $args -WindowStyle Hidden -RedirectStandardOutput $script:out -RedirectStandardError $err -PassThru
+    $script:owned.PriorityClass=[Diagnostics.ProcessPriorityClass]::Idle
+    $script:owned.ProcessorAffinity=[IntPtr]$lim
+    if($script:owned.PriorityClass -ne [Diagnostics.ProcessPriorityClass]::Idle -or [long]$script:owned.ProcessorAffinity -ne $lim){
+        throw 'D QA process failed Idle/two-CPU restrictions.'
+    }
+    $until=[DateTime]::UtcNow.AddSeconds(210)
+    do{
+        if($script:owned.HasExited -or [DateTime]::UtcNow -gt $until){throw "$($stage.Name) world did not boot."}
+        if((Test-Path -LiteralPath $script:out) -and (Log 'no-gpu\s+world ready')){break}
+        Start-Sleep -Milliseconds 250
+    }while($true)
+    if(!(Log '3 enabled, 3 loaded, 0 problems') -or !(Log '3 code mod\(s\) enabled') -or
+       !(@(Listen).Count) -or @((Listen)|Where-Object {$_.OwningProcess -ne $script:owned.Id}).Count){
+        throw 'Unexpected D QA mod count or loopback process identity.'
+    }
+    foreach($id in $ids['leb-flour-input-052-qa'],$ids['autonomy'],$om.id){
+        if(!(Log ('mod\s+'+[regex]::Escape($id)+': loaded from'))){throw "Expected exact loaded module missing: $id"}
+    }
+    $script:tcp=[Net.Sockets.TcpClient]::new('127.0.0.1',$Port)
+    $stream=$script:tcp.GetStream();$stream.ReadTimeout=45000
+    $script:writer=[IO.StreamWriter]::new($stream);$script:writer.AutoFlush=$true
+    $script:reader=[IO.StreamReader]::new($stream)
+    $null=Cmd 'speed 0'
+}
+function Pos {
+    $o=(Cmd 'observe --radius 1800').data;$a=@($o.squad)
+    if($o.squadCount -ne 1 -or $a.Count -ne 1 -or !$a[0].selected -or
+       $a[0].id -cnotmatch '^c:[0-9]+\.[0-9]+$' -or @($a[0].position).Count -ne 3){throw 'Exactly one selected QA player required.'}
+    $v=@($a[0].position|% {[double]$_})
+    if(@($v|Where-Object {![double]::IsFinite($_)}).Count){throw 'Invalid native player XYZ.'}
+    [pscustomobject]@{Id=[string]$a[0].id;X=$v[0];Y=$v[1];Z=$v[2];Tick=[long]$o.tick}
+}
+function Gap($p,[double]$x,[double]$z){[Math]::Sqrt([Math]::Pow($p.X-$x,2)+[Math]::Pow($p.Z-$z,2))}
+function Guard {
+    if($bad=Log '(?:FLOUR_INPUT052_(?:SEED_)?END|FLOUR_OBS052_END) pass=False|FLOUR_OBS052_REFUSED|civic production not armed'){
+        throw $bad.Line
+    }
+}
+function Wait-Mark([string]$re,[int]$steps,[int]$n=240){
+    for($i=0;$i -le $steps;$i++){
+        Guard
+        if($hit=Log $re){return $hit}
+        if($i -lt $steps){Advance $n}
+    }
+    throw "No bounded native marker: $re."
+}
+function Reach([string]$name,[double]$x,[double]$z,[double]$radius,[int]$steps,[string]$who,[double]$Y=0,[double]$Dy=0){
+    $p=Pos
+    if($p.Id -cne $who){throw 'QA selection changed.'}
+    $start=$p.Tick
+    if((Gap $p $x $z) -gt $radius -or ($Dy -gt 0 -and [Math]::Abs($p.Y-$Y) -gt $Dy)){
+        $r=Cmd "order move $($x.ToString('0.###',$inv)) $($z.ToString('0.###',$inv))"
+        if($r.data.text -cnotmatch 'move issued to 1'){throw "No verified native actor order for $name"}
+    }
+    for($i=0;$i -le $steps;$i++){
+        Guard
+        $p=Pos
+        if($p.Id -cne $who){throw "QA actor changed before $name"}
+        if((Gap $p $x $z) -le $radius -and ($Dy -eq 0 -or [Math]::Abs($p.Y-$Y) -le $Dy)){
+            @{stage=$script:current.Name;leg=$name;actual=@($p.X,$p.Y,$p.Z);tick=$p.Tick}|ConvertTo-Json -Compress|
+               Add-Content -LiteralPath (Join-Path $report 'arrivals.jsonl') -Encoding utf8NoBOM
+            return
+        }
+        $dead=Log 'dropped its move at tick (\d+): no path found'
+        if($dead -and [long]$dead.Matches[0].Groups[1].Value -ge $start){throw "Actual ordinary $name path refused: $($dead.Line)"}
+        if($i -lt $steps){Advance 240}
+    }
+    throw "No native arrival to $name, actual XYZ $($p.X),$($p.Y),$($p.Z)"
+}
+function Clean-Exit {
+    try{$null=Cmd 'quit'}catch{if(!$script:owned.HasExited -and !$script:owned.WaitForExit(3000)){throw}}
+    if(!$script:owned.WaitForExit(30000) -or $script:owned.ExitCode -ne 0){throw 'Exact isolated test did not exit cleanly.'}
+    $script:tcp.Dispose();$script:tcp=$null;$script:owned=$null
+}
+$keys=@('KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_CIVIC_LAB_ROOT','LEB052_FLOUR_OBSERVE','LEB052_FLOUR_INPUT_PHASE',
+   'LEB052_FLOUR_INPUT_OPT','LEB052_FLOUR_INPUT_FED','LEB052_FLOUR_INPUT_EMPTY','LEB052_FLOUR_INPUT_SEED_SHA256','LEB052_FLOUR_INPUT_MULTI')
+$old=@{};foreach($k in $keys){$old[$k]=[Environment]::GetEnvironmentVariable($k)}
+$lock=[Threading.Mutex]::new($false,'Local\KenshiLEBDFlour052Exclusive')
+$held=$false;$seedBase=$null;$cases=@()
+try{
+    if(!$PrepareOnly){$held=$lock.WaitOne(0);if(!$held){throw 'Another D flour QA runner owns this test lock.'}}
+    $seed=Stage seed
+    "D seed: $($seed.Run)"
+    if($PrepareOnly){'PREPARED D-only physical seed shell; no executable launched.';return}
+    Start-Stage $seed
+    $null=Pos
+    $pm=Wait-Mark ('FLOUR_INPUT052_SEED_END pass=True town=155-rebirth-INGAME owner=\d+ fed=([A-Za-z0-9.:-]+) empty=([A-Za-z0-9.:-]+) fedX=([-+0-9.Ee]+) fedY=([-+0-9.Ee]+) fedZ=([-+0-9.Ee]+) .* input=0/0 output=0/0 jobs=0/0 debugEmptyGeometryOnly=True noEnergy=True') 35
+    $g=$pm.Matches[0].Groups;$fed=$g[1].Value;$empty=$g[2].Value
+    $siteX=[double]::Parse($g[3].Value,$inv);$siteY=[double]::Parse($g[4].Value,$inv);$siteZ=[double]::Parse($g[5].Value,$inv)
+    if($fed -ceq $empty -or @($siteX,$siteY,$siteZ|Where-Object {![double]::IsFinite($_)}).Count){throw 'Invalid paired site evidence.'}
+    if(Test-Path -LiteralPath $seed.Slot){throw 'Seed already exists.'}
+    $null=Cmd 'quicksave Bridge-QA-FlourInput052'
+    $until=[DateTime]::UtcNow.AddSeconds(50)
+    while(!(Log 'save\s+.*Bridge-QA-FlourInput052: captured .* written in')){
+        if($script:owned.HasExited -or [DateTime]::UtcNow -gt $until){throw 'No completed virgin native seed Save As.'}
+        Start-Sleep -Milliseconds 250
+    }
+    Clean-Exit
+    $seedBase=Tree $seed.Slot -Hashes
+    $env:LEB052_FLOUR_INPUT_FED=$fed;$env:LEB052_FLOUR_INPUT_EMPTY=$empty
+    $env:LEB052_FLOUR_INPUT_SEED_SHA256=$seedBase.Quick
+
+    foreach($name in 'control','active'){
+        $case=Stage $name;$cases+=@($case)
+        CopyTree $seed.Slot $case.Slot
+        if(!(Same $seedBase (Tree $case.Slot -Hashes))){throw 'Full native control/active seed copies differ.'}
+        $data=if($name -ceq 'active'){@{Enabled=$true;SaveFolder=$case.Slot;Towns=@('155-rebirth-INGAME');Sites=@($fed)}}else{@{Enabled=$false;SaveFolder=$case.Slot;Towns=@('155-rebirth-INGAME');Sites=@($fed)}}
+        [IO.File]::WriteAllText($case.Civic,($data|ConvertTo-Json -Compress),$utf)
+        Start-Stage $case
+        $escaped=[regex]::Escape($fed);$twin=[regex]::Escape($empty)
+        $null=Wait-Mark "FLOUR_INPUT052_READY town=155-rebirth-INGAME .*fed=$escaped empty=$twin input=0/0 output=0/0 jobs=0/0" 25
+        $null=Wait-Mark "FLOUR_OBS052_EMPTY .*fed=$escaped empty=$twin raw=0/0 output=0/0 claims=0/0" 25
+        if($name -ceq 'active'){$null=Wait-Mark 'LEB052 civic production QA: exact scope armed' 3}
+        elseif(Log 'LEB052 civic production QA: exact scope armed'){throw 'Disabled Civic control was armed.'}
+        $who=(Pos).Id
+        Reach 'bridge exterior' 53483.7 -94754.414 29 10 $who 1006.8246 18
+        Reach 'vendor exterior' 53084.754 -95074.84 25 10 $who 990.858 18
+        Reach 'vendor interior' 53158.934 -95270.13 24 10 $who 1007.79956 12
+        $paid=Wait-Mark "FLOUR_INPUT052_PAID actor=1533661-rebirth\.mod vendor=43\.11:12-Newwworld-INGAME sku=1913-gamedata\.base paid=(\d+) .* carrier=0->10 .* fed=$escaped .*oneNativeSale=True" 15
+        $price=[int]$paid.Matches[0].Groups[1].Value
+        if($price -lt 1 -or $price -gt 400){throw 'Paid bid outside exact native wheat price cap.'}
+        Reach 'vendor exit' 53084.754 -95074.84 27 10 $who 990.858 18
+        Reach 'bridge return' 53483.7 -94754.414 30 10 $who 1006.8246 18
+        # The structural seed explicitly sampled walkability on the eastern plot
+        # rim; the physical contact is nevertheless checked by native runtime.
+        Reach 'verified fed silo contact candidate' ($siteX+26) $siteZ 15 11 $who $siteY 10
+        $inputHit=Wait-Mark "FLOUR_INPUT052_END pass=True town=155-rebirth-INGAME actor=1533661-rebirth\.mod fed=$escaped empty=$twin sku=1913-gamedata\.base paid=$price carrier=10->0 siloInput=0->10 twinInput=0 claimsBefore=0 outputBefore=0 nativePuts=([1-9]|10) guardsIntact=True noDebugSupply=True noWorkerAssignment=True" 18
+        $inputObserved=Wait-Mark 'FLOUR_OBS052_INPUT .*raw=10/0 claims=0/0' 3
+        $terminal=Wait-Mark "FLOUR_OBS052_END pass=True mode=$name .*fed=$escaped empty=$twin" 170 300
+        $jobs=@(Select-String -LiteralPath $script:out -Pattern "LEB052 civic production QA: native job assigned in town=155-rebirth-INGAME; station=$escaped; worker=([0-9.]+); tick=([0-9]+)")
+        if($name -ceq 'active'){
+            $claim=Log "FLOUR_OBS052_ASSIGN .*fed=$escaped actor=([0-9.]+)"
+            if($jobs.Count -ne 1 -or !$claim -or $jobs[0].Matches[0].Groups[1].Value -cne $claim.Matches[0].Groups[1].Value -or
+               !(Log "FLOUR_OBS052_OUTPUT .*fed=$escaped .* flour=1 sku=1932-gamedata\.base controlFlour=0")){
+                throw 'No exact one-time assignment by the real active engine matched to actual native flour.'
+            }
+        }elseif($jobs.Count -or (Log 'FLOUR_OBS052_ASSIGN|FLOUR_OBS052_OUTPUT')){
+            throw 'Unexpected work or output in the disabled control.'
+        }
+        @{phase=$name;seedSha256=$seedBase.Quick;paid=$paid.Line;handoff=$inputHit.Line;observerInput=$inputObserved.Line;terminal=$terminal.Line}|
+            ConvertTo-Json|Set-Content -LiteralPath (Join-Path $report "$name.json") -Encoding utf8NoBOM
+        Clean-Exit
+        if(!(Same $seedBase (Tree $case.Slot -Hashes))){throw "$name unexpectedly changed its exact loaded seed."}
+    }
+    if(!(Same $seedBase (Tree $seed.Slot -Hashes))){throw 'Original D QA seed changed.'}
+    @{fed=$fed;empty=$empty;seedSha256=$seedBase.Quick;control=$true;actualCivicFlour=$true;noAutonomousProcurementClaim=$true;coldOutputUnproved=$true}|
+        ConvertTo-Json|Set-Content -LiteralPath (Join-Path $report 'PASS.json') -Encoding utf8NoBOM
+    "PASS same native paid seed disabled/control and active flour: $report"
+}finally{
+    try{
+        if($script:tcp){$script:tcp.Dispose()}
+        if($script:owned -and !$script:owned.HasExited){
+            $child=Get-Process -Id $script:owned.Id -ErrorAction SilentlyContinue
+            if($child -and $child.Path -ieq $script:current.Exe){Stop-Process -Id $child.Id;$null=$child.WaitForExit(5000)}
+        }
+        if($seedBase -and !(Same $seedBase (Tree $seed.Slot -Hashes))){throw 'Original native D test seed changed.'}
+        foreach($case in $cases){
+            if($seedBase -and (Test-Path -LiteralPath (Join-Path $case.Slot 'quick.save')) -and !(Same $seedBase (Tree $case.Slot -Hashes))){
+                throw "A warm control copy unexpectedly changed: $($case.Name)"
+            }
+        }
+    }finally{
+        foreach($k in $old.Keys){[Environment]::SetEnvironmentVariable($k,$old[$k])}
+        $process.ProcessorAffinity=$originalAffinity;$process.PriorityClass=$originalPriority
+        if($held){$lock.ReleaseMutex()};$lock.Dispose()
+    }
+}
