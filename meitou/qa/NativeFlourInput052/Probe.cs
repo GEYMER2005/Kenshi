@@ -100,7 +100,7 @@ public sealed class NativeFlourInput052 : IMod
     {
         string? phase=Env("PHASE"),raw=Environment.GetEnvironmentVariable("MEITOU_DATA_DIR");
         string? game=Environment.GetEnvironmentVariable("KENSHI_PATH");
-        if(phase is not ("seed" or "warm")||Env("OPT")!="QA-FLOUR-PAID-WHEAT10"||raw is null||game is null||
+        if(phase is not ("seed" or "warm" or "cargo-cold")||Env("OPT")!="QA-FLOUR-PAID-WHEAT10"||raw is null||game is null||
             !Path.IsPathFullyQualified(raw)||!Path.IsPathFullyQualified(game)||!Plain(Lab)||
             !Child(game,Lab)||!Child(Environment.ProcessPath,Lab)||!Plain(game))return;
         var profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
@@ -111,6 +111,17 @@ public sealed class NativeFlourInput052 : IMod
            !StringComparer.OrdinalIgnoreCase.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(game)),Path.Combine(parent,"game"))||
            !VerifiedFlourAssets(game,parent))return;
         string folder=Path.Combine(profile,"save"),save=Path.Combine(folder,Slot),quick=Path.Combine(save,"quick.save");
+        if(phase=="cargo-cold")
+        {
+            string cold=Path.Combine(folder,"Bridge-QA-PaidCargo052-Cold");
+            if(Env("CARGO_CUT")!="PAID-TRIP1-EXTERIOR-NEVER-PUT"||!Plain(folder)||!Plain(cold)||
+               !Sha(Path.Combine(cold,"quick.save"),Env("COLD_SHA256"))||
+               Env("CARGO_SHA256") is not {} cargo||!Regex.IsMatch(cargo,@"^[A-F0-9]{64}$")||
+               Env("OTHER_SHA256") is not {} other||!Regex.IsMatch(other,@"^[A-F0-9]{64}$")||
+               !long.TryParse(Env("COLD_PURSE"),NumberStyles.None,CultureInfo.InvariantCulture,out long purse))return;
+            ctx.AddSystem("leb052-paid-cargo-cold",_=>new ColdCargo(ctx.Log,cold,cargo,other,purse),SystemAnchor.End);
+            return;
+        }
         if(phase=="seed")
         {
             if(Directory.Exists(save)||File.Exists(save))return;
@@ -125,7 +136,7 @@ public sealed class NativeFlourInput052 : IMod
         if(Convert.ToHexString(SHA256.HashData(input))!=digest)return;
         if(Env("BUY_PLAN")!="5x2"||
            !StringComparer.OrdinalIgnoreCase.Equals(Environment.GetEnvironmentVariable("LEB052_CIVIC_LAB_ROOT"),Lab))return;
-        ctx.AddSystem("leb052-flour-paid-input",_=>new Paid(ctx.Log,save,fed,empty),SystemAnchor.End);
+        ctx.AddSystem("leb052-flour-paid-input",_=>new Paid(ctx.Log,save,fed,empty,Env("CARGO_CUT")=="PAID-TRIP1-EXTERIOR-NEVER-PUT"),SystemAnchor.End);
     }
 
     static bool Valid(string s)=>s.Length is >0 and <=150&&s.All(c=>char.IsAsciiLetterOrDigit(c)||c is '-' or '.' or ':');
@@ -305,7 +316,36 @@ public sealed class NativeFlourInput052 : IMod
         .Select(x=>JsonSerializer.Serialize(new{Variant=Finger(x),x.Section,x.X,x.Y,x.Quantity,Mark=x.Mark.ToString()})).OrderBy(x=>x,StringComparer.Ordinal));
     static ItemInstance[] Grain(Inventory g)=>g.All().Where(x=>x.Record==Wheat).Take(129).ToArray();
 
-    sealed class Paid(Action<string> log,string save,string fedId,string emptyId):ITradeObserver,IWorldReady
+    static string CargoDigest(string text)=>Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+    static string Cargo(ItemInstance[] goods)=>CargoDigest(string.Join("\n",goods.Select(x=>JsonSerializer.Serialize(new{Variant=Finger(x),
+        x.Section,x.X,x.Y,x.Quantity})).OrderBy(x=>x,StringComparer.Ordinal)));
+
+    sealed class ColdCargo(Action<string> log,string save,string cargo,string other,long purse):IWorldReady
+    {
+        bool enabled;
+        long first=-1;
+        public void Ready(World w,bool fromSave)=>enabled=fromSave&&Local(w)&&string.Equals(w.Start.SaveFolder,save,StringComparison.OrdinalIgnoreCase);
+        public void SlowWorld(World w)
+        {
+            if(!enabled)return;
+            if(!Local(w)||!Selected(w,out _,out int i,out var bag))
+            {
+                if(first>=0){enabled=false;log("FLOUR_INPUT052_CARGO_COLD pass=False exact actor lost");}
+                return;
+            }
+            var goods=Grain(bag);
+            var position=w.Characters.Next[i].Position;
+            if(goods.Length!=2||goods.Any(x=>x.Quantity!=1||!PlainWheat(x)||!bag.Items.Contains(x))||
+               Cargo(goods)!=cargo||CargoDigest(Pack(bag))!=other||w.Player.Money!=purse||
+               !Outdoor(w,position)||Vector2.Distance(Flat(position),new Vector2(53084.754f,-95074.84f))>27)
+            {enabled=false;log("FLOUR_INPUT052_CARGO_COLD pass=False live bag or spawn mismatch");return;}
+            if(first<0){first=w.Tick;return;}
+            if(w.Tick-first<600)return;
+            enabled=false;log($"FLOUR_INPUT052_CARGO_COLD pass=True first={first} tick={w.Tick} units=2 cargo={cargo} purse={purse} readOnly=True");
+        }
+    }
+
+    sealed class Paid(Action<string> log,string save,string fedId,string emptyId,bool cargoCut):ITradeObserver,IWorldReady
     {
         bool enabled,terminal,ready,openRequested;
         int stage,receipts,sellerSquad,credited,pending,puts,trip,acquired;
@@ -554,6 +594,24 @@ public sealed class NativeFlourInput052 : IMod
                 if(goods.Length==0||goods.Sum(x=>x.Quantity)!=acquired-credited||
                    goods.Any(x=>!PlainWheat(x)||x.Quantity!=1||Finger(x)!=variant||!bag.Items.Contains(x)))
                 {End("pass=False exact paid pack differs from remaining measured batch");return;}
+                if(cargoCut)
+                {
+                    bool paid=trip==0&&puts==0&&credited==0&&receipts==1&&rawCallbacks==1&&acquired==2&&
+                        quoted>0&&totalPaid==quoted&&goods.Length==2&&Pack(bag)==pack&&
+                        Purses(w,postBuyMoney,rootSeller+totalPaid+externalSellerCats,"cargo-cut");
+                    if(!paid){End("pass=False exact first paid cargo cut not reconciled");return;}
+                    Vector3 exit=new(53084.754f,990.858f,-95074.84f);
+                    if(!Outdoor(w,here)||Vector2.Distance(Flat(here),Flat(exit))>27||
+                       !w.Walkability.IsOnSurface(here.X,here.Z,here.Y)||
+                       !w.Walkability.TryStand(here.X,here.Z,here.Y,out float floor)||MathF.Abs(floor-here.Y)>4||
+                       Vector3.Distance(here,a.Position)<=300||
+                       w.Characters.Cold(i)?.OrderQueue.Count!=0)return;
+                    log("FLOUR_INPUT052_CARGO_CUT "+JsonSerializer.Serialize(new{tick=w.Tick,actor=carrier.ToString(),
+                        record=Actor,sku=Wheat,units=2,purse=postBuyMoney,paid=quoted,puts=0,
+                        cargo=Cargo(goods),other=CargoDigest(Pack(bag)),x=here.X,y=here.Y,z=here.Z,terminalWithoutPut=true}));
+                    End("pass=True isolated paid cargo cut; no save or machine deposit by probe");
+                    return;
+                }
                 var batch=goods.OrderBy(x=>x.Section,StringComparer.Ordinal).ThenBy(x=>x.Y).ThenBy(x=>x.X).First();
                 if(!DepositSurface(w,here,a.Position))
                 {
