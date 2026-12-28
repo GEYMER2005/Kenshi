@@ -352,10 +352,48 @@ try {
                     Where-Object {$index -lt 0 -or $_.index -eq $index} | Select-Object -Last 1
                 return $row
             }
+            function CanonicalSouthCharacter($raw,[bool]$typedConsole){
+                if($raw -isnot [string]){return $null}
+                $bare='(?<key>(?<slot>0|[1-9][0-9]{0,9})\.(?<gen>0|[1-9][0-9]{0,9}))'
+                $shape=if($typedConsole){'\Ac:'+$bare+'\z'}else{'\A'+$bare+'\z'}
+                $m=[regex]::Match($raw,$shape)
+                [uint32]$slot=0; [uint32]$gen=0
+                if(!$m.Success -or ![uint32]::TryParse($m.Groups['slot'].Value,[ref]$slot) -or
+                   ![uint32]::TryParse($m.Groups['gen'].Value,[ref]$gen)){return $null}
+                return $m.Groups['key'].Value
+            }
+            $southActorKey=CanonicalSouthCharacter $initialPlayer.id $true
+            if($null -eq $southActorKey){throw 'Invalid typed console key for initial southern observer.'}
             function SameSouthPlayer($s){
-                return $s.data.squad.Count -eq 1 -and $s.data.squad[0].id -ceq $initialPlayer.id -and
-                    $s.data.squad[0].selected -and $s.data.squad[0].state -ceq 'alive' -and
-                    !$s.data.squad[0].inCombat -and $s.data.squad[0].position.Count -eq 3
+                if($s.data.squad.Count -ne 1){return $false}
+                $p=$s.data.squad[0]
+                return (CanonicalSouthCharacter $p.id $true) -ceq $southActorKey -and
+                    $p.selected -and $p.state -ceq 'alive' -and !$p.inCombat -and $p.position.Count -eq 3 -and
+                    @($p.position|Where-Object {![double]::IsFinite([double]$_)}).Count -eq 0
+            }
+            function SouthJoinMismatches($plan,$snapshot,[int]$edge){
+                $out=[Collections.Generic.List[string]]::new()
+                $p=$snapshot.data.squad | Select-Object -First 1
+                $consoleKey=CanonicalSouthCharacter $p.id $true
+                $nativeKey=CanonicalSouthCharacter $plan.actor $false
+                if(!(SameSouthPlayer $snapshot)){$out.Add('console-player-not-exact-selected-live')}
+                if($null -eq $consoleKey -or $consoleKey -cne $southActorKey){$out.Add('console-character-id')}
+                if($null -eq $nativeKey -or $nativeKey -cne $southActorKey){$out.Add('native-character-id')}
+                if($plan.road -cne '399-Newwworld' -or $plan.index -ne $edge){$out.Add('authored-road-or-edge')}
+                if(!$plan.active -or !$plan.loaded -or !$plan.requested){$out.Add('zone-readiness')}
+                if(!$plan.readyPts -or !$plan.Found -or $plan.Unreachable -or $plan.IsProvisional){$out.Add('native-plan-completeness')}
+                $age=[long]$snapshot.data.tick-[long]$plan.tick
+                if(!$plan.tick -or !$snapshot.data.tick -or $age -lt 0 -or $age -gt 150){$out.Add('plan-snapshot-tick-window')}
+                $target=@($plan.target.x,$plan.target.z)
+                if($target.Where({$null -eq $_ -or ![double]::IsFinite([double]$_)}).Count -ne 0 -or
+                   [double]$plan.target.x -lt -38000 -or [double]$plan.target.x -gt -32500 -or
+                   [double]$plan.target.z -lt -42000 -or [double]$plan.target.z -gt -30000){$out.Add('authored-target-bounds')}
+                $source=@($plan.player.x,$plan.player.y,$plan.player.z)
+                if($p.position.Count -ne 3 -or $source.Where({$null -eq $_ -or ![double]::IsFinite([double]$_)}).Count -ne 0 -or
+                   [Math]::Abs([double]$p.position[0]-[double]$plan.player.x) -gt 5 -or
+                   [Math]::Abs([double]$p.position[1]-[double]$plan.player.y) -gt 5 -or
+                   [Math]::Abs([double]$p.position[2]-[double]$plan.player.z) -gt 5){$out.Add('unchanged-player-position')}
+                return $out.ToArray()
             }
             for($edge=15;$edge -le 40;$edge++){
                 if((Log 'HOLY_FARM052_SOUTH_(?:END|ABSENT) ') -or (Log "${prefix}END ")){break}
@@ -385,23 +423,26 @@ try {
                     break
                 }
                 $snapshot=Require 'observe --radius 100'
-                $at=$snapshot.data.squad[0].position
-                if(!(SameSouthPlayer $snapshot) -or $plan.road -cne '399-Newwworld' -or
-                   $plan.actor -cne $initialPlayer.id -or !$plan.readyPts -or !$plan.active -or !$plan.loaded -or !$plan.requested -or
-                   [Math]::Abs([double]$at[0]-[double]$plan.player.x) -gt 5 -or
-                   [Math]::Abs([double]$at[2]-[double]$plan.player.z) -gt 5 -or
-                   [double]$plan.target.x -lt -38000 -or [double]$plan.target.x -gt -32500 -or
-                   [double]$plan.target.z -lt -42000 -or [double]$plan.target.z -gt -30000){
-                    $southBlock=[ordered]@{edge=$edge;reason='attested plan/actual unchanged player/scope mismatch';plan=$plan}
+                $actual=$snapshot.data.squad | Select-Object -First 1
+                $at=$actual.position
+                $mismatches=@(SouthJoinMismatches $plan $snapshot $edge)
+                if($mismatches.Count){
+                    $southBlock=[ordered]@{edge=$edge;reason='attested plan/actual unchanged player/scope mismatch';
+                        mismatches=$mismatches;plan=$plan;consoleTick=$snapshot.data.tick;initialActor=$initialPlayer.id;
+                        nativeActor=$plan.actor;consoleActor=$actual.id;consolePosition=$at;
+                        tickAge=([long]$snapshot.data.tick-[long]$plan.tick)}
                     break
                 }
                 $x=([double]$plan.target.x).ToString('0.###',$fmt);$z=([double]$plan.target.z).ToString('0.###',$fmt)
                 $null=Require "order move $x $z"
                 $arrival=$null
+                $arrivalMismatch=$null
                 for($walk=0;$walk -lt 22 -and !(Log 'HOLY_FARM052_SOUTH_END ') -and !(Log "${prefix}END ");$walk++){
                     Advance 300
                     $snapshot=Require 'observe --radius 100'
-                    if(!(SameSouthPlayer $snapshot)){break}
+                    if(!(SameSouthPlayer $snapshot)){
+                        $arrivalMismatch=@('console-player-not-exact-selected-live');break
+                    }
                     $at=$snapshot.data.squad[0].position
                     # Follow the real player, never a future path endpoint.
                     $px=([double]$at[0]).ToString('0.###',$fmt);$pz=([double]$at[2]).ToString('0.###',$fmt)
@@ -409,14 +450,22 @@ try {
                     $arrival=SouthEvidence 'ARRIVED' $edge
                     if($arrival){
                         $dx=[double]$at[0]-[double]$plan.target.x;$dz=[double]$at[2]-[double]$plan.target.z
-                        if($arrival.actor -cne $initialPlayer.id -or [Math]::Sqrt($dx*$dx+$dz*$dz) -gt 60){$arrival=$null}
+                        $arrivalKey=CanonicalSouthCharacter $arrival.actor $false
+                        $arrivalAge=[long]$snapshot.data.tick-[long]$arrival.tick
+                        $arrivalMismatch=@(
+                            if($null -eq $arrivalKey -or $arrivalKey -cne $southActorKey){'native-arrival-character-id'}
+                            if(!$arrival.tick -or !$snapshot.data.tick -or $arrivalAge -lt 0 -or $arrivalAge -gt 150){'arrival-snapshot-tick-window'}
+                            if([Math]::Sqrt($dx*$dx+$dz*$dz) -gt 60){'actual-arrival-distance'}
+                        )
+                        if($arrivalMismatch.Count){$arrival=$null}
                         break
                     }
                 }
                 if(!$arrival){
                     $southBlock=[ordered]@{edge=$edge;reason='no confirmed native endpoint arrival on attested edge';
                         plan=$plan;lastPosition=$snapshot.data.squad[0].position;lastTask=$snapshot.data.squad[0].task;
-                        lastOrder=$snapshot.data.squad[0].order}
+                        lastOrder=$snapshot.data.squad[0].order;mismatches=$arrivalMismatch;consoleTick=$snapshot.data.tick;
+                        consoleActor=$snapshot.data.squad[0].id}
                     break
                 }
                 $reached++

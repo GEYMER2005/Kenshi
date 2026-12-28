@@ -432,3 +432,13 @@ absence marker and the existing exact field tri-false baseline. It
 doesn't prove crop output, staffed offscreen production or weather by
 itself. There are no jobs, goods, save, settings/zone edits or native
 clocks introduced by the observer.
+
+The southern observer's `actor` is the native bare `slot.generation`,
+whereas NoGPU control reports a typed `c:slot.generation`. The runner
+joins only those two validated formats as the same character. Untyped
+console keys, typed native keys, other entity types, malformed numbers,
+and different generations remain rejected. It also checks separately
+the unchanged real position (including Y), exact plan/site readiness
+and a snapshot no more than 150 ticks after the native evidence. Stop
+reports now list the specific failed identity, position, clock, road,
+readiness or plan gates with both original keys/ticks.
