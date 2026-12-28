@@ -33,6 +33,21 @@ public sealed partial class NativeHolyFarm052 : IMod
             string profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
             string? parent=Path.GetDirectoryName(profile);
             string top=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if(mode=="offscreen"&&parent is not null&&Environment.GetEnvironmentVariable("LEB052_HOLY_FARM_LAB_ROOT") is {} rawLab)
+            {
+                if(!Path.IsPathFullyQualified(rawLab)||Environment.GetEnvironmentVariable("KENSHI_PATH") is not {} rawGame||
+                   !Path.IsPathFullyQualified(rawGame))return;
+                var lab=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawLab));
+                var runs=Path.Combine(lab,"runs");
+                var ownedGame=Path.Combine(parent,"game");
+                var sentinel=Path.Combine(lab,"checkpoint","test-file-fingerprints.json");
+                if(Path.GetFileName(lab)!="Kenshi-LEB-Test"||!File.Exists(sentinel)||
+                   !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawGame)),ownedGame,StringComparison.OrdinalIgnoreCase)||
+                   !string.Equals(Path.GetDirectoryName(parent),runs,StringComparison.OrdinalIgnoreCase)||
+                   !new[]{lab,runs,ownedGame,Path.GetDirectoryName(sentinel)!,sentinel}.All(x=>
+                      (File.GetAttributes(x)&FileAttributes.ReparsePoint)==0))return;
+                top=runs;
+            }
             if(string.IsNullOrEmpty(top)||parent is null||Path.GetFileName(profile)!="profile"||
                !Path.GetFileName(parent).StartsWith("Kenshi-HolyFarm052-Run-",StringComparison.Ordinal)||
                !string.Equals(Path.GetDirectoryName(parent),top,StringComparison.OrdinalIgnoreCase)||

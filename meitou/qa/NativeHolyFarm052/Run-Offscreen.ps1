@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory)][string]$IsolatedSourceGame,
     [Parameter(Mandatory)][string]$Dotnet,
     [ValidateRange(35000,49000)][int]$Port=38458,
+    [string]$ParallelLabRoot,
     [switch]$PrepareOnly,
     [switch]$LaunchApproved
 )
@@ -14,7 +15,25 @@ if($PrepareOnly -eq $LaunchApproved){throw 'Use exactly one of -PrepareOnly or -
 $local=(Resolve-Path -LiteralPath $env:LOCALAPPDATA).Path
 $homeQA=Join-Path $local 'Kenshi-LEB-052-QA'
 $template=(Resolve-Path -LiteralPath $IsolatedSourceGame).Path
-$canonicalTemplate=(Resolve-Path -LiteralPath (Join-Path $homeQA 'qa052\game')).Path
+$lab=$null
+if($ParallelLabRoot){
+    $lab=(Resolve-Path -LiteralPath $ParallelLabRoot).Path
+    if((Split-Path -Leaf $lab) -cne 'Kenshi-LEB-Test' -or
+       (Get-Item -LiteralPath $lab -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){
+        throw 'Parallel mode only accepts the independently copied Kenshi-LEB-Test lab.'
+    }
+    $canonicalTemplate=(Resolve-Path -LiteralPath (Join-Path $lab 'game')).Path
+    $state=Get-Content -LiteralPath (Join-Path $lab 'checkpoint\test-file-fingerprints.json') -Raw | ConvertFrom-Json
+    if((Get-FileHash -LiteralPath (Join-Path $canonicalTemplate 'kenshi_x64.exe')).Hash -cne $state.steamExecutable -or
+       (Get-FileHash -LiteralPath (Join-Path $canonicalTemplate 'data\gamedata.base')).Hash -cne $state.steamGameData){
+        throw 'Independent game copy verification failed.'
+    }
+    $local=Join-Path $lab 'runs'
+    New-Item -ItemType Directory -Path $local -Force | Out-Null
+    if((Get-Item -LiteralPath $local -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Redirected lab runs.'}
+}else{
+    $canonicalTemplate=(Resolve-Path -LiteralPath (Join-Path $homeQA 'qa052\game')).Path
+}
 if($template -ine $canonicalTemplate -or
    ((Get-Item -LiteralPath $template).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
    !(Test-Path -LiteralPath (Join-Path $template 'data\gamedata.base') -PathType Leaf)){
@@ -25,6 +44,10 @@ if((Split-Path -Leaf $client) -cne '0.52.0' -or
    !(Test-Path -LiteralPath (Join-Path $client 'MeitouClient.exe') -PathType Leaf)){
     throw 'Select the installed Meitou 0.52.0 client directory.'
 }
+if($lab -and ($client -ine (Join-Path $lab 'client\0.52.0') -or
+    (Get-FileHash -LiteralPath (Join-Path $client 'MeitouClient.exe')).Hash -cne $state.testClient)){
+    throw 'Parallel mode requires the separately copied verified client.'
+}
 $run=Join-Path $local ('Kenshi-HolyFarm052-Run-'+(Get-Date -Format 'yyyyMMdd-HHmmssfff'))
 if(Test-Path -LiteralPath $run){throw 'QA run must be new.'}
 $game=Join-Path $run 'game'
@@ -34,7 +57,7 @@ New-Item -ItemType Directory -Path $game,$profile,$isolatedClient,(Join-Path $ga
 "QA root: $run"
 foreach($folder in 'data','locale'){
     $asset=Get-Item -LiteralPath (Join-Path $template $folder) -Force
-    if(!$asset.PSIsContainer){throw "Bad QA asset input: $folder"}
+    if(!$asset.PSIsContainer -or ($lab -and $asset.LinkType)){throw "Bad QA asset input: $folder"}
     $target=if($asset.LinkType){@($asset.Target)[0]}else{$asset.FullName}
     if(!$target -or ![IO.Path]::IsPathFullyQualified($target) -or !(Test-Path -LiteralPath $target -PathType Container)){
         throw "Unresolved read-only QA asset: $folder"
@@ -84,7 +107,11 @@ function Stop-Owned {
     $script:proc=$null
 }
 function Start-Stage([string]$stage){
-    if(Get-Process -Name MeitouClient,kenshi_x64,cs2,javaw,RustClient,FactoryGameSteam -ErrorAction SilentlyContinue){
+    if($lab){
+        $another=@(Get-Process -Name MeitouClient,kenshi_x64 -ErrorAction SilentlyContinue |
+                    Where-Object {$_.Path -and $_.Path.StartsWith($lab+'\',[StringComparison]::OrdinalIgnoreCase)})
+        if($another.Count){throw 'A lab client is already running; ordinary clients are not touched.'}
+    }elseif(Get-Process -Name MeitouClient,kenshi_x64,cs2,javaw,RustClient,FactoryGameSteam -ErrorAction SilentlyContinue){
         throw 'Game/QA client slot occupied. No user process will be stopped.'
     }
     if(@(PortListener).Count -ne 0){throw 'The QA control port is already in use.'}
@@ -95,11 +122,24 @@ function Start-Stage([string]$stage){
     $env:MEITOU_LOG_NAME="farm-offscreen-$stage.log"
     $env:LEB052_HOLY_FARM_MODE='offscreen'
     $arg=@('--no-gpu','--action-log','off','--control-port',"$Port",
-        '--mods-cfg',('"{0}"' -f $cfg),'--quit-after','450')
+        '--mods-cfg',('"{0}"' -f $cfg),'--quit-after',$(if($lab){'1500'}else{'450'}))
     $arg+=@('--new-game','"Гражданин Святой Нации"')
     $script:proc=Start-Process -FilePath $exe -WorkingDirectory $profile -ArgumentList $arg -WindowStyle Hidden -RedirectStandardOutput $script:out -RedirectStandardError $err -PassThru
-    try{$script:proc.PriorityClass='BelowNormal'}catch{}
-    $deadline=[DateTime]::UtcNow.AddSeconds(115)
+    if($lab){
+        try {
+            $script:proc.PriorityClass='Idle'
+            [long]$mask=$script:proc.ProcessorAffinity.ToInt64()
+            [long]$two=0
+            $used=0
+            for($i=0;$i -lt 62 -and $used -lt 2;$i++){
+                [long]$bit=[long]1 -shl $i
+                if($mask -band $bit){$two=$two -bor $bit;$used++}
+            }
+            if($two -gt 0){$script:proc.ProcessorAffinity=[IntPtr]$two}
+        }catch{throw 'Unable to enforce low-impact lab client limits.'}
+    }else{try{$script:proc.PriorityClass='BelowNormal'}catch{}}
+    $bootSeconds=if($lab){300}else{115}
+    $deadline=[DateTime]::UtcNow.AddSeconds($bootSeconds)
     do{
         if($script:proc.HasExited -or [DateTime]::UtcNow -gt $deadline){throw "$stage world did not boot."}
         if((Test-Path -LiteralPath $script:out) -and (Log 'no-gpu\s+world ready')){break}
@@ -114,7 +154,7 @@ function Start-Stage([string]$stage){
         throw 'Loopback listener is not owned by this exact QA process.'
     }
     $script:tcp=[Net.Sockets.TcpClient]::new('127.0.0.1',$Port)
-    $socket=$script:tcp.GetStream();$socket.ReadTimeout=30000
+    $socket=$script:tcp.GetStream();$socket.ReadTimeout=if($lab){120000}else{30000}
     $script:writer=[IO.StreamWriter]::new($socket);$script:writer.AutoFlush=$true
     $script:reader=[IO.StreamReader]::new($socket)
     $null=Require 'speed 0'
@@ -143,7 +183,7 @@ function Close-Clean([string]$stage){
     $script:tcp.Dispose();$script:tcp=$null;$script:proc=$null
 }
 $oldEnv=@{}
-$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT'
+$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT'
 foreach($key in $envKeys){$oldEnv[$key]=[Environment]::GetEnvironmentVariable($key)}
 $script:seq=0;$script:proc=$null;$script:tcp=$null
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeHolyFarmOffscreen052')
@@ -153,6 +193,7 @@ try {
     if(!$locked){throw 'Another Holy Farm offscreen runner holds the exclusive mutex.'}
     $env:KENSHI_PATH=$game
     $env:MEITOU_DATA_DIR=$profile
+    $env:LEB052_HOLY_FARM_LAB_ROOT=if($lab){$lab}else{''}
     Start-Stage 'offscreen'
     # This is explicit placement of the sole QA observer before measurement, not travel evidence.
     $null=Require 'tp -36360 -30060'

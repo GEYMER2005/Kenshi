@@ -159,3 +159,17 @@ invocations. After 16,000 continuous fully-absent ticks without physical
 increment it reports that bounded observation; failure to get full
 unload is distinct. Results do not imply payroll, delivery, global
 impossibility or the ability to continue staffed work after actors archive.
+
+### Independent parallel-play lab
+
+On the owned Windows PC, first physically copy the base game and the pinned
+Meitou client into a separate Kenshi-LEB-Test directory. Keep the ordinary
+Steam installation and normal Meitou profile out of it. The lab records
+hashes for its independent base-game executable/data and client in
+checkpoint/test-file-fingerprints.json. The optional
+`Run-Offscreen.ps1 -ParallelLabRoot <owned lab>` mode accepts only that
+verified copy and opens one hidden QA process under the lab, at Idle priority
+and limited to two available CPU threads. It permits the ordinary user
+client to remain open; it never terminates or changes that process. The
+per-run data aliases point only into the independent lab, not Steam.
+Existing LocalAppData-only QA behavior is unchanged by default.
