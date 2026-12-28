@@ -117,7 +117,7 @@ Use the hash-pinned diagnostic replacement, not the original Flour Observer.
 Run only after the root-owned D test slot is free. One report is the default;
 request two to sample one additional native 3000-tick interval.
 ```powershell
-$obs='D:\Kenshi-LEB-Test\FlourObserverDiagnostics052-V2-Package\LEBNativeFlourObserver052QA'
+$obs='D:\Kenshi-LEB-Test\FlourObserverDiagnostics052-V3-Package\LEBNativeFlourObserver052QA'
 .\Run-Isolated.ps1 -CohortOnly -LaunchApproved -CohortReports 2 -Port 38458 `
    -ObserverManifest "$obs\meitou.json" -ObserverDll "$obs\LebNativeFlourObserver052.dll"
 ```

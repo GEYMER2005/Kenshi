@@ -19,3 +19,9 @@ choose a new exact native cohort/QA placement; do not broaden the real gate.
 Build: dotnet build NativeFlourObserver052.csproj -c Release
 -p:MeitouClientDirectory=D:\Kenshi-LEB-Test\client\0.52.0
 Copy meitou.json and LebNativeFlourObserver052.dll into the separate QA package.
+
+Paid modes retain the unchanged strict acceptance gates and additionally log
+empty, bounded loading, exactly first-ten (same tick as independent INPUT),
+and disabled hold/final cohort snapshots. The selected native 54021 archetype
+is sampled up to 4000 world units (four rows max), not only the 1500 local
+cohort. This does not grant authority to edit the cohort or weaken eligibility.

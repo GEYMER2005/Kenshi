@@ -112,24 +112,24 @@ public sealed class NativeFlourObserver052 : IMod
         }
 
         long nextCensus;
-        void Census(World w,int owner,BuildSite site,string view)
+        void Census(World w,int owner,BuildSite site,string view,string checkpoint="cold",float raw=-1,bool force=false)
         {
-            if(w.Tick<nextCensus)return;
+            if(!force&&w.Tick<nextCensus)return;
             nextCensus=w.Tick+3000;
             var c=w.Characters;
             var rows=Enumerable.Range(0,c.HighWater)
                 .Where(i=>c.Cold(i) is {IsPlayer:false} npc&&npc.Faction==owner&&c.IsAlive(c.IdOf(i)))
                 .Select(i=>(I:i,D:Vector3.Distance(c.Next[i].Position,site.Position),R:Reasons(w,i,owner,site.Position)))
-                .Where(x=>x.D<=1500).OrderBy(x=>x.D).ThenBy(x=>x.I).ToArray();
+                .Where(x=>x.D<=1500||c.Cold(x.I)?.RecordId=="54021-rebirth.mod"&&x.D<=4000).OrderBy(x=>x.D).ThenBy(x=>x.I).ToArray();
             const Reject spatial=Reject.Zone|Reject.Distance|Reject.Height|Reject.Interior;
             var counts=string.Join(",",Enum.GetValues<Reject>().Where(x=>x!=Reject.None)
                 .Select(x=>$"{x}:{rows.Count(r=>(r.R&x)!=0)}"));
-            log(FormattableString.Invariant($"FLOUR_OBS052_COHORT tick={w.Tick} station={site.Id} owner={owner} nativeMachineView={view} censusOnly={censusOnly} x={site.Position.X:F2} y={site.Position.Y:F2} z={site.Position.Z:F2} factionLivingWithin1500={rows.Length} exact={rows.Count(x=>x.R==Reject.None)} onlySpatial={rows.Count(x=>(x.R&~spatial)==0)} rejectCounts={counts} writes=False"));
-            foreach(var x in rows.Take(5).Concat(rows.Where(x=>(x.R&~spatial)==0).Take(5)).Distinct())
+            log(FormattableString.Invariant($"FLOUR_OBS052_COHORT tick={w.Tick} station={site.Id} owner={owner} nativeMachineView={view} censusOnly={censusOnly} checkpoint={checkpoint} raw={raw:F2} x={site.Position.X:F2} y={site.Position.Y:F2} z={site.Position.Z:F2} factionLivingWithin1500={rows.Count(x=>x.D<=1500)} tracked54021Within4000={rows.Count(x=>c.Cold(x.I)?.RecordId=="54021-rebirth.mod")} exact={rows.Count(x=>x.R==Reject.None)} onlySpatial={rows.Count(x=>(x.R&~spatial)==0)} rejectCounts={counts} writes=False"));
+            foreach(var x in rows.Take(5).Concat(rows.Where(x=>(x.R&~spatial)==0).Take(5)).Concat(rows.Where(x=>c.Cold(x.I)?.RecordId=="54021-rebirth.mod").Take(4)).Distinct())
             {
                 var npc=c.Cold(x.I)!;
                 var at=c.Next[x.I].Position;
-                log(FormattableString.Invariant($"FLOUR_OBS052_CANDIDATE tick={w.Tick} id={c.IdOf(x.I)} record={npc.RecordId} squad={npc.SquadId} row={npc.Running?.Row.ToString()??"-"} d={x.D:F1} x={at.X:F2} y={at.Y:F2} z={at.Z:F2} interior={w.Walkability.InteriorNear(at,8)??"-"} reasons={x.R} writes=False"));
+                log(FormattableString.Invariant($"FLOUR_OBS052_CANDIDATE tick={w.Tick} id={c.IdOf(x.I)} record={npc.RecordId} squad={npc.SquadId} checkpoint={checkpoint} row={npc.Running?.Row.ToString()??"-"} d={x.D:F1} x={at.X:F2} y={at.Y:F2} z={at.Z:F2} interior={w.Walkability.InteriorNear(at,8)??"-"} reasons={x.R} writes=False"));
             }
         }
         public void SlowWorld(World w)
@@ -189,6 +189,7 @@ public sealed class NativeFlourObserver052 : IMod
             {
                 if(raw!=0||armJobs!=0||fed.Operators!=0||product.Count!=0||product.Progress!=0)
                 {End("missed virgin pair before input/work",w.Tick);return;}
+                Census(w,owner,a,"exact","empty",raw,true);
                 emptyTick=w.Tick;
                 firstFed=fed;firstEmpty=empty;fedSite=a;emptySite=b;
                 log($"FLOUR_OBS052_EMPTY tick={emptyTick} fed={fedId} empty={emptyId} raw=0/0 output=0/0 claims=0/0");
@@ -198,7 +199,12 @@ public sealed class NativeFlourObserver052 : IMod
             {
                 if(armJobs!=0||fed.Operators!=0||product.Count!=0||product.Progress!=0)
                 {End("job/work preceded a clean ten-unit input frame",w.Tick);return;}
-                if(MathF.Abs(raw-10)>Epsilon||fed.Inputs[0].Count!=10)return;
+                if(MathF.Abs(raw-10)>Epsilon||fed.Inputs[0].Count!=10)
+                {
+                    Census(w,owner,a,"exact","loading",raw);
+                    return;
+                }
+                Census(w,owner,a,"exact","first-ten",raw,true);
                 fedTick=w.Tick;
                 previousRaw=raw;
                 log($"FLOUR_OBS052_INPUT tick={fedTick} raw=10/0 claims=0/0 wheat={Wheat} externalPaidSourceMustBeReadSeparately=True");
@@ -214,8 +220,12 @@ public sealed class NativeFlourObserver052 : IMod
 
                 if(Enumerable.Range(0,c.HighWater).Any(i=>Reasons(w,i,owner,a.Position)==Reject.None))eligibleSamples++;
                 if(w.Tick-fedTick>=18000)
+                {
+                    Census(w,owner,a,"exact","control-terminal",raw,true);
                     End(eligibleSamples>=2?"paid-input control held with eligible civilian":"no eligible civilian control",
                         w.Tick,eligibleSamples>=2);
+                }
+                else Census(w,owner,a,"exact","control-hold",raw);
                 return;
             }
             if(armJobs==1)

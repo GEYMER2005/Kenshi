@@ -79,7 +79,7 @@ $dll=LabPath $ObserverDll
 $ids=@{}
 if($CohortOnly){
     if($InputPackage -or $AutonomyPackage){throw 'CohortOnly accepts no input or Autonomy package.'}
-    GameHash $dll '00327C3CBDA73BB1A900FC2E51C3FCD0ABA29EE26F224E1BEDDCB9C1606236A9'
+    GameHash $dll 'C03414F36FEBCDCE497F5E2BDFBFBE1C9BF9207F841BC9225FF8F161E378B499'
     GameHash $manifest '1FB143DA60FA1F7EA220BE8377E9B0189BC0D9F7B3CA191418C076A1675F929B'
 }else{
     if(!$InputPackage -or !$AutonomyPackage){throw 'Paid scenarios require both InputPackage and AutonomyPackage.'}
