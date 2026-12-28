@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory)][string]$ObserverManifest,
     [Parameter(Mandatory)][string]$ObserverDll,
     [ValidateRange(35000,49000)][int]$Port=38458,
-    [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$UseVerifiedSeed,[switch]$NearCohortSeed,[switch]$CohortOnly,[ValidateRange(1,2)][int]$CohortReports=1
+    [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$UseVerifiedSeed,[switch]$NearCohortSeed,[switch]$CohortOnly,[switch]$CohortNativeDay,[ValidateRange(1,2)][int]$CohortReports=1
 )
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
@@ -16,6 +16,7 @@ $sourceGame=Join-Path $lab 'game'
 $sourceClient=Join-Path $lab 'client\0.52.0'
 if($PrepareOnly -eq $LaunchApproved){throw 'Use exactly one of PrepareOnly or LaunchApproved.'}
 if($NearCohortSeed -and ($UseVerifiedSeed -or $CohortOnly)){throw "NearCohortSeed requires a fresh paired setup, not an archived seed or census."}
+if($CohortNativeDay -and !$CohortOnly){throw "CohortNativeDay requires observer-only mode."}
 function Plain([string]$path){
     $f=Get-Item -LiteralPath $path -Force
     if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Reparse point not permitted: $path"}
@@ -79,7 +80,8 @@ $dll=LabPath $ObserverDll
 $ids=@{}
 if($CohortOnly){
     if($InputPackage -or $AutonomyPackage){throw 'CohortOnly accepts no input or Autonomy package.'}
-    GameHash $dll 'C03414F36FEBCDCE497F5E2BDFBFBE1C9BF9207F841BC9225FF8F161E378B499'
+    $expectedObserver=if($CohortNativeDay){'DCD143776F18F3BE7D670DCAFB5F7CAFFFA9E5EB8841187C0B021EC1E110593C'}else{'C03414F36FEBCDCE497F5E2BDFBFBE1C9BF9207F841BC9225FF8F161E378B499'}
+    GameHash $dll $expectedObserver
     GameHash $manifest '1FB143DA60FA1F7EA220BE8377E9B0189BC0D9F7B3CA191418C076A1675F929B'
 }else{
     if(!$InputPackage -or !$AutonomyPackage){throw 'Paid scenarios require both InputPackage and AutonomyPackage.'}
@@ -181,7 +183,7 @@ function Start-Stage($stage){
     if(@(Listen).Count){throw "D QA loopback port $Port already in use; no other processes are touched."}
     $script:current=$stage
     $env:KENSHI_PATH=$stage.Game;$env:MEITOU_DATA_DIR=$stage.Profile;$env:MEITOU_LOG_NAME="flour-$($stage.Name).log"
-    $env:LEB052_FLOUR_CENSUS_ONLY=if($CohortOnly){"exact-cold-cohort"}else{$null}
+    $env:LEB052_FLOUR_CENSUS_ONLY=if($CohortNativeDay){"exact-native-day"}elseif($CohortOnly){"exact-cold-cohort"}else{$null}
     $env:LEB052_FLOUR_INPUT_NEAR_COHORT=if($NearCohortSeed -and $stage.Name -ceq "seed"){"exact-sho-outdoor-54021"}else{$null}
     $env:LEB052_FLOUR_INPUT_OPT='QA-FLOUR-PAID-WHEAT10'
     $env:LEB052_FLOUR_INPUT_PHASE=if($stage.Name -ceq 'seed'){'seed'}else{'warm'}
@@ -288,14 +290,16 @@ try{
     GameHash (Join-Path $sourceClient 'MeitouClient.exe') $fp.testClient
     Tree (Join-Path $sourceGame 'data');Tree (Join-Path $sourceGame 'locale');Tree $sourceClient
     if($CohortOnly -or ($UseVerifiedSeed -and !$PrepareOnly)){
-        $run=Join-Path $lab 'Flour052-Run-20261228-041244409-seed'
+        $archive=if($CohortNativeDay){'Flour052-Run-20261228-051230656-seed'}else{'Flour052-Run-20261228-041244409-seed'}
+        $run=Join-Path $lab $archive
         $seed=[pscustomobject]@{Slot=(Join-Path $run 'profile\save\Bridge-QA-FlourInput052')}
         $null=LabPath $seed.Slot
         $log=(LabPath (Join-Path $run 'stdout.txt'))
         $pm=Select-String -LiteralPath $log -Pattern ('FLOUR_INPUT052_SEED_END pass=True town=155-rebirth-INGAME owner=\d+ fed=([A-Za-z0-9.:-]+) empty=([A-Za-z0-9.:-]+) fedX=([-+0-9.Ee]+) fedY=([-+0-9.Ee]+) fedZ=([-+0-9.Ee]+) .* input=0/0 output=0/0 jobs=0/0 debugEmptyGeometryOnly=True noEnergy=True') |Select-Object -Last 1
         if(!$pm){throw 'Exact known virgin seed placement witness absent.'}
         $native=Tree $seed.Slot -Hashes
-        if($native.Quick -cne '80CCE460FE3034BDDB0AD454051E72FA2CA94F0061F0551E5EB21CF6585B7ACF'){
+        $expectedQuick=if($CohortNativeDay){'2DB8202482059E4C2CD780F0B25AB11007869F3BA9108A9078BD40E79C99FB91'}else{'80CCE460FE3034BDDB0AD454051E72FA2CA94F0061F0551E5EB21CF6585B7ACF'}
+        if($native.Quick -cne $expectedQuick){
             throw 'The verified geometric seed quick.save differs.'
         }
         $tree=[string[]]@(Get-ChildItem -LiteralPath $seed.Slot -Recurse -File -Force|ForEach-Object {
@@ -305,7 +309,8 @@ try{
         })
         [Array]::Sort($tree,[StringComparer]::Ordinal)
         $aggregate=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf.GetBytes([string]::Join([string][char]10,$tree))))
-        if($aggregate -cne 'C29CAC03F774F655F322A36A5D86378CD2494DC30AF4DBDC20C68746F3468645'){throw 'Verified whole native geometric seed files differ.'}
+        $expectedTree=if($CohortNativeDay){'FE2A2909418413DA1902729C5763A2BB17C58219E5A2609097C10FA09F8F7C3C'}else{'C29CAC03F774F655F322A36A5D86378CD2494DC30AF4DBDC20C68746F3468645'}
+        if($aggregate -cne $expectedTree){throw 'Verified whole native geometric seed files differ.'}
         $seedBase=$native
     }else{
         $seed=Stage seed
@@ -340,7 +345,16 @@ try{
         if($PrepareOnly){"PREPARED observer-only D cohort copy; no executable launched: $($case.Run)";return}
         Start-Stage $case
         $escaped=[regex]::Escape($fed)
-        $pattern="FLOUR_OBS052_COHORT tick=\d+ station=$escaped .*censusOnly=True .*writes=False"
+        if($CohortNativeDay){
+            $day=Wait-Mark 'FLOUR_OBS052_DAY_END observed=True .*elapsedHours=24\.[0-9]+ sampledCadenceWindows=\d+ writes=False' 320 300
+            Clean-Exit
+            if(!(Same $seedBase (Tree $case.Slot -Hashes))){throw 'Read-only day census copy changed.'}
+            (Select-String -LiteralPath $script:out -Pattern 'FLOUR_OBS052_WINDOW_(START|END|60|300) ').Line
+            $day.Line
+            "DAY CENSUS ONLY: $($case.Run); no payment/input/assignment/output evidence"
+            return
+        }
+        $pattern="FLOUR_OBS052_COHORT tick=\d+(?: gameHours=[0-9.]+)? station=$escaped .*censusOnly=True .*writes=False"
         for($step=0;$step -le 15;$step++){
             $census=@(Select-String -LiteralPath $script:out -Pattern $pattern)
             if($census.Count -ge $CohortReports){break}

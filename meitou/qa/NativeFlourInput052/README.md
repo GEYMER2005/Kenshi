@@ -150,3 +150,16 @@ callback. The QA purse, 10 wheat, per-purchase seller credit and physical
 wheat stock reconciliation remain strict. Unknown or aggregate money changes
 still fail; native SquadWages writers are not inferred from amount/timing.
 No cross-save authorization is asserted.
+
+### Observer-only SA native day
+
+Use `-CohortOnly -CohortNativeDay` and the manifest/DLL from
+`D:\Kenshi-LEB-Test\FlourObserverDiagnostics052-Day-Package\LEBNativeFlourObserver052QA`.
+Default short cold census stays pinned to its own V3 package. Day mode binds
+the entire original, untouched near-cohort 051230656 seed and copies it into
+a new D profile. Only pause, bounded normal steps, and quit are permitted.
+It requires 24 elapsed native hours (not wall time, no artificial clock jump),
+emits 60/300-tick sustained same-actor samples plus onset/exit and periodic
+cohort detail. A 300-tick sampled window is only a likely opportunity at the
+actual Civic cadence, not evidence that Civic or any job ran. A zero result
+is meaningful for this slot, site and interval only.
