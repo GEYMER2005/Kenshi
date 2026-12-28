@@ -87,3 +87,38 @@ a second game, verifies the exact player position after the QA-only move,
 issues only native bounded steps, and does not save. `-PrepareOnly` builds
 and stages without a client. `OBSERVATION.json` reporting zero harvest is
 not success.
+
+### Optional cold archive check (no offline production claim)
+
+The normal fresh runner stays read-only and never saves. In a separate
+exclusive run, only after an exact native `HARVEST_WITNESS`, pause before any
+more steps, record the **latest actual** units at the central field
+`24.25:2745-Newwworld-INGAME` (not necessarily the quantity in the first
+witness), confirm the observer is still near the farm, and use the native
+`quicksave Bridge-QA-HolyFarm052` only in this QA profile. Do not copy items
+or change farms. Wait for the new native save, then quit cleanly. Hash the
+native slot files you intend to verify before and after the read-only run.
+
+Using the same isolated client/shell/profile and only this rebuilt mod, start
+a separate process with `--load "<profile>\save\Bridge-QA-HolyFarm052"`,
+`LEB052_HOLY_FARM_MODE=cold-archive`, and
+`LEB052_HOLY_FARM_EXPECTED_WHEAT=<exact pre-save integer>`. Advance only
+enough for the exact native field to load. Require
+`HOLY_FARM052_COLD_END pass=True`: an independently read native inventory
+out section bound to a single exact authored field instance and the first
+exact live machine both match the pre-save count of Wheatstraw. No seeding,
+mover, archive restorer, native save write, migration, or retries. Archive
+reader accepts only the unique authored base ID or its exact zone-qualified
+ID under zone 24.25, expected native model and XZ, linked inventory state,
+and wheat in its native `out` section. Missing layout/links, unsupported
+serialization, ambiguity or count divergence remain negative results;
+this is not evidence that no other native serialization route exists.
+
+A later offscreen production test must be independent of this persistence
+test. Known automatic loom evidence is unattended only; do not infer a
+staffed TownWork route. If a native read-only farm witness is retained after
+observer departure, require actual distance and source Active/Loaded/Requested
+all false, record same exact output baseline at the offscreen transition and
+observe a native increment while absent, not after returning. An unresolved
+or absent live machine is unknown, not zero output and not permission to
+rehydrate. This phase tests no labor compensation or wheat delivery.

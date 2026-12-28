@@ -13,7 +13,7 @@ using Meitou.Simulation.Carrying;
 using Meitou.Simulation.Population;
 using Meitou.Simulation.Production;
 
-public sealed class NativeHolyFarm052 : IMod
+public sealed partial class NativeHolyFarm052 : IMod
 {
     const string Town="7-Newwworld-INGAME", TownRecord="18024-Newwworld.mod", Faction="1083-gamedata.base";
     const string Slot="Bridge-QA-HolyFarm052", WheatFarm="40548-small_changes_otto.mod", Wheat="1913-gamedata.base", Water="1914-gamedata.base";
@@ -25,7 +25,7 @@ public sealed class NativeHolyFarm052 : IMod
     public void Initialize(ModContext ctx)
     {
         if(Environment.GetEnvironmentVariable("LEB052_HOLY_FARM_MODE") is not {} mode ||
-           mode is not ("fresh" or "copy") ||
+           mode is not ("fresh" or "copy" or "cold-archive") ||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} raw ||
            !Path.IsPathFullyQualified(raw))return;
         try
@@ -39,11 +39,19 @@ public sealed class NativeHolyFarm052 : IMod
                (File.GetAttributes(parent)&FileAttributes.ReparsePoint)!=0||
                (File.GetAttributes(profile)&FileAttributes.ReparsePoint)!=0)return;
             var slot=Path.Combine(profile,"save",Slot);
-            if(mode=="copy")
+            if(mode is "copy" or "cold-archive")
             {
                 string save=Path.Combine(slot,"quick.save");
                 if(!File.Exists(save)||new[]{Path.Combine(profile,"save"),slot,save}.Any(
                    x=>(File.GetAttributes(x)&FileAttributes.ReparsePoint)!=0))return;
+            }
+            if(mode=="cold-archive")
+            {
+                if(!int.TryParse(Environment.GetEnvironmentVariable("LEB052_HOLY_FARM_EXPECTED_WHEAT"),
+                    System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int expected)
+                    ||expected is <1 or >4096)return;
+                ctx.AddSystem("leb-native-holy-farm-cold-052",_=>new ColdArchive(ctx.Log,slot,expected),SystemAnchor.End);
+                return;
             }
             ctx.AddSystem("leb-native-holy-farm-observe-052",_=>new Probe(ctx.Log,mode,slot),SystemAnchor.End);
         }
