@@ -1,0 +1,240 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+using Meitou.Data.Fcs;
+using Meitou.Data.Gameplay.Ai;
+using Meitou.Data.World;
+using Meitou.Modding;
+using Meitou.Simulation;
+using Meitou.Simulation.Construction;
+using Meitou.Simulation.Carrying;
+using Meitou.Simulation.Items;
+using Meitou.Simulation.Movement;
+using Meitou.Simulation.Population;
+using Meitou.Simulation.Production;
+using Meitou.Simulation.Trading;
+
+namespace LivingEconomyBridge.Qa.TownCustody;
+
+public sealed class NativeTownProducerCustody052 : IMod
+{
+    const string Lab=@"D:\Kenshi-LEB-Test";
+    static string? Env(string k)=>Environment.GetEnvironmentVariable("LEB052_TOWN_CUSTODY_"+k);
+    static bool Plain(string p)=>Directory.Exists(p)&&(File.GetAttributes(p)&FileAttributes.ReparsePoint)==0;
+    static bool Child(string? p,string root)=>p is not null&&Path.GetFullPath(p).StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
+    static StringComparison PathCompare=>StringComparison.OrdinalIgnoreCase;
+    const uint OpenReparseDirectory=0x02200000, QueryReparse=0x000900A8, MountPointTag=0xA0000003;
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true,SetLastError=true)]
+    static extern SafeFileHandle CreateFileW(string path,uint access,uint share,IntPtr security,uint creation,uint flags,IntPtr template);
+    [DllImport("kernel32.dll",SetLastError=true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool DeviceIoControl(SafeFileHandle h,uint control,IntPtr input,uint inputLen,[Out] byte[] output,uint outputLen,out uint actual,IntPtr overlapped);
+    static bool VerifiedJunction(string point,string exact)
+    {
+        if(!Directory.Exists(point)||!Plain(exact))return false;
+        var path=new DirectoryInfo(point);
+        // Inspect only the first target; reject symlinks and every chain.
+        if(path.ResolveLinkTarget(returnFinalTarget:false) is not DirectoryInfo direct||
+           !string.Equals(Path.TrimEndingDirectorySeparator(direct.FullName),exact,PathCompare)||
+           !Plain(direct.FullName))return false;
+        using var h=CreateFileW(point,0,7,IntPtr.Zero,3,OpenReparseDirectory,IntPtr.Zero);
+        byte[] tag=new byte[16384];
+        return !h.IsInvalid&&DeviceIoControl(h,QueryReparse,IntPtr.Zero,0,tag,(uint)tag.Length,out uint size,IntPtr.Zero)&&
+            size>=8&&BitConverter.ToUInt32(tag)==MountPointTag;
+    }
+    static bool Sha(string path,string? expected)
+    {
+        if(expected is null||!Regex.IsMatch(expected,@"^[A-F0-9]{64}$")||!File.Exists(path)||
+           (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)return false;
+        using var stream=File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream))==expected;
+    }
+    static bool VerifiedAssets(string game,string run)
+    {
+        if(!OperatingSystem.IsWindows())return false;
+        // The only permitted reparse nodes point straight at the audited physical D copy.
+        // No path below Steam (including an indirectly relocated D symlink) can pass.
+        var labGame=Path.Combine(Lab,"game");
+        var checkpoint=Path.Combine(Lab,"checkpoint");
+        var marker=Path.Combine(checkpoint,"test-file-fingerprints.json");
+        var exe=Environment.ProcessPath;
+        if(!Plain(Path.GetPathRoot(Lab)!)||!Plain(Lab)||!Plain(labGame)||!Plain(checkpoint)||!File.Exists(marker)||
+           (File.GetAttributes(marker)&FileAttributes.ReparsePoint)!=0||new FileInfo(marker).Length is <=0 or >8192||
+           !Plain(Path.Combine(run,"client"))||exe is null||!Child(exe,Path.Combine(run,"client")))return false;
+        foreach(var asset in new[]{"data","locale"})
+        {
+            var expected=Path.Combine(labGame,asset);
+            if(!VerifiedJunction(Path.Combine(game,asset),expected))return false;
+        }
+        try
+        {
+            using var json=JsonDocument.Parse(File.ReadAllText(marker));
+            if(json.RootElement.ValueKind!=JsonValueKind.Object)return false;
+            string? Entry(string key)=>json.RootElement.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString():null;
+            return Sha(Path.Combine(labGame,"data","gamedata.base"),Entry("steamGameData"))&&
+                   Sha(Path.Combine(labGame,"kenshi_x64.exe"),Entry("steamExecutable"))&&
+                   Sha(Path.Combine(game,"kenshi_x64.exe"),Entry("steamExecutable"))&&
+                   Sha(exe,Entry("testClient"));
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        {return false;}
+    }
+    public void Initialize(ModContext ctx)
+    {
+        if(Env("OPT")!="OBSERVE-NATIVE-92-93-ONLY"||Env("TOWN") is not {} town||!Key(town)||
+           Env("OWNER") is not {} owner||!Key(owner)||Env("SOURCE") is not {} source||!Key(source)||
+           Env("TARGET") is not {} target||!Key(target)||source==target||
+           Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} rawProfile||!Path.IsPathFullyQualified(rawProfile)||
+           Environment.GetEnvironmentVariable("KENSHI_PATH") is not {} rawGame||!Path.IsPathFullyQualified(rawGame))return;
+        try
+        {
+            string profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawProfile));
+            string game=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawGame));
+            if(Path.GetDirectoryName(profile) is not {} run||!string.Equals(Path.GetDirectoryName(run),Lab,PathCompare)||
+               !Regex.IsMatch(Path.GetFileName(run),@"^TownCustody052-Run-[0-9]{8}-[0-9]{9}$")||
+               !string.Equals(profile,Path.Combine(run,"profile"),PathCompare)||
+               !string.Equals(game,Path.Combine(run,"game"),PathCompare)||
+               !string.Equals(Path.GetFullPath(ctx.Folder),Path.Combine(game,"mods","LEBTownProducerCustody052QA"),PathCompare)||
+               !new[]{run,profile,game,Path.Combine(game,"mods"),ctx.Folder}.All(Plain)||!VerifiedAssets(game,run))return;
+            ctx.AddSystem("leb052-native-town-producer-custody-read-only",_=>new Watch(ctx.Log,town,owner,source,target),SystemAnchor.End);
+        }
+        catch(Exception ex) when(ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {ctx.LogError("TOWN_CUSTODY052 refused isolate: "+ex.GetType().Name);}
+    }
+    static bool Key(string k)=>Regex.IsMatch(k,@"^[A-Za-z0-9.:-]{1,150}$");
+    static bool Finite(Vector3 v)=>float.IsFinite(v.X)&&float.IsFinite(v.Y)&&float.IsFinite(v.Z);
+    static bool MeshReady(World w,Vector3 v)=>Finite(v)&&w.ActiveZones?.Contains(WorldLayout.ZoneOf(v.X,v.Z))==true&&
+        w.LoadedZones?.Contains(WorldLayout.ZoneOf(v.X,v.Z))==true&&!w.Walkability.AwaitsMesh(v.X,v.Z);
+    static ItemInstance[] Rows(CharacterCold c,string sku)=>c.Inventory?.Searched(carriedBags:false)
+        .Where(x=>x.Record==sku&&x.Section is "main" or "backpack_content").ToArray()??[];
+    static bool Clean(ItemInstance x)=>x.Quantity>0&&!x.Death&&!x.Unique&&!x.IsLocked&&!x.LockedOn&&x.Lock is null&&
+        x.Contents is null&&x.Mark.Equals(StolenMark.None)&&float.IsFinite(x.Quality)&&float.IsFinite(x.Charges)&&
+        x.Charges==x.MaxCharges&&x.MaxCharges<=1;
+    static string Digest(ItemInstance x)=>Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
+        new{x.Record,x.Type,x.Level,x.Quality,x.ItemFunction,x.MaterialId,x.CompanyId,x.ColourId,x.Charges,x.MaxCharges,
+            x.Crafter,x.CrafterClan,x.CrafterPlayers,x.StackLimit,x.Tags,x.ModTag,x.Uniform})));
+    sealed class Watch(Action<string> log,string townKey,string ownerKey,string donorKey,string targetKey):ITickSystem,IWorldReady,ITradeObserver
+    {
+        State state=new(Verdict.Waiting);
+        bool active,done,externalTrade;
+        long deadline,baselineCats,diagnosticNext;
+        long lastSeen;
+        string? sku,otherHoldings,variant,blocker;
+        CharacterId worker=CharacterId.None;
+        Machine? boundDonor,boundTarget;
+        Vector3? last,carryOrigin;
+        bool walkedLoaded;
+        Inventory? boundInventory;
+        void Note(string code,object value)=>log("TOWN_CUSTODY052 "+code+" "+JsonSerializer.Serialize(value));
+        void Stop(World w,string why){done=true;Note("STOP",new{w.Tick,why,worker=worker.ToString(),stage=state.Verdict.ToString(),proof=false});}
+        void Missing(World w,string why)
+        {
+            if(worker!=CharacterId.None){Stop(w,why);return;}
+            if(why!=blocker||w.Tick>=diagnosticNext){blocker=why;diagnosticNext=w.Tick+900;Note("WAIT",new{w.Tick,why});}
+        }
+        public void Ready(World w,bool fromSave)
+        {
+            active=!fromSave&&string.IsNullOrEmpty(w.Start.SaveFolder)&&w.Settings.Server is null&&w.Players.Seats.Count==1;
+            deadline=w.Tick+24000;
+            if(active)Note("ARMED",new{townKey,ownerKey,donorKey,targetKey,readOnly=true});
+        }
+        public void Traded(World w,in TradeSale sale)
+        {
+            if(!active||done||sku is null||sale.Record!=sku)return;
+            // Deliberately strict: even a concurrent unrelated same-SKU trade prevents an isolated custody proof.
+            if(worker!=CharacterId.None)externalTrade=true;
+        }
+        public void SlowWorld(World w)
+        {
+            if(!active||done)return;
+            if(w.Tick>deadline){Stop(w,blocker??"bounded-no-complete-92-93");return;}
+            if(w.Settings.Server is not null||w.Players.Seats.Count!=1||w.SystemOf<PopulationSystem>()?.Data is not {} p||
+               p.Sites.Where(t=>t.InstanceId==townKey).Take(2).ToArray() is not [var town])
+            {Missing(w,"exact-town-not-loaded");return;}
+            int owner=p.FactionOfSite(town.Index);
+            if(owner<0||owner==w.Player.Faction||p.FactionId(owner)!=ownerKey||
+               town.Buildings.Where(x=>x.Key==donorKey).Take(2).ToArray() is not [var donor]||
+               town.Buildings.Where(x=>x.Key==targetKey).Take(2).ToArray() is not [var target]||
+               donor.IsShop||target.IsShop||p.LevelOwnerOf(donor,owner)!=owner||p.LevelOwnerOf(target,owner)!=owner||
+               w.Fixtures.IsDestroyed(donor)||w.Fixtures.IsDestroyed(target)||!MeshReady(w,donor.Position)||!MeshReady(w,target.Position))
+            {Missing(w,"exact-authored-owned-active-distinct-sites-unconfirmed");return;}
+            if(ProductionSystem.TownWorkOf(w,donor) is not {Output:{Count:>0}}&&boundDonor is null)
+            {Missing(w,"no-existing-native-donor-with-physical-output");return;}
+            var source=ProductionSystem.TownWorkOf(w,donor);var dest=ProductionSystem.TownWorkOf(w,target);
+            if(source?.Output is not {} product||dest is not {Output:{} end}||
+               ReferenceEquals(source,dest)||source.Data.Id==dest.Data.Id||source.Storage is not null||dest.Storage is not null||
+               dest.Inputs.Where(x=>x.Rate>0&&x.Takes(product.Recipe.Item)).Take(2).ToArray() is not [var input]||
+               Array.IndexOf(dest.Inputs,input)<0||Vector3.Distance(donor.Position,target.Position)<=110)
+            {Missing(w,"no-existing-distinct-native-producer-recipe");return;}
+            sku=product.Recipe.Item;
+            if(!Key(sku)||input.Level!=0){Missing(w,"unsupported-input-partial-level");return;}
+            var chars=w.Characters;
+            var people=Enumerable.Range(0,chars.HighWater).Where(i=>chars.IsAlive(chars.IdOf(i))&&chars.Cold(i)?.Inventory is not null).ToArray();
+            bool Uses(TownBuilding? b,TownBuilding exact)=>b is not null&&ReferenceEquals(b,exact);
+            bool AnyAction(CharacterCold c)=>Uses(c.Ai?.CollectFrom,donor)||Uses(c.Ai?.FillTo,target)||
+                Uses(c.Ai?.WorkOperate,donor)||Uses(c.Ai?.WorkOperate,target);
+            if(worker==CharacterId.None)
+            {
+                var picks=people.Where(i=>chars.Cold(i) is {IsPlayer:false,InCombat:false,IsImprisoned:false,
+                   Medical:{Dead:false,Incapacitated:false},Ai:{}} c&&c.Faction==owner&&c.Age>=0.9f&&c.SlaveState==0&&c.SlaveOwner<0&&c.Animal is null&&
+                   c.OrderQueue.Count==0&&c.Ai.Step==TaskType.CollectOutputResource&&Uses(c.Ai.CollectFrom,donor)&&
+                   w.Squads.Find(c.SquadId) is {Shop:null} team&&team.Faction==owner&&team.Town==town.Index&&team.Members.Contains(chars.IdOf(i)))
+                   .Take(2).ToArray();
+                if(picks is not [var pick]){Missing(w,"no-unique-native-92-collector");return;}
+                var candidate=chars.Cold(pick)!;var point=chars.Next[pick].Position;
+                if(product.Count<=0||!MeshReady(w,point)||Vector3.Distance(point,donor.Position)>45||
+                   Rows(candidate,sku).Length!=0||people.Any(i=>i!=pick&&AnyAction(chars.Cold(i)!)))
+                {Missing(w,"no-independent-empty-carrier-baseline-or-competing-native-work");return;}
+                worker=chars.IdOf(pick);boundInventory=candidate.Inventory;boundDonor=source;boundTarget=dest;
+                baselineCats=w.Player.Money;
+            }
+            if(!ReferenceEquals(source,boundDonor)||!ReferenceEquals(dest,boundTarget)||
+               !chars.TryResolveNext(worker,out int slot)||!chars.IsAlive(worker)||
+               chars.Cold(slot) is not {IsPlayer:false,InCombat:false,IsImprisoned:false,Ai:{},Inventory:{} inv} cold||
+               cold.Faction!=owner||cold.SlaveState!=0||cold.SlaveOwner>=0||cold.OrderQueue.Count!=0||!cold.Carrying.IsNone||!cold.CarriedBy.IsNone||
+               !ReferenceEquals(inv,boundInventory)||w.Player.Money!=baselineCats)
+            {Stop(w,"lost-native-actor-scope-inventory-or-money");return;}
+            var at=chars.Next[slot].Position;
+            if(!MeshReady(w,at)||last is {} old&&(w.Tick-lastSeen!=1||Vector3.Distance(old,at)>45))
+            {Stop(w,"unloaded-or-discontinuous-exact-native-actor");return;}
+            last=at;lastSeen=w.Tick;
+            var rows=Rows(cold,sku);
+            bool clean=rows.All(Clean)&&rows.Distinct(ReferenceEqualityComparer.Instance).Count()==rows.Length;
+            if(clean&&rows.Length>0)
+            {
+                variant??=Digest(rows[0]);
+                clean=rows.All(r=>Digest(r)==variant);
+            }
+            string others=JsonSerializer.Serialize(people.Where(i=>i!=slot).Select(i=>new{id=chars.IdOf(i).ToString(),
+                qty=Rows(chars.Cold(i)!,sku).Sum(r=>r.Quantity)}).Where(x=>x.qty!=0).OrderBy(x=>x.id,StringComparer.Ordinal));
+            otherHoldings??=others;
+            bool otherUnchanged=others==otherHoldings&&!people.Any(i=>i!=slot&&AnyAction(chars.Cold(i)!));
+            if(carryOrigin is {} first&&rows.Length>0&&Vector3.Distance(first,at)>=30)walkedLoaded=true;
+            bool Contact(TownBuilding b)=>Vector3.Distance(at,b.Position)<=45&&Math.Abs(at.Y-b.Position.Y)<=15&&
+                string.Equals(w.Walkability.InteriorNear(at,1f),w.Walkability.InteriorNear(b.Position,1f),StringComparison.Ordinal);
+            var sample=new Sample(w.Tick,product.Count,rows.Sum(r=>r.Quantity),input.Count,end.Count,worker.ToString(),
+                donorKey+"/"+targetKey,cold.Ai.Step==TaskType.CollectOutputResource&&Uses(cold.Ai.CollectFrom,donor),
+                cold.Ai.Step==TaskType.FillMachine&&Uses(cold.Ai.FillTo,target),
+                Contact(donor),Contact(target),
+                otherUnchanged,externalTrade,clean,walkedLoaded);
+            var prior=state.Verdict;state=Evidence.Advance(state,sample);
+            if(state.Verdict==Verdict.Blocked){Stop(w,state.Reason!);return;}
+            if(state.Verdict!=prior)
+            {
+                if(state.Verdict==Verdict.CarryObserved)carryOrigin=at;
+                Note(state.Verdict.ToString().ToUpperInvariant(),new{sample,sku,variant,donor=donorKey,target=targetKey,
+                    inputSlot=Array.IndexOf(dest.Inputs,input),lasting=cold.LastingId.Value>0?(ulong?)cold.LastingId.Value:null,
+                    x=at.X,y=at.Y,z=at.Z,readOnly=true,commercialPurchase=false,provesExactLotAtSource=false});
+            }
+            if(state.Verdict==Verdict.Delivered)done=true;
+        }
+    }
+}
