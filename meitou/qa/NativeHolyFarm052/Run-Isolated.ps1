@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string]$Dotnet,
     [ValidateRange(35000,49000)][int]$Port=38450,
     [switch]$PrepareOnly,
+    [switch]$ColdVerify,
     [switch]$LaunchApproved
 )
 $ErrorActionPreference='Stop'
@@ -83,7 +84,7 @@ function Stop-Owned {
     }
     $script:proc=$null
 }
-function Start-Stage([string]$stage){
+function Start-Stage([string]$stage,[string]$slotToLoad){
     if(Get-Process -Name MeitouClient,kenshi_x64,cs2,javaw,RustClient,FactoryGameSteam -ErrorAction SilentlyContinue){
         throw 'Game/QA client slot occupied. No user process will be stopped.'
     }
@@ -93,10 +94,10 @@ function Start-Stage([string]$stage){
     $err=Join-Path $run "$stage.err.txt"
     $script:responses=Join-Path $run "$stage.control.jsonl"
     $env:MEITOU_LOG_NAME="farm-$stage.log"
-    $env:LEB052_HOLY_FARM_MODE='fresh'
+    $env:LEB052_HOLY_FARM_MODE=if($slotToLoad){'cold-archive'}else{'fresh'}
     $arg=@('--no-gpu','--action-log','off','--control-port',"$Port",
         '--mods-cfg',('"{0}"' -f $cfg),'--quit-after','450')
-    $arg+=@('--new-game','"Гражданин Святой Нации"')
+    if($slotToLoad){$arg+=@('--load',('"{0}"' -f $slotToLoad))}else{$arg+=@('--new-game','"Гражданин Святой Нации"')}
     $script:proc=Start-Process -FilePath $exe -WorkingDirectory $profile -ArgumentList $arg -WindowStyle Hidden -RedirectStandardOutput $script:out -RedirectStandardError $err -PassThru
     try{$script:proc.PriorityClass='BelowNormal'}catch{}
     $deadline=[DateTime]::UtcNow.AddSeconds(115)
@@ -119,7 +120,7 @@ function Start-Stage([string]$stage){
     $script:reader=[IO.StreamReader]::new($socket)
     $null=Require 'speed 0'
 }
-function Ask([ValidatePattern('^(speed 0|step 600|step 300|quit|tp -36360 -30060|camera focus -36360 -30060|observe --radius 1800)$')][string]$cmd){
+function Ask([ValidatePattern('^(speed 0|step 600|step 300|quit|tp -36360 -30060|camera focus -36360 -30060|observe --radius 1800|quicksave Bridge-QA-HolyFarm052)$')][string]$cmd){
     $id="farm-"+(++$script:seq)
     $script:writer.WriteLine("$id $cmd")
     do{
@@ -143,7 +144,7 @@ function Close-Clean([string]$stage){
     $script:tcp.Dispose();$script:tcp=$null;$script:proc=$null
 }
 $oldEnv=@{}
-$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE'
+$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT'
 foreach($key in $envKeys){$oldEnv[$key]=[Environment]::GetEnvironmentVariable($key)}
 $script:seq=0;$script:proc=$null;$script:tcp=$null
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeHolyFarm052')
@@ -162,15 +163,61 @@ try {
         throw 'Fresh observer did not reach the exact Holy Farm area.'
     }
     for($n=0;$n -lt 153 -and !(Log 'LEB_HOLY_FARM052 HARVEST_WITNESS ');$n++){Advance 600}
-    Close-Clean 'observe'
     $w=@((Select-String -LiteralPath $script:out -Pattern 'LEB_HOLY_FARM052 HARVEST_WITNESS (?<json>\{.+\})$') | ForEach-Object {$_.Matches[0].Groups['json'].Value|ConvertFrom-Json})
     $f=@((Select-String -LiteralPath $script:out -SimpleMatch 'LEB_HOLY_FARM052 field ').Line)
     $source=@((Select-String -LiteralPath $script:out -SimpleMatch 'LEB_HOLY_FARM052 sources ').Line)
-    if(Test-Path -LiteralPath (Join-Path $profile 'save') -PathType Container){
+    $coldProved=$false
+    $coldRead=$null
+    $saveWent=$false
+    if($ColdVerify -and $w.Count -gt 0){
+        $field=@((Select-String -LiteralPath $script:out -Pattern 'LEB_HOLY_FARM052 field (?<json>\{.+\})$')|ForEach-Object {$_.Matches[0].Groups['json'].Value|ConvertFrom-Json}|
+            Where-Object {$_.key -ceq '24.25:2745-Newwworld-INGAME' -and $_.machine -ceq 'townwork:24.25:2745-Newwworld-INGAME'}|Select-Object -Last 1)
+        $slot=Join-Path $profile 'save\Bridge-QA-HolyFarm052'
+        $at=(Require 'observe --radius 1800').data.origin
+        if($at.Count -ne 3 -or [Math]::Abs([double]$at[0]+36360) -gt 300 -or [Math]::Abs([double]$at[2]+30060) -gt 300 -or
+           $field.Count -ne 1 -or $field[0].tick -lt $w[-1].tick1 -or !$field[0].fieldActive -or !$field[0].fieldLoaded -or
+           $field[0].outputRecord -cne '1913-gamedata.base' -or [int]$field[0].units -lt 1 -or (Test-Path -LiteralPath $slot)){
+            Close-Clean 'observe'; throw 'Latest exact physical wheat baseline not proven; no Save As.'
+        }
+        $saveWent=$true
+        $expected=([int]$field[0].units).ToString([Globalization.CultureInfo]::InvariantCulture)
+        $env:LEB052_HOLY_FARM_EXPECTED_WHEAT=$expected
+        $null=Require 'quicksave Bridge-QA-HolyFarm052'
+        $until=[DateTime]::UtcNow.AddSeconds(40)
+        while(!(Test-Path -LiteralPath (Join-Path $slot 'quick.save') -PathType Leaf)){
+            if($script:proc.HasExited -or [DateTime]::UtcNow -gt $until){throw 'Exact isolated native harvest Save As not written.'}
+            Start-Sleep -Milliseconds 250
+        }
+        Close-Clean 'observe'
+        function Fingerprint {
+            $queue=[Collections.Generic.Queue[string]]::new()
+            $queue.Enqueue($slot)
+            $files=@()
+            while($queue.Count){
+                $dir=Get-Item -LiteralPath ($queue.Dequeue()) -Force
+                if(!$dir.PSIsContainer -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Invalid native slot folder.'}
+                foreach($x in Get-ChildItem -LiteralPath $dir.FullName -Force){
+                    if($x.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Redirected native slot item.'}
+                    if($x.PSIsContainer){$queue.Enqueue($x.FullName)}else{$files+=$x}
+                }
+            }
+            $files|Sort-Object FullName|ForEach-Object { "$($_.Name) $((Get-FileHash -LiteralPath $_.FullName).Hash)" }
+        }
+        $hashes=@(Fingerprint)
+        Start-Stage 'cold' $slot
+        for($n=0;$n -lt 25 -and !(Log 'HOLY_FARM052_COLD_END ');$n++){Advance 300}
+        Close-Clean 'cold'
+        if(@(Compare-Object -ReferenceObject $hashes -DifferenceObject @(Fingerprint) -CaseSensitive).Count -ne 0){throw 'Read-only wheat slot changed.'}
+        $coldRead=@((Select-String -LiteralPath $script:out -SimpleMatch 'HOLY_FARM052_COLD_END ').Line)
+        $coldProved=$coldRead.Count -eq 1 -and $coldRead[0] -cmatch 'HOLY_FARM052_COLD_END pass=True\b'
+    } else {
+        Close-Clean 'observe'
+    }
+    if(!$saveWent -and (Test-Path -LiteralPath (Join-Path $profile 'save') -PathType Container)){
         if(@(Get-ChildItem -LiteralPath (Join-Path $profile 'save') -Recurse -Filter 'quick.save' -File).Count){throw 'Unexpected QA save.'}
     }
     $result=[ordered]@{scope='native-Holy-Farm-read-only';exactFieldSamples=$f.Count;sourceSamples=$source.Count;
-                       nativeWheatHarvestProved=($w.Count -gt 0);harvest=$w;offscreenProved=$false;coldProved=$false}
+                       nativeWheatHarvestProved=($w.Count -gt 0);harvest=$w;offscreenProved=$false;coldProved=$coldProved;coldObservation=$coldRead}
     [IO.File]::WriteAllText((Join-Path $run 'OBSERVATION.json'),($result|ConvertTo-Json -Depth 6),$utf)
     $result|ConvertTo-Json -Depth 6
 } finally {
