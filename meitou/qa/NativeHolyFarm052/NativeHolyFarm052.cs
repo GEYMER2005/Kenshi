@@ -81,6 +81,8 @@ public sealed partial class NativeHolyFarm052 : IMod
                 }
                 bool waitForRain=mode=="remote-focus"&&Environment.GetEnvironmentVariable("LEB052_HOLY_FARM_WAIT_RAIN")=="1";
                 if(waitForRain&&relay is null)return;
+                if(mode=="remote-focus"&&Environment.GetEnvironmentVariable("LEB052_HOLY_FARM_NAV_DIAG")=="1")
+                    ctx.AddSystem("leb-native-holy-farm-road-nav-052",_=>new RoadNavDiagnostic(ctx.Log),SystemAnchor.End);
                 ctx.AddSystem("leb-native-holy-farm-offscreen-052",_=>new Offscreen(ctx.Log,mode=="remote-focus",relay,waitForRain),SystemAnchor.End);
                 return;
             }

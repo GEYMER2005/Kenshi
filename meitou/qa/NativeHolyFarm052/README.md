@@ -292,3 +292,28 @@ and stage `route-blocked-before-native-absence`; that's not a rain timeout.
 Raw native replies remain in the run control JSONL. Source-side replay
 checking used recorded success/failure snapshots and a mock command sink;
 it is not a new game result.
+
+#### Read-only planning survey at the known road bottleneck
+
+After the confirmed same-target retry failure, do not repeat it. For the D
+runner use **`-RemoteFocus -DiagnoseKnownRoadStall`** without the rain,
+native-focus-queue or retry switches. This is intentionally a *planning
+only* run: after initial genuine active harvest and the same prior native
+waypoints, stop at actual arrival at `(-33754,-27719)`. The runner gives no
+order for the blocked next target or any speculative detour, does not ask
+for remote activation, and does not determine true zone absence.
+
+The diagnostic requires the same sole, healthy, stationary selected
+player near the known anchor. It compares a direct query to
+`(-33610,-26714)` with six local two-leg detour templates, at up to three
+bounded samples. Each required endpoint needs the actual native
+active/loaded/requested zone, ready nav mesh, terrain-near outdoor
+`FloorNear` and `IsOnSurface`. Both links must pass native `FindPath`
+with complete exact points and no provisional/unreachable result,
+finite bounded path and small endpoint error. No cached nav guesses or
+changes to zones/settings. Read `HOLY_FARM052_ROAD_NAV_{START,OPTION,END}`
+including actual zone flags, floor, native exact point counts and
+endpoint residual. An accepted candidate is only an attested **plan**.
+It must not be called a traversed detour, retry success, unloaded
+farm, or wet-window result; only a separate later physically observed
+native move can qualify those.

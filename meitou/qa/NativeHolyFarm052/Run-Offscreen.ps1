@@ -9,6 +9,7 @@ param(
     [switch]$NativeFocusQueue,
     [switch]$WaitForNativeRain,
     [switch]$RetryKnownRoadStall,
+    [switch]$DiagnoseKnownRoadStall,
     [switch]$PrepareOnly,
     [switch]$LaunchApproved
 )
@@ -26,6 +27,9 @@ if($RemoteFocus -and (!$ParallelLabRoot -or $ParallelLabRoot.TrimEnd('\') -ine '
 if($NativeFocusQueue -and !$RemoteFocus){throw 'Use -NativeFocusQueue only with -RemoteFocus.'}
 if($WaitForNativeRain -and !$NativeFocusQueue){throw 'Use -WaitForNativeRain only with -RemoteFocus -NativeFocusQueue.'}
 if($RetryKnownRoadStall -and !$RemoteFocus){throw 'Use -RetryKnownRoadStall only with -RemoteFocus.'}
+if($DiagnoseKnownRoadStall -and (!$RemoteFocus -or $NativeFocusQueue -or $WaitForNativeRain -or $RetryKnownRoadStall)){
+    throw 'The D native road query mode must be isolated from focus, rain and route retries.'
+}
 $prefix=if($RemoteFocus){'HOLY_FARM052_REMOTE_'}else{'HOLY_FARM052_OFFSCREEN_'}
 $stageName=if($RemoteFocus){'remote-focus'}else{'offscreen'}
 $lab=$null
@@ -151,6 +155,7 @@ function Start-Stage([string]$stage){
     $script:responses=Join-Path $run "$stage.control.jsonl"
     $env:MEITOU_LOG_NAME="farm-offscreen-$stage.log"
     $env:LEB052_HOLY_FARM_MODE=$stageName
+    $env:LEB052_HOLY_FARM_NAV_DIAG=if($DiagnoseKnownRoadStall){'1'}else{''}
     $env:LEB052_HOLY_FARM_WAIT_RAIN=if($WaitForNativeRain){'1'}else{''}
     $env:LEB052_HOLY_FARM_NATIVE_FOCUS=if($NativeFocusQueue){'1'}else{''}
     $arg=@('--no-gpu','--action-log','off','--control-port',"$Port",
@@ -217,7 +222,7 @@ function Close-Clean([string]$stage){
     $script:tcp.Dispose();$script:tcp=$null;$script:proc=$null
 }
 $oldEnv=@{}
-$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN'
+$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN','LEB052_HOLY_FARM_NAV_DIAG'
 foreach($key in $envKeys){$oldEnv[$key]=[Environment]::GetEnvironmentVariable($key)}
 $script:seq=0;$script:proc=$null;$script:tcp=$null
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeHolyFarmOffscreen052')
@@ -244,6 +249,7 @@ try {
     $armed=Log "${prefix}ARM "
     $reached=0
     $routeRetried=$false
+    $routeDiagnosticStopped=$false
     $routeFailed=$false
     $routeEvidence=[Collections.Generic.List[object]]::new()
     $allEnded="${prefix}(?:BASELINE|END) "
@@ -289,7 +295,16 @@ try {
         foreach($waypoint in $route){
             if(Log $allEnded){break}
             $leg=Watch-Leg $waypoint 22 'initial'
-            if($leg.arrived){$reached++;$lastWaypoint=$waypoint;continue}
+            if($leg.arrived){
+                $reached++
+                $lastWaypoint=$waypoint
+                if($DiagnoseKnownRoadStall -and $waypoint -ceq '-33754 -27719'){
+                    $routeDiagnosticStopped=$true
+                    for($q=0;$q -lt 9 -and !(Log 'HOLY_FARM052_ROAD_NAV_END ');$q++){Advance 300}
+                    break
+                }
+                continue
+            }
             if(Log $allEnded){break}
             $tail=@($leg.frames|Select-Object -Last 6)
             $stalled=$false
@@ -388,7 +403,10 @@ try {
     $result.routeRetryApproved=[bool]$RetryKnownRoadStall
     $result.routeRetried=$routeRetried
     $result.routeEvidence=$routeEvidence.ToArray()
-    $result.stage=if(!$armed){'active-arm-not-witnessed'}elseif($routeFailed){'route-blocked-before-native-absence'}
+    if($DiagnoseKnownRoadStall){
+        $result.roadDiagnostic=@(Select-String -LiteralPath $script:out -Pattern ('HOLY_FARM052_ROAD_NAV_END (?<j>\{.+\})$')|ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json})
+    }
+    $result.stage=if($routeDiagnosticStopped){'native-road-planning-only-before-bottleneck'}elseif(!$armed){'active-arm-not-witnessed'}elseif($routeFailed){'route-blocked-before-native-absence'}
         elseif(!$result.fullAbsenceBaseline){'native-absence-not-witnessed'}
         elseif($RemoteFocus -and (Log "${prefix}WET_TIMEOUT ")){'native-wetness-timeout-after-absence'}
         elseif($RemoteFocus -and (Log "${prefix}RESULT ")){'remote-active-and-release-evaluated'}
