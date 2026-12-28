@@ -78,7 +78,7 @@ $dll=LabPath $ObserverDll
 $ids=@{}
 if($CohortOnly){
     if($InputPackage -or $AutonomyPackage){throw 'CohortOnly accepts no input or Autonomy package.'}
-    GameHash $dll '341B183CCF20B733398206C8BA15AAD297947678F4A41A06C33E1388A1AE8A0E'
+    GameHash $dll '00327C3CBDA73BB1A900FC2E51C3FCD0ABA29EE26F224E1BEDDCB9C1606236A9'
     GameHash $manifest '1FB143DA60FA1F7EA220BE8377E9B0189BC0D9F7B3CA191418C076A1675F929B'
 }else{
     if(!$InputPackage -or !$AutonomyPackage){throw 'Paid scenarios require both InputPackage and AutonomyPackage.'}
@@ -180,6 +180,7 @@ function Start-Stage($stage){
     if(@(Listen).Count){throw "D QA loopback port $Port already in use; no other processes are touched."}
     $script:current=$stage
     $env:KENSHI_PATH=$stage.Game;$env:MEITOU_DATA_DIR=$stage.Profile;$env:MEITOU_LOG_NAME="flour-$($stage.Name).log"
+    $env:LEB052_FLOUR_CENSUS_ONLY=if($CohortOnly){"exact-cold-cohort"}else{$null}
     $env:LEB052_FLOUR_INPUT_OPT='QA-FLOUR-PAID-WHEAT10'
     $env:LEB052_FLOUR_INPUT_PHASE=if($stage.Name -ceq 'seed'){'seed'}else{'warm'}
     $env:LEB052_FLOUR_OBSERVE=if($stage.Name -ceq 'seed'){$null}else{$stage.Name}
@@ -273,7 +274,7 @@ function Clean-Exit {
     if(!$script:owned.WaitForExit(30000) -or $script:owned.ExitCode -ne 0){throw 'Exact isolated test did not exit cleanly.'}
     $script:tcp.Dispose();$script:tcp=$null;$script:owned=$null
 }
-$keys=@('KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_CIVIC_LAB_ROOT','LEB052_FLOUR_OBSERVE','LEB052_FLOUR_INPUT_PHASE',
+$keys=@('KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_FLOUR_CENSUS_ONLY','LEB052_CIVIC_LAB_ROOT','LEB052_FLOUR_OBSERVE','LEB052_FLOUR_INPUT_PHASE',
    'LEB052_FLOUR_INPUT_OPT','LEB052_FLOUR_INPUT_FED','LEB052_FLOUR_INPUT_EMPTY','LEB052_FLOUR_INPUT_SEED_SHA256','LEB052_FLOUR_INPUT_BUY_PLAN')
 $old=@{};foreach($k in $keys){$old[$k]=[Environment]::GetEnvironmentVariable($k)}
 $lock=[Threading.Mutex]::new($false,'Local\KenshiLEBDFlour052Exclusive')
@@ -333,9 +334,8 @@ try{
         if(!(Same $seedBase (Tree $case.Slot -Hashes))){throw 'Observer-only cold copy differs from exact archived seed.'}
         if($PrepareOnly){"PREPARED observer-only D cohort copy; no executable launched: $($case.Run)";return}
         Start-Stage $case
-        $escaped=[regex]::Escape($fed);$twin=[regex]::Escape($empty)
-        $null=Wait-Mark "FLOUR_OBS052_EMPTY .*fed=$escaped empty=$twin raw=0/0 output=0/0 claims=0/0" 12
-        $pattern="FLOUR_OBS052_COHORT tick=\d+ station=$escaped .*writes=False"
+        $escaped=[regex]::Escape($fed)
+        $pattern="FLOUR_OBS052_COHORT tick=\d+ station=$escaped .*censusOnly=True .*writes=False"
         for($step=0;$step -le 15;$step++){
             $census=@(Select-String -LiteralPath $script:out -Pattern $pattern)
             if($census.Count -ge $CohortReports){break}

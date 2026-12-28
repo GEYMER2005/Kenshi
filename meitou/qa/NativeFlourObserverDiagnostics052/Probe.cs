@@ -28,7 +28,8 @@ public sealed class NativeFlourObserver052 : IMod
     public void Initialize(ModContext ctx)
     {
         var mode=Environment.GetEnvironmentVariable("LEB052_FLOUR_OBSERVE");
-        if(mode is not ("control" or "active")||
+        var censusOnly=Environment.GetEnvironmentVariable("LEB052_FLOUR_CENSUS_ONLY")=="exact-cold-cohort";
+        if(mode is not ("control" or "active")||(censusOnly&&mode!="control")||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} raw||!Path.IsPathFullyQualified(raw)||
            Environment.GetEnvironmentVariable("LEB052_FLOUR_INPUT_FED") is not {} fed||!Id(fed)||
            Environment.GetEnvironmentVariable("LEB052_FLOUR_INPUT_EMPTY") is not {} empty||!Id(empty)||fed==empty)return;
@@ -43,13 +44,13 @@ public sealed class NativeFlourObserver052 : IMod
                !Path.GetFileName(parent).StartsWith("Flour052-Run-",StringComparison.Ordinal)||
                !Plain(Lab)||!Plain(parent)||!Plain(profile)||!Plain(saveRoot)||!Plain(save)||
                !File.Exists(quick)||(File.GetAttributes(quick)&FileAttributes.ReparsePoint)!=0)return;
-            ctx.AddSystem("leb-native-flour-observer-052",_=>new Probe(ctx.Log,mode,save,fed,empty),SystemAnchor.End);
+            ctx.AddSystem("leb-native-flour-observer-052",_=>new Probe(ctx.Log,mode,save,fed,empty,censusOnly),SystemAnchor.End);
         }
         catch(Exception e)when(e is IOException or ArgumentException or UnauthorizedAccessException)
         {ctx.Log("FLOUR_OBS052_REFUSED exact independent QA profile unavailable");}
     }
 
-    sealed class Probe(Action<string> log,string mode,string save,string fedId,string emptyId):ITickSystem,IWorldReady
+    sealed class Probe(Action<string> log,string mode,string save,string fedId,string emptyId,bool censusOnly):ITickSystem,IWorldReady
     {
         bool enabled, terminal;
         long deadline,next,nextSample,emptyTick,fedTick,jobTick,outputTick,workSamples,eligibleSamples;
@@ -111,7 +112,7 @@ public sealed class NativeFlourObserver052 : IMod
         }
 
         long nextCensus;
-        void Census(World w,int owner,BuildSite site)
+        void Census(World w,int owner,BuildSite site,string view)
         {
             if(w.Tick<nextCensus)return;
             nextCensus=w.Tick+3000;
@@ -123,7 +124,7 @@ public sealed class NativeFlourObserver052 : IMod
             const Reject spatial=Reject.Zone|Reject.Distance|Reject.Height|Reject.Interior;
             var counts=string.Join(",",Enum.GetValues<Reject>().Where(x=>x!=Reject.None)
                 .Select(x=>$"{x}:{rows.Count(r=>(r.R&x)!=0)}"));
-            log(FormattableString.Invariant($"FLOUR_OBS052_COHORT tick={w.Tick} station={site.Id} owner={owner} x={site.Position.X:F2} y={site.Position.Y:F2} z={site.Position.Z:F2} factionLivingWithin1500={rows.Length} exact={rows.Count(x=>x.R==Reject.None)} onlySpatial={rows.Count(x=>(x.R&~spatial)==0)} rejectCounts={counts} writes=False"));
+            log(FormattableString.Invariant($"FLOUR_OBS052_COHORT tick={w.Tick} station={site.Id} owner={owner} nativeMachineView={view} censusOnly={censusOnly} x={site.Position.X:F2} y={site.Position.Y:F2} z={site.Position.Z:F2} factionLivingWithin1500={rows.Length} exact={rows.Count(x=>x.R==Reject.None)} onlySpatial={rows.Count(x=>(x.R&~spatial)==0)} rejectCounts={counts} writes=False"));
             foreach(var x in rows.Take(5).Concat(rows.Where(x=>(x.R&~spatial)==0).Take(5)).Distinct())
             {
                 var npc=c.Cold(x.I)!;
@@ -147,6 +148,13 @@ public sealed class NativeFlourObserver052 : IMod
             var b=w.Buildings.Find(emptyId);
             var fed=w.Machines.Find(fedId);
             var empty=w.Machines.Find(emptyId);
+            if(censusOnly)
+            {
+                if(owner!=w.Player.Faction&&Site(w,a,fedId,town.Index,owner)&&
+                   Site(w,b,emptyId,town.Index,owner)&&a!.Zone==b!.Zone&&!ReferenceEquals(a,b))
+                    Census(w,owner,a,fed is null||empty is null?"absent":Recipe(fed)&&Recipe(empty)?"exact":"unverified");
+                return;
+            }
             if(owner==w.Player.Faction||!Site(w,a,fedId,town.Index,owner)||!Site(w,b,emptyId,town.Index,owner)||
                a!.Zone!=b!.Zone||ReferenceEquals(a,b)||!Recipe(fed)||!Recipe(empty)||ReferenceEquals(fed,empty))
             {if(emptyTick!=0)End("registered exact pair lost, changed, or not natively powered",w.Tick);return;}
@@ -176,7 +184,7 @@ public sealed class NativeFlourObserver052 : IMod
                blankProduct.Count!=0||blankProduct.Progress!=0||blankJobs!=0||empty.Operators!=0||
                armJobs>1||fed.Operators>1)
             {End("inventory, output, or claim invariant broke",w.Tick);return;}
-            if(mode=="control")Census(w,owner,a);
+
             if(emptyTick==0)
             {
                 if(raw!=0||armJobs!=0||fed.Operators!=0||product.Count!=0||product.Progress!=0)

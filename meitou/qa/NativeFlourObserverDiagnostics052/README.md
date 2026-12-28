@@ -3,7 +3,7 @@
 Replace the existing FlourObserver package, do not co-load both observers.
 Same ID, assembly, guard, modes and terminal assertions. Disabled control still
 requires eligible workers sampled after ten paid units were observed. This
-variant also logs an early census when the exact registered pair first exists
+variant with LEB052_FLOUR_CENSUS_ONLY=exact-cold-cohort logs a census when the exact registered pair first exists
 (without paying or filling it), then at most every 3000 ticks. Only control
 emits the new census. No game state is written.
 
