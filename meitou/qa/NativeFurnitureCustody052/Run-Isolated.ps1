@@ -124,7 +124,7 @@ try {
     try{Ask 'quit'}catch{if(!$p.WaitForExit(1500)){throw}}
     if(!$p.WaitForExit(12000) -or $p.ExitCode -ne 0){throw 'Cold client did not exit cleanly.'}
     $ownerRegex='owner=(\d+) units=[1-9]\d* entries=[1-9]\d* cactusRum='
-    $tail=' layoutAttested=(?:True|False) shopReferences=0 exactNativeContainerJson=True\s*$'
+    $tail=' layoutAttested=True shopReferences=0 exactNativeContainerJson=True\s*$'
     $target=@($marks|Where-Object Line -CMatch ('FURNITURE052_EXACT role=target parent=31-Newwworld-INGAME fixture=(?:43\.11:)?31-Newwworld-INGAME/3 record=\S+ '+$ownerRegex+'[1-9]\d*'+$tail))
     $control=@($marks|Where-Object Line -CMatch ('FURNITURE052_EXACT role=control parent=29-Newwworld-INGAME fixture=(?:43\.11:)?29-Newwworld-INGAME/3 record=\S+ '+$ownerRegex+'\d+'+$tail))
     if($ends.Count -ne 1 -or $ends[0].Line -cnotmatch 'FURNITURE052_END pass=True town=155-rebirth-INGAME twoDisjointNativeGrids=True exactDiskVariantsAndQuantities=True writes=False custodyAuthorized=False\s*$'){

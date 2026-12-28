@@ -68,3 +68,17 @@ The runner issues only pause, bounded time steps, and quit; it does not move
 the observer or access items, trade, or save. It requires a clean exit and
 both exact same-owner witness lines plus the terminal PASS before writing
 `PASS.json` outside the slot. Logs remain in the isolated run directory.
+
+### Coordinate frames in the native 0.52.0 save
+
+`ZoneSave.WriteVisited` uses `SaveZoneBuilder.FromLevel`/`Complete`.
+`SaveZoneBuilder.LevelEntries.Entry` copies the authored
+`GameInstance.Position` unchanged into the disk `FcsInstance`.
+Separately, `WorldLevelData.PlaceOnGround` and `PlacementHeights.StandOnGround`
+resolve gameplay height against terrain plus the authored height policy;
+`BuildingPlacements.Resolve` uses the resolved `WorldY` (or its terrain plus
+placement-Y fallback). These Y fields are therefore not interchangeable.
+The exact ID, record, owner, zone and X/Z bind the disk parent; then this QA
+requires the unique native child record and validates the live fixture against
+that child in full resolved world XYZ (maximum 1 unit). The disk/authored
+parent Y values remain visible in the diagnostic, not compared as elevations.

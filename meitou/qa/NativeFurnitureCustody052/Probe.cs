@@ -41,6 +41,7 @@ public sealed class NativeFurnitureCustody052 : IMod
 
     private static bool Plain(string p)=>Directory.Exists(p)&&(File.GetAttributes(p)&FileAttributes.ReparsePoint)==0;
     private static bool OrdinaryFile(string p)=>File.Exists(p)&&(File.GetAttributes(p)&FileAttributes.ReparsePoint)==0;
+    private static bool Finite(Vector3 v)=>float.IsFinite(v.X)&&float.IsFinite(v.Y)&&float.IsFinite(v.Z);
     private static bool Local(World w)=>w.Settings.Server is null&&w.Players.Seats.Count==1;
 
     private sealed record Payload(string[] Canonical,int Units,int Rum);
@@ -96,17 +97,19 @@ public sealed class NativeFurnitureCustody052 : IMod
                 bool destroyed=w.Fixtures.IsDestroyed(home);
                 int buildingOwner=pd.LevelOwnerOf(home,owner);
                 Vector3 delta=home.Position-expected.Position;
-                float distanceSquared=delta.LengthSquared();
+                // SaveZoneBuilder copies authored GameInstance.Position; PlacementHeights resolves world Y separately.
+                // Compare exact horizontal native placement; authenticate actual world Y with the live layout child below.
+                bool exactXZ=delta.X==0&&delta.Z==0&&Finite(home.Position)&&Finite(expected.Position);
                 var homeZone=WorldLayout.ZoneOf(home.Position.X,home.Position.Z);
                 var diskZone=WorldLayout.ZoneOf(expected.Position.X,expected.Position.Z);
                 bool? active=w.ActiveZones?.Contains(homeZone);
                 bool? loaded=w.LoadedZones?.Contains(homeZone);
                 bool? requested=w.RequestedZones?.Contains(homeZone);
                 var state=FormattableString.Invariant(
-                    $"parent={expected.BaseId} key={home.Key} runtimeKey={home.RuntimeKey} destroyed={destroyed} townOwner={owner} buildingOwner={buildingOwner} diskPos={expected.Position.X:R},{expected.Position.Y:R},{expected.Position.Z:R} authoredPos={home.Position.X:R},{home.Position.Y:R},{home.Position.Z:R} delta={delta.X:R},{delta.Y:R},{delta.Z:R} distSq={distanceSquared:R} maxDistSq=324 diskZone={diskZone} homeZone={homeZone} active={active?.ToString()??"null"} loaded={loaded?.ToString()??"null"} requested={requested?.ToString()??"null"}");
+                    $"parent={expected.BaseId} key={home.Key} runtimeKey={home.RuntimeKey} destroyed={destroyed} townOwner={owner} buildingOwner={buildingOwner} diskPos={expected.Position.X:R},{expected.Position.Y:R},{expected.Position.Z:R} authoredPos={home.Position.X:R},{home.Position.Y:R},{home.Position.Z:R} delta={delta.X:R},{delta.Y:R},{delta.Z:R} exactXZ={exactXZ} diskYFrame=authoredPlacement diskZone={diskZone} homeZone={homeZone} active={active?.ToString()??"null"} loaded={loaded?.ToString()??"null"} requested={requested?.ToString()??"null"}");
                 if(reportedParentChecks.Add(state)||w.Tick>=6200)
                     log($"FURNITURE052_PARENT_CHECK tick={w.Tick} "+state);
-                if(destroyed||buildingOwner!=owner||distanceSquared>18*18||active!=true)
+                if(destroyed||buildingOwner!=owner||!exactXZ||homeZone!=diskZone||active!=true)
                     parentFailure??=$"wrong/deactivated authored parent {expected.BaseId}: "+state;
             }
             if(parentFailure is not null)
@@ -129,8 +132,19 @@ public sealed class NativeFurnitureCustody052 : IMod
                 if(fixture.Owner!=owner)
                 {End($"pass=False {fixture.Id} live fixture owner differs from town");return;}
                 var children=home.LayoutBuildings.Where(x=>fixtureIds.Contains(x.Id)).Take(2).ToArray();
-                if(children.Length>1||(children.Length==1&&children[0].RecordId!=fixture.RecordId))
-                {End($"pass=False {fixture.Id} authored child record mismatch");return;}
+                if(children.Length!=1)
+                {if(w.Tick>=6200)End($"pass=False {fixture.Id} exact resolved layout child unavailable count={children.Length}");return;}
+                var child=children[0];
+                // TownBuildingContents uses BuildingLayouts.Place with resolved world XYZ.
+                // Runtime inventory must belong to that same world-space piece, not an alias at another height.
+                float worldDistance=Vector3.Distance(fixture.Position,child.Position);
+                if(child.RecordId!=fixture.RecordId||!Finite(child.Position)||!Finite(fixture.Position)||
+                   worldDistance>1f||WorldLayout.ZoneOf(child.Position.X,child.Position.Z)!=WorldLayout.ZoneOf(home.Position.X,home.Position.Z))
+                {
+                    if(w.Tick>=6200)End(FormattableString.Invariant(
+                        $"pass=False {fixture.Id} resolved child world placement differs record={fixture.RecordId}/{child.RecordId} livePos={fixture.Position.X:R},{fixture.Position.Y:R},{fixture.Position.Z:R} childPos={child.Position.X:R},{child.Position.Y:R},{child.Position.Z:R} worldDistance={worldDistance:R}"));
+                    return;
+                }
                 // Every native shop available to the simulation is inspected, not just
                 // the one nearest this home. No open-trade request or inventory movement.
                 foreach(var squad in w.Squads.All)
@@ -157,7 +171,7 @@ public sealed class NativeFurnitureCustody052 : IMod
                     if(w.Tick>=6200)End($"pass=False same fixture disk/runtime variants or quantities differ: {fixture.Id}");
                     return;
                 }
-                witnesses.Add(new(fixture.Id,fixture.RecordId,fixture.Owner,live,grid,children.Length==1));
+                witnesses.Add(new(fixture.Id,fixture.RecordId,fixture.Owner,live,grid,true));
             }
             if(witnesses.Count!=2||ReferenceEquals(witnesses[0].Grid,witnesses[1].Grid)||
                witnesses[0].FixtureId==witnesses[1].FixtureId||
