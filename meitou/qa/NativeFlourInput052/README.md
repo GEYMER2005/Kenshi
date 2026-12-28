@@ -91,3 +91,17 @@ an untouched twin. If ordinary player movement fails one segment, it reports
 the exact actual XYZ and stops; there is no teleport, placement of goods,
 command to an NPC, retrying native commerce, or silent movement fallback.
 Keep all D test evidence outside normal gameplay.
+
+### Native purchase diagnostic
+
+`FLOUR_INPUT052_BUY_QUOTE`, `FLOUR_INPUT052_BUY_CALLBACK` and
+`FLOUR_INPUT052_BUY_SETTLE` report the exact requested amount/window quote,
+actual native callback kind/quantity/cost and delivery flags, physical
+shelf and split buyer variant before/after, and both native purses. The
+window purse fields are diagnostic; they are not substitutes for the
+strict physical shelf, pack and seller/buyer purse reconciliation. Native
+0.52's trade puts as much as fits, may recompute a smaller price, removes
+that actual amount from the building shop stock, debits/pays, and only then
+reports the callback. A partial reported sale is not deferred settlement:
+the probe stops and never makes a second attempt, overrides stack data, or
+tops up the buyer. It waits only boundedly for an observable native holder.

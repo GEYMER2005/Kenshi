@@ -238,18 +238,29 @@ public sealed class NativeFlourInput052 : IMod
     {
         bool enabled,terminal,ready;
         int stage,receipts,sellerSquad,credited,pending,puts;
-        long next,stageTick,initialMoney,originalSeller,shelf,quoted,postBuyMoney,postBuySeller;
+        long next,stageTick,initialMoney,originalSeller,shelf,quoted,quotedUnit,quotedWindowBuyer,quotedWindowSeller,postBuyMoney,postBuySeller;
+        int rawCallbacks;
         string? variant,pack;
         CharacterId carrier=CharacterId.None,seller=CharacterId.None;
         TradeSale? receipt;
         public void Ready(World w,bool fromSave)=>enabled=fromSave&&Local(w)&&string.Equals(w.Start.SaveFolder,save,StringComparison.OrdinalIgnoreCase);
         public void Traded(World w,in TradeSale sale)
         {
-            if(enabled&&!terminal&&stage==1&&sale.Kind==TradeSaleKind.WindowBuy&&!sale.Buyback&&sale.Delivered&&
-               sale.Buyer.Character==carrier&&sale.Seller.Character==seller&&sale.Record==Wheat)
+            if(!enabled||terminal||stage!=1||sale.Buyer.Character!=carrier||sale.Seller.Character!=seller||sale.Record!=Wheat)return;
+            rawCallbacks++;
+            log("FLOUR_INPUT052_BUY_CALLBACK "+JsonSerializer.Serialize(new{tick=w.Tick,receiptTick=sale.Tick,
+                kind=sale.Kind.ToString(),sale.Units,sale.Price,actualUnit=sale.Units>0?(decimal?)sale.Price/sale.Units:null,
+                sale.Delivered,sale.Buyback,buyer=sale.Buyer.Character.ToString(),seller=sale.Seller.Character.ToString(),
+                quotedUnit,quotedTotal=quoted,buyerAtCallback=w.Player.Money,rawCallbacks}));
+            if(sale.Kind==TradeSaleKind.WindowBuy&&!sale.Buyback&&sale.Delivered)
             {receipts++;receipt=sale;}
         }
         void End(string s){terminal=true;log("FLOUR_INPUT052_END "+s);}
+        static string Digest(string s)=>Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(s)));
+        static object ItemNote(ItemInstance x)=>new{x.Record,x.Quantity,x.Section,x.X,x.Y,x.Quality,x.StackLimit,x.Width,x.Height,
+            x.Charges,x.MaxCharges,chargeBar=x.ChargeFraction is not null,stolen=x.StolenFrom,mark=x.Mark.ToString(),
+            plain=PlainWheat(x),variant=Digest(Finger(x)),canonical=JsonSerializer.Deserialize<JsonElement>(Finger(x))};
+        static object Rows(Inventory grid)=>Grain(grid).Select(ItemNote).ToArray();
         long? SellerWallet(World w)
         {
             var a=w.Squads.All.Where(s=>s.Id==sellerSquad&&VendorAlias(s.Shop?.Building)).Take(2).ToArray();
@@ -312,19 +323,45 @@ public sealed class NativeFlourInput052 : IMod
                    !x.Stolen&&x.UnitPrice>0&&x.UnitPrice<=MaxEach).Take(2).ToArray();
                 if(offers is not [{ } row]||w.Player.Money<row.UnitPrice*Units){End("pass=False exact native quote exceeds authorization/cats");return;}
                 variant=Finger(original);shelf=original.Quantity;initialMoney=w.Player.Money;originalSeller=shop.Money;
-                quoted=row.UnitPrice*Units;stage=1;stageTick=w.Tick;
+                quotedUnit=row.UnitPrice;quoted=quotedUnit*Units;quotedWindowBuyer=view.PlayerMoney;quotedWindowSeller=view.ShopMoney;
+                stage=1;stageTick=w.Tick;
+                log("FLOUR_INPUT052_BUY_QUOTE "+JsonSerializer.Serialize(new{tick=w.Tick,requested=Units,
+                    token=row.Token.ToString(),rowQty=row.Quantity,rowQuality=row.Quality,quotedUnit,quotedTotal=quoted,
+                    physicalShelf=shelf,shelfRows=Rows(stock.Stock),buyerMoney=initialMoney,sellerSquadMoney=originalSeller,
+                    windowBuyer=quotedWindowBuyer,windowSeller=quotedWindowSeller,carrierRows=Rows(bag),packDigest=Digest(pack!)}));
                 w.Commands.Enqueue(new BuyItem(row.Token,Units){Tick=w.Tick+1,Into=carrier});
                 return;
             }
             if(stage==1)
             {
-                if(receipt is not {} sale)return;
+                if(receipt is not {} sale)
+                {
+                    if(rawCallbacks!=0){End("pass=False native callback did not authorize a delivered non-buyback WindowBuy noRetry=True");}
+                    return;
+                }
                 var vendors=w.Squads.All.Where(s=>s.Id==sellerSquad&&s.Leader==seller&&VendorAlias(s.Shop?.Building)).Take(2).ToArray();
                 if(vendors is not [{ } v]||v.Shop is not {} shop)return;
-                if(receipts!=1||sale.Units!=Units||sale.Price!=quoted||initialMoney-w.Player.Money!=quoted||v.Money-originalSeller!=quoted||
-                   Grain(shop.Stock).Sum(x=>(long)x.Quantity)!=shelf-Units||goods.Sum(x=>(long)x.Quantity)!=Units||
-                   goods.Any(x=>!PlainWheat(x)||Finger(x)!=variant))
-                {End("pass=False actual 10-unit receipt seller stock, two purses or exact native items did not reconcile");return;}
+                var window=w.SystemOf<TradeSystem>()?.PublishTrade(w,w.Players.Seats[0]);
+                bool sameWindow=window is not null&&window.Trader==seller&&window.Customer==carrier;
+                long afterShelf=Grain(shop.Stock).Sum(x=>(long)x.Quantity);
+                long afterBag=goods.Sum(x=>(long)x.Quantity);
+                bool exactReceipt=receipts==1&&rawCallbacks==1&&sale.Units==Units&&sale.Price==quoted;
+                bool exactBuyer=initialMoney-w.Player.Money==quoted;
+                bool exactSeller=v.Money-originalSeller==quoted;
+                bool exactStock=shelf-afterShelf==Units, exactPack=afterBag==Units;
+                bool exactVariant=goods.All(x=>PlainWheat(x)&&Finger(x)==variant);
+                log("FLOUR_INPUT052_BUY_SETTLE "+JsonSerializer.Serialize(new{tick=w.Tick,receiptTick=sale.Tick,
+                    receiptKind=sale.Kind.ToString(),sale.Units,sale.Price,quotedUnit,quotedTotal=quoted,receipts,rawCallbacks,
+                    shelfBefore=shelf,shelfAfter=afterShelf,shelfRows=Rows(shop.Stock),buyerPackQty=afterBag,
+                    buyerPackStacks=goods.Length,buyerPackRows=Rows(bag),unchangedOtherPack=Pack(bag)==pack,
+                    buyerBefore=initialMoney,buyerAfter=w.Player.Money,sellerBefore=originalSeller,sellerAfter=v.Money,
+                    windowBuyerBefore=quotedWindowBuyer,windowSellerBefore=quotedWindowSeller,
+                    windowBuyerAfter=sameWindow?(long?)window!.PlayerMoney:null,windowSellerAfter=sameWindow?(long?)window!.ShopMoney:null,
+                    exactReceipt,exactBuyer,exactSeller,exactStock,exactPack,exactVariant,noRetry=true}));
+                // The native Buy applies inventory and both selected purse effects before ReportDeal.
+                // A delivered short/altered result is not pending settlement and is never retried.
+                if(!exactReceipt||!exactBuyer||!exactSeller||!exactStock||!exactPack||!exactVariant)
+                {End($"pass=False purchase not reconciled receipt={exactReceipt} buyer={exactBuyer} seller={exactSeller} shelf={exactStock} pack={exactPack} variant={exactVariant} noRetry=True");return;}
                 if(goods.Any(x=>!bag.Items.Contains(x))||(!multi&&goods.Length!=1))
                 {End($"pass=False actual paid wheat occupied {goods.Length} stacks or inaccessible section; preserve bought cargo, no retry");return;}
                 postBuyMoney=w.Player.Money;postBuySeller=v.Money;
