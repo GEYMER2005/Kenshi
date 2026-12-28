@@ -25,7 +25,7 @@ public sealed partial class NativeHolyFarm052 : IMod
     public void Initialize(ModContext ctx)
     {
         if(Environment.GetEnvironmentVariable("LEB052_HOLY_FARM_MODE") is not {} mode ||
-           mode is not ("fresh" or "copy" or "cold-archive") ||
+           mode is not ("fresh" or "copy" or "cold-archive" or "offscreen") ||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} raw ||
            !Path.IsPathFullyQualified(raw))return;
         try
@@ -51,6 +51,11 @@ public sealed partial class NativeHolyFarm052 : IMod
                     System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int expected)
                     ||expected is <1 or >4096)return;
                 ctx.AddSystem("leb-native-holy-farm-cold-052",_=>new ColdArchive(ctx.Log,slot,expected),SystemAnchor.End);
+                return;
+            }
+            if(mode=="offscreen")
+            {
+                ctx.AddSystem("leb-native-holy-farm-offscreen-052",_=>new Offscreen(ctx.Log),SystemAnchor.End);
                 return;
             }
             ctx.AddSystem("leb-native-holy-farm-observe-052",_=>new Probe(ctx.Log,mode,slot),SystemAnchor.End);

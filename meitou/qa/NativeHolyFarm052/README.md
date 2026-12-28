@@ -122,3 +122,40 @@ all false, record same exact output baseline at the offscreen transition and
 observe a native increment while absent, not after returning. An unresolved
 or absent live machine is unknown, not zero output and not permission to
 rehydrate. This phase tests no labor compensation or wheat delivery.
+
+### Optional staffed offscreen lane (read-only, same world)
+
+Stage only this rebuilt mod in the isolated QA shell and use a new
+`Kenshi-HolyFarm052-Run-*/profile` with `LEB052_HOLY_FARM_MODE=offscreen`
+and a fresh game. The existing fresh/copy/cold behavior is unchanged.
+The ordinary fresh wrapper has its own near-only witness protocol; this
+phase uses a separately operated launch with the same trusted QA setup.
+
+Use the prior transparent exterior positioning only before qualification.
+Wait for `HOLY_FARM052_OFFSCREEN_ARM`: exact active/loaded/requested
+central field, same registered native machine and same awake native
+`AutoLabouringMines` worker(s) across two frames with actual Wheatstraw
+and harvested count increasing. Only then leave on foot using normal
+player `order move X Z` to confirmed walkable waypoints; no teleport,
+NPC orders, camera-only proof, forced unload or setting change.
+Do not start a parallel production clock or introduce cargo/irrigation.
+
+`BASELINE` starts the absence window only when all three zone flags are
+false and the actual sole observer is more than 1500 units from the
+exact field. The positive result requires sampled continuous absence and
+a physical increment wholly inside it, plus overlapping original live
+worker identity, exact operating task and contemporaneous harvested
+progress. Physical increment without those is labeled as such separately.
+Live and archived platoon state is reported; archived membership is
+attested individually only when a lasting ID already exists. The probe
+never assigns one. A missing/replaced field/machine, changed native
+setting, discontinuous player movement, frame gap or reentry after the
+absence baseline closes the attempt. The movement rate guard detects
+large discontinuities, not every possible small teleport: only use
+normal native player walking and preserve the operator command log.
+
+The observer has no save writes, no machine hydration and no native work
+invocations. After 16,000 continuous fully-absent ticks without physical
+increment it reports that bounded observation; failure to get full
+unload is distinct. Results do not imply payroll, delivery, global
+impossibility or the ability to continue staffed work after actors archive.
