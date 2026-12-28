@@ -117,3 +117,12 @@ try{
     }
 }
 'PASS: exact Holy Farm native boot is exclusive; source and target removed before process creation, and inherited settings restored.'
+
+
+$anchorsPkg="$root\TownCustody052-Package-20261229-004008841\LEBTownProducerCustody052QA"
+Expect 'HolyContactAnchors requires HolyPrequalify*' @{Package=$anchorsPkg;PrepareOnly=$true;HolyContactAnchors=$true}
+Expect 'Exact D QA hash mismatch*' @{Package=$anchorsPkg;PrepareOnly=$true;HolyPrequalify=$true}
+Expect 'Exact D QA hash mismatch*' @{Package=$holyPkg;PrepareOnly=$true;HolyPrequalify=$true;HolyContactAnchors=$true}
+$out=& $run -Package $anchorsPkg -HolyPrequalify -HolyContactAnchors -PrepareOnly
+if($out -notlike '*PREPARED virgin D native observer*' -or $script:starts -ne 4 -or $script:leases -ne 4){throw 'Contact probe PrepareOnly acquired lease or process'}
+'PASS: prior and contact-based Holy observers have exclusive pinned packages'

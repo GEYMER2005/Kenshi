@@ -35,3 +35,6 @@ P(1,fit);P(0,fit with {Authority=false});P(0,fit with {Civilian=false});P(0,fit 
 P(0,fit with {Geometry=false});P(0,fit with {Stock=0});P(0,fit,fit with {Donor="another"});P(0,fit,fit with {Actor="another"});
 P(0,fit with {Sku=" "});P(0,fit with {Actor="bad\nidentity"});P(0,fit with {Donor=fit.Target});
 System.Console.WriteLine("PASS 11 pure prequalification cases; no delivery claims.");
+
+if(Prequalifier.Ambiguous([fit,fit with {Geometry=false,Donor="blocked"}])!=0||Prequalifier.Ambiguous([fit,fit with {Donor="standable"}])!=1)throw new System.Exception("Geometry rejection is not ambiguity.");
+System.Console.WriteLine("PASS explicit geometry versus ambiguity test.");

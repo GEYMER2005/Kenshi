@@ -231,12 +231,27 @@ public sealed class NativeTownProducerCustody052 : IMod
                 var cohortTable=w.Characters;
                 bool Surface(Vector3 q)=>MeshReady(w,q)&&w.Walkability.InteriorNear(q,4) is null&&
                     w.Walkability.IsOnSurface(q.X,q.Z,q.Y);
+                bool AnchorContact(Vector3 point,TownBuilding b)=>Surface(point)&&Vector3.Distance(point,b.Position)<=45&&
+                    MathF.Abs(point.Y-b.Position.Y)<=15&&string.Equals(w.Walkability.InteriorNear(point,1),
+                        w.Walkability.InteriorNear(b.Position,1),StringComparison.Ordinal);
+                Vector3[] Anchors(TownBuilding b,Vector3? actor=null)
+                {
+                    Vector2[] offsets=[new(0,0),new(12,0),new(-12,0),new(0,12),new(0,-12),
+                                       new(24,0),new(-24,0),new(0,24),new(0,-24)];
+                    var candidates=offsets.Select(o=>w.Walkability.FloorNear(b.Position.X+o.X,
+                        b.Position.Z+o.Y,b.Position.Y,8)).Where(p=>p.HasValue).Select(p=>p!.Value);
+                    if(actor is {} atContact)candidates=candidates.Prepend(atContact);
+                    return candidates.Where(p=>AnchorContact(p,b)).Distinct().Take(9).ToArray();
+                }
                 bool Route(Vector3 a,Vector3 b)
                 {
-                    if(!Surface(a)||!Surface(b)||Vector3.Distance(a,b)>2000)return false;
+                    if(Vector3.Distance(a,b)>2000)return false;
                     var path=w.Walkability.FindPath(a,b);
                     return path.Found&&!path.Unreachable&&!path.IsProvisional&&path.Points.Count>0&&Vector3.Distance(path.Points[^1],b)<=3;
                 }
+                var failures=new Dictionary<string,int>(StringComparer.Ordinal);
+                var geometryRows=new List<object>();
+                int pathChecks=0;
                 foreach(var who in residents)
                 {
                     if(!cohortTable.IsAlive(who)||!cohortTable.TryResolveNext(who,out var workerSlot)||
@@ -260,13 +275,39 @@ public sealed class NativeTownProducerCustody052 : IMod
                            src.Data.Id==demandMachine.Data.Id||src.Data.Function is not (1 or 2 or 4 or 5 or 10 or 13 or 26)||
                            !demand.Contains(outbox.Recipe.Item))continue;
                         if(choices.Count>=64){Note("PREQUALIFY_LIMIT",new{w.Tick,readOnly=true});return;}
-                        choices.Add(new(who.ToString(),key,b.Key,outbox.Recipe.Item,true,true,true,
-                            Route(work.Position,b.Position)&&Route(b.Position,work.Position),outbox.Count));
+                        // Use the actually operating worker's exact contact first, not the
+                        // authored building center as a presumed standable point.
+                        var workAnchors=Anchors(work,workerPosition);
+                        var donorAnchors=Anchors(b);
+                        bool forward=false,both=false;
+                        Vector3? to=null,from=null;
+                        foreach(var a in workAnchors)
+                        {
+                            foreach(var donorPoint in donorAnchors)
+                            {
+                                if(pathChecks>=96)break;
+                                pathChecks++;
+                                if(!Route(a,donorPoint))continue;
+                                forward=true;
+                                if(!Route(donorPoint,a))continue;
+                                both=true;from=a;to=donorPoint;break;
+                            }
+                            if(both||pathChecks>=96)break;
+                        }
+                        string status=both?"geometry-qualified":workAnchors.Length==0?"target-no-native-exterior-contact":
+                            donorAnchors.Length==0?"donor-no-native-exterior-contact":pathChecks>=96?"route-budget-exhausted":
+                            forward?"no-complete-return-path":"no-complete-forward-path";
+                        failures[status]=failures.GetValueOrDefault(status)+1;
+                        if(geometryRows.Count<16)geometryRows.Add(new {actor=who.ToString(),target=key,donor=b.Key,
+                            targetContacts=workAnchors.Length,donorContacts=donorAnchors.Length,status,
+                            from=from is {} f?new {f.X,f.Y,f.Z}:null,to=to is {} t?new {t.X,t.Y,t.Z}:null});
+                        choices.Add(new(who.ToString(),key,b.Key,outbox.Recipe.Item,true,true,true,both,outbox.Count));
                     }
                 }
-                var eligible=Prequalifier.Select(choices);
+                var eligible=pathChecks>=96?[]:Prequalifier.Select(choices);
                 Note("PREQUALIFY",new{w.Tick,town=townKey,owner=ownerKey,loadedSites=all.Length,
-                    liveRoster=residents.Length,observedMatches=choices.Count,unambiguous=eligible.Take(12),
+                    liveRoster=residents.Length,observedMatches=choices.Count,geometryQualified=choices.Count(x=>x.Geometry),
+                    ambiguous=Prequalifier.Ambiguous(choices),geometry=geometryRows,reasons=failures,unambiguous=eligible.Take(12),
                     readOnly=true,pickup=false,arrival=false,delivery=false});
                 return;
             }
