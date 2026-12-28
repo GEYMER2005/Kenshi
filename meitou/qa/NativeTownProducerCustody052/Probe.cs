@@ -236,12 +236,26 @@ public sealed class NativeTownProducerCustody052 : IMod
                     .Where(x=>currentSource?.Output is {} known&&x.work?.Output is {} output&&output.Recipe.Item==known.Recipe.Item)
                     .OrderBy(x=>Vector3.DistanceSquared(x.b.Position,target.Position)).Take(6)
                     .Select(x=>new{x.b.Key,x.work!.Data.Function,units=x.work.Output!.Count}).ToArray();
-                Note("DEMAND",new{w.Tick,gameHours=w.GameHours,town=townKey,
+                var workSites=groups.SelectMany(g=>g.Members.Select(id=>(g,id)))
+                    .Where(x=>table.IsAlive(x.id)&&table.TryResolveNext(x.id,out _))
+                    .Select(x=>{table.TryResolveNext(x.id,out int i);return(x.g,x.id,who:table.Cold(i));})
+                    .Where(x=>x.who?.Ai is {Step:TaskType.OperateMachinery or TaskType.OperateAutomaticMachinery}
+                              ||x.who?.Ai?.WorkOperate is not null)
+                    .OrderBy(x=>x.id.ToString(),StringComparer.Ordinal).Take(20)
+                    .Select(x=>new {actor=x.id.ToString(), squad=x.g.Id, template=x.g.TemplateId,
+                      record=x.who?.RecordId, nativeClass=x.who?.NpcClass.ToString(),
+                      step=x.who?.Ai?.Step.ToString(), goal=x.who?.Ai?.Goal?.Task.Type.ToString(),
+                      post=x.who?.Ai?.WorkPost?.Key, postRecord=x.who?.Ai?.WorkPost?.BuildingId,
+                      workplace=x.who?.Ai?.WorkBuilding?.Key, operated=x.who?.Ai?.WorkOperate?.Key,
+                      operatedRecord=x.who?.Ai?.WorkOperate?.BuildingId,
+                      collect=x.who?.Ai?.CollectFrom?.Key, fillTarget=x.who?.Ai?.FillTo?.Key,
+                      free=x.who is {Age:>=0.9f,SlaveState:0,SlaveOwner:<0,IsImprisoned:false},
+                      teamTown=x.g.Town, teamShop=x.g.Shop is not null}).ToArray();                Note("DEMAND",new{w.Tick,gameHours=w.GameHours,town=townKey,
                     fillOrder=fill, sourceFunction=currentSource?.Data.Function, targetFunction=currentTarget?.Data.Function,
                     sourceCapacity=currentSource?.Output?.Recipe.Capacity, operated=residents.Count(x=>x?.Ai?.WorkOperate?.Key==targetKey),
                     authoredMachineryGroups=rolePackages.Count(x=>x.roles.Contains(TaskType.OperateAutomaticMachinery)||x.roles.Contains(TaskType.OperateMachinery)),
                     activeRows=residents.GroupBy(x=>x?.Ai?.Step.ToString()??"-").OrderByDescending(x=>x.Count()).Take(12)
-                        .Select(x=>new{row=x.Key,n=x.Count()}), matching,readOnly=true});
+                        .Select(x=>new{row=x.Key,n=x.Count()}), matching,workSites,readOnly=true});
                 Note("CENSUS",new{w.Tick,gameHours=w.GameHours,town=townKey,owner=ownerKey,groups=groups.Length,
                     liveResidents=residents.Length,freeAdults=residents.Count(x=>x is {Age:>=0.9f,SlaveState:0,SlaveOwner:<0,IsImprisoned:false}),
                     plan92=residents.Count(x=>x?.Ai?.Step==TaskType.CollectOutputResource),
