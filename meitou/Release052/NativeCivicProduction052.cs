@@ -19,21 +19,39 @@ namespace LivingEconomyBridge.Meitou;
 // Experimental, exact QA-save opt-in. Assigns real native jobs to existing
 // civilian NPCs and loaded town processors only. Never starts plants, spawns
 // people/goods, pays wages, changes contracts, or advances work itself.
-internal sealed class NativeCivicProduction052(string save, IReadOnlySet<string> allowed, Action<string> log)
+internal sealed class NativeCivicProduction052(string save, IReadOnlySet<string> allowed, IReadOnlySet<string>? allowedSites, Action<string> log)
     : ITickSystem, IWorldReady
 {
-    internal sealed record Config(bool Enabled,string SaveFolder,string[] Towns);
+    internal sealed record Config(bool Enabled,string SaveFolder,string[] Towns,string[]? Sites=null);
     private static StringComparison Compare=>OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal;
-    private static string? ExactQaSave(string? raw)
+    private static string? ExactQaSave(string? raw,string modFolder)
     {
         if(string.IsNullOrWhiteSpace(raw)||!Path.IsPathFullyQualified(raw))return null;
         string path=Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
         var root=Path.TrimEndingDirectorySeparator(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
-        if(!path.StartsWith(root+Path.DirectorySeparatorChar,Compare)||!Path.GetFileName(path).StartsWith("Bridge-QA-",StringComparison.Ordinal))return null;
+        if(!Path.GetFileName(path).StartsWith("Bridge-QA-",StringComparison.Ordinal))return null;
+        if(!path.StartsWith(root+Path.DirectorySeparatorChar,Compare))
+        {
+            if(Environment.GetEnvironmentVariable("LEB052_CIVIC_LAB_ROOT") is not {} rawLab||
+               !Path.IsPathFullyQualified(rawLab)||!Path.IsPathFullyQualified(modFolder))return null;
+            var lab=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawLab));
+            var runs=lab;
+            var run=Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(path)));
+            var checkpoint=Path.Combine(lab,"checkpoint","test-file-fingerprints.json");
+            if(Path.GetFileName(lab)!="Kenshi-LEB-Test"||Path.GetFileName(path)!="Bridge-QA-FlourInput052"||run is null||
+               !Path.GetFileName(run).StartsWith("Flour052-Run-",StringComparison.Ordinal)||
+               !string.Equals(Path.GetDirectoryName(run),runs,Compare)||
+               !string.Equals(Path.GetDirectoryName(path),Path.Combine(run,"profile","save"),Compare)||
+               !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(modFolder)),Path.Combine(run,"game","mods","LivingEconomyBridge"),Compare)||
+               !File.Exists(checkpoint)||
+               new[]{lab,Path.GetDirectoryName(checkpoint)!,checkpoint}.Any(p=>(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0))return null;
+            root=runs;
+        }
         // Do not enroll an ordinary or shared save hidden behind a junction.
         for(string? p=path;!string.Equals(p,root,Compare);p=Path.GetDirectoryName(p))
             if(p is null||!Directory.Exists(p)||(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)return null;
-        return File.Exists(Path.Combine(path,"quick.save"))?path:null;
+        var file=Path.Combine(path,"quick.save");
+        return File.Exists(file)&&(File.GetAttributes(file)&FileAttributes.ReparsePoint)==0?path:null;
     }
 
     internal static void Register(ModContext context)
@@ -47,12 +65,17 @@ internal sealed class NativeCivicProduction052(string save, IReadOnlySet<string>
                 RespectRequiredConstructorParameters=true, UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow
             });
             if(c is null||!c.Enabled)return;
-            if(ExactQaSave(c.SaveFolder) is not {} scope||c.Towns is not {Length:>0 and <=24}||
+            if(ExactQaSave(c.SaveFolder,context.Folder) is not {} scope||c.Towns is not {Length:>0 and <=24}||
                c.Towns.Any(t=>string.IsNullOrWhiteSpace(t)||t.Length>180||t.Any(char.IsControl))||
                c.Towns.Distinct(StringComparer.Ordinal).Count()!=c.Towns.Length)
                 throw new InvalidDataException("Specify one exact copied QA save and distinct native town instances.");
+            if(c.Sites is {} sites&&(sites.Length is <1 or >64||sites.Any(static k=>string.IsNullOrWhiteSpace(k)||k.Length>200||k.Any(char.IsControl))||sites.Distinct(StringComparer.Ordinal).Count()!=sites.Length))
+                throw new InvalidDataException("Sites must be exact distinct native producer identities.");
+            if(Path.GetFileName(scope)=="Bridge-QA-FlourInput052"&&c.Sites is not {Length:1})
+                throw new InvalidDataException("A flour lane must name the one authorized fed silo, never the control twin.");
             var towns=c.Towns.ToHashSet(StringComparer.Ordinal);
-            context.AddSystem("leb052-civic-production",_=>new NativeCivicProduction052(scope,towns,context.Log),SystemAnchor.End);
+            var allowedSites=c.Sites?.ToHashSet(StringComparer.Ordinal);
+            context.AddSystem("leb052-civic-production",_=>new NativeCivicProduction052(scope,towns,allowedSites,context.Log),SystemAnchor.End);
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or JsonException or InvalidDataException)
         {context.Log("LEB052 civic production not armed: "+ex.Message);}
@@ -103,14 +126,14 @@ internal sealed class NativeCivicProduction052(string save, IReadOnlySet<string>
         // farms, crafting, storage and automatic machines until qualified separately.
         foreach(var machine in w.Machines.All.OrderBy(m=>m.Site,StringComparer.Ordinal))
         {
-            if(claimed.Contains(machine.Site)||
+            if(claimed.Contains(machine.Site)||(allowedSites is not null&&!allowedSites.Contains(machine.Site))||
                w.Buildings.Find(machine.Site) is not {Complete:true,Destroyed:false,TownBuilt:true,Stowed:false} station||
                !zones.Contains(station.Zone)||staffedTowns.Contains(station.TownSiteIndex)||
                !towns.TryGetValue(station.TownSiteIndex,out var town)||
                station.Owner!=pop.FactionOfSite(town.Index)||station.Owner==w.Player.Faction||
                machine is not {Operators:0,Data:{Unattended:false,IsProducer:true,IsResearch:false,IsFuelGenerator:false},
                     Farm:null,Craft:null,Output:{Count:0}}||machine.Data.MaxOperators<1||
-               !machine.Inputs.Any(x=>x.Rate>0)||machine.Inputs.Where(x=>x.Rate>0).Any(x=>x.Count<=0&&x.Level<=0))
+               !CivicInputGate052.Ready(machine.Inputs.Select(x=>new CivicInputGate052.Input(x.Rate,x.Count,x.Level))))
                 continue;
             bool posted=false;
             foreach(var team in w.Squads.All.Where(s=>s.Faction==station.Owner&&s.Shop is null&&s.Ai?.Contract is null).OrderBy(s=>s.Id))

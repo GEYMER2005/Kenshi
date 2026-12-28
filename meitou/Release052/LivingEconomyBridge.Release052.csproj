@@ -19,7 +19,7 @@
     <Compile Include="../LivingEconomyBridge/SupplyPreview.cs;../LivingEconomyBridge/CargoSnapshot.cs" Condition="'$(BridgeSlice)' == 'Supply' or '$(BridgeSlice)' == 'Haul' or '$(BridgeSlice)' == 'Warehouse' or '$(BridgeSlice)' == 'Autonomy'" />
     <Compile Include="../LivingEconomyBridge/NativeHaulOrder.cs" Condition="'$(BridgeSlice)' == 'Haul' or '$(BridgeSlice)' == 'Warehouse' or '$(BridgeSlice)' == 'Autonomy'" />
     <Compile Include="WarehousePreview052.cs;../ConnectedOrder036/WarehouseCatalogPublisher.cs;../ConnectedOrder036/WarehouseOnlyQuote.cs;../ConnectedOrder036/ManagedBusinessStock.cs;../ConnectedOrder036/OfferCatalog.cs;../ConnectedOrder036/PlainGoodsIdentity.cs" Condition="'$(BridgeSlice)' == 'Warehouse' or '$(BridgeSlice)' == 'Autonomy'" />
-    <Compile Include="NativeProductionAssignment.cs;NativeCivicProduction052.cs;Freight052.cs;Freight052Receipt.cs;../LivingEconomyBridge/InventoryTransfer.cs;../LivingEconomyBridge/StockPricing.cs;../CityPrices052/CityPricesMod.cs;../CityPrices052/CityFlow.cs" Condition="'$(BridgeSlice)' == 'Autonomy'" />
+    <Compile Include="NativeProductionAssignment.cs;NativeCivicProduction052.cs;CivicInputGate052.cs;Freight052.cs;Freight052Receipt.cs;../LivingEconomyBridge/InventoryTransfer.cs;../LivingEconomyBridge/StockPricing.cs;../CityPrices052/CityPricesMod.cs;../CityPrices052/CityFlow.cs" Condition="'$(BridgeSlice)' == 'Autonomy'" />
     <Reference Include="0Harmony" HintPath="$(MeitouClientDirectory)/0Harmony.dll" Private="false"/>
     <Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll" Private="false"/>
     <Reference Include="Meitou.Data" HintPath="$(MeitouClientDirectory)/Meitou.Data.dll" Private="false"/>
