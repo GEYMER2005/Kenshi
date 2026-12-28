@@ -69,12 +69,12 @@ function Listen{ @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAct
 function Log([string]$p){Select-String -LiteralPath $script:out -Pattern $p|Select-Object -Last 1}
 function Advance([int]$n){$null=Cmd "step $n";Start-Sleep -Milliseconds 140}
 function Pos {
-    $reply=Cmd 'observe --radius 1800';$o=$reply.data;$a=@($o.squad)
-    if($null -eq $reply.tick -or [long]$reply.tick -lt 0 -or $o.squadCount -ne 1 -or $a.Count -ne 1 -or !$a[0].selected -or
+    $reply=Cmd 'observe --radius 1800';$o=$reply.data;$a=@($o.squad);$nativeTick=$o.tick
+    if($null -eq $nativeTick -or [long]$nativeTick -lt 0 -or ($null -ne $reply.tick -and [long]$reply.tick -ne [long]$nativeTick) -or $o.squadCount -ne 1 -or $a.Count -ne 1 -or !$a[0].selected -or
        $a[0].id -cnotmatch '^c:[0-9]+\.[0-9]+$' -or @($a[0].position).Count -ne 3){throw 'Exactly one selected QA player required.'}
     $v=@($a[0].position|% {[double]$_})
     if(@($v|Where-Object {![double]::IsFinite($_)}).Count){throw 'Invalid native player XYZ.'}
-    [pscustomobject]@{Id=[string]$a[0].id;X=$v[0];Y=$v[1];Z=$v[2];Tick=[long]$reply.tick}
+    [pscustomobject]@{Id=[string]$a[0].id;X=$v[0];Y=$v[1];Z=$v[2];Tick=[long]$nativeTick}
 }
 function Gap($p,[double]$x,[double]$z){[Math]::Sqrt([Math]::Pow($p.X-$x,2)+[Math]::Pow($p.Z-$z,2))}
 function Guard {
