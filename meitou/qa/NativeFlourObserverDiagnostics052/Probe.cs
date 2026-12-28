@@ -31,9 +31,10 @@ public sealed class NativeFlourObserver052 : IMod
         var mode=Environment.GetEnvironmentVariable("LEB052_FLOUR_OBSERVE");
         var censusMode=Environment.GetEnvironmentVariable("LEB052_FLOUR_CENSUS_ONLY");
         bool censusDay=censusMode=="exact-native-day"||censusMode=="exact-security-day";
-        bool screen=censusMode=="exact-security-day";
+        bool paidDay=Environment.GetEnvironmentVariable("LEB052_FLOUR_PAID_DAY")=="exact-near-disabled";
+        bool screen=censusMode=="exact-security-day"||paidDay;
         bool censusOnly=censusMode=="exact-cold-cohort"||censusDay;
-        if(mode is not ("control" or "active")||(censusOnly&&mode!="control")||
+        if(mode is not ("control" or "active")||((censusOnly||paidDay)&&mode!="control")||(censusOnly&&paidDay)||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} raw||!Path.IsPathFullyQualified(raw)||
            Environment.GetEnvironmentVariable("LEB052_FLOUR_INPUT_FED") is not {} fed||!Id(fed)||
            Environment.GetEnvironmentVariable("LEB052_FLOUR_INPUT_EMPTY") is not {} empty||!Id(empty)||fed==empty)return;
@@ -48,13 +49,13 @@ public sealed class NativeFlourObserver052 : IMod
                !Path.GetFileName(parent).StartsWith("Flour052-Run-",StringComparison.Ordinal)||
                !Plain(Lab)||!Plain(parent)||!Plain(profile)||!Plain(saveRoot)||!Plain(save)||
                !File.Exists(quick)||(File.GetAttributes(quick)&FileAttributes.ReparsePoint)!=0)return;
-            ctx.AddSystem("leb-native-flour-observer-052",_=>new Probe(ctx.Log,mode,save,fed,empty,censusOnly,censusDay,screen),SystemAnchor.End);
+            ctx.AddSystem("leb-native-flour-observer-052",_=>new Probe(ctx.Log,mode,save,fed,empty,censusOnly,censusDay,screen,paidDay),SystemAnchor.End);
         }
         catch(Exception e)when(e is IOException or ArgumentException or UnauthorizedAccessException)
         {ctx.Log("FLOUR_OBS052_REFUSED exact independent QA profile unavailable");}
     }
 
-    sealed class Probe(Action<string> log,string mode,string save,string fedId,string emptyId,bool censusOnly,bool censusDay,bool screen):ITickSystem,IWorldReady
+    sealed class Probe(Action<string> log,string mode,string save,string fedId,string emptyId,bool censusOnly,bool censusDay,bool screen,bool paidDay):ITickSystem,IWorldReady
     {
         bool enabled, terminal;
         long deadline,next,nextSample,emptyTick,fedTick,jobTick,outputTick,workSamples,eligibleSamples;
@@ -68,6 +69,7 @@ public sealed class NativeFlourObserver052 : IMod
         {
             enabled=Local(w)&&fromSave&&Same(w.Start.SaveFolder,save);
             deadline=w.Tick+135000;
+            if(paidDay){dayStart=w.GameHours;dayTick=w.Tick;}
             if(enabled)log($"FLOUR_OBS052_ARM mode={mode} town={Town} fed={fedId} empty={emptyId} readsOnly=True");
         }
         void End(string why,long tick,bool pass=false)
@@ -164,7 +166,7 @@ public sealed class NativeFlourObserver052 : IMod
         CharacterId runActor=CharacterId.None;
         int cadenceWindows;
         bool reportedWindow, reported60;
-        void ObserveDay(World w,int owner,BuildSite site)
+        bool ObserveDay(World w,int owner,BuildSite site)
         {
             if(dayStart is not double start){dayStart=w.GameHours;dayTick=w.Tick;start=w.GameHours;}
             var c=w.Characters;
@@ -195,9 +197,10 @@ public sealed class NativeFlourObserver052 : IMod
             }
             if(w.GameHours-start>=24)
             {
-                terminal=true;
                 log(FormattableString.Invariant($"FLOUR_OBS052_DAY_END observed=True tick={w.Tick} startTick={dayTick} gameHours={w.GameHours:F4} elapsedHours={w.GameHours-start:F4} sampledCadenceWindows={cadenceWindows} writes=False"));
+                return true;
             }
+            return false;
         }
         public void SlowWorld(World w)
         {
@@ -221,7 +224,7 @@ public sealed class NativeFlourObserver052 : IMod
                    Site(w,b,emptyId,town.Index,owner)&&a!.Zone==b!.Zone&&!ReferenceEquals(a,b))
                 {
                     Census(w,owner,a,fed is null||empty is null?"absent":Recipe(fed)&&Recipe(empty)?"exact":"unverified");
-                    if(censusDay)ObserveDay(w,owner,a);
+                    if(censusDay&&ObserveDay(w,owner,a))terminal=true;
                 }
                 return;
             }
@@ -289,6 +292,17 @@ public sealed class NativeFlourObserver052 : IMod
                 {End("disabled control produced, worked, or lost real input",w.Tick);return;}
 
                 if(Enumerable.Range(0,c.HighWater).Any(i=>Reasons(w,i,owner,a.Position)==Reject.None))eligibleSamples++;
+                if(paidDay)
+                {
+                    if(ObserveDay(w,owner,a))
+                    {
+                        Census(w,owner,a,"exact","paid-day-terminal",raw,true);
+                        End(cadenceWindows>0&&eligibleSamples>=2?"paid-day control held through screened civilian window":
+                            "paid-day control had no sustained screened civilian window",w.Tick,cadenceWindows>0&&eligibleSamples>=2);
+                    }
+                    else Census(w,owner,a,"exact","paid-day-hold",raw);
+                    return;
+                }
                 if(w.Tick-fedTick>=18000)
                 {
                     Census(w,owner,a,"exact","control-terminal",raw,true);

@@ -163,3 +163,25 @@ emits 60/300-tick sustained same-actor samples plus onset/exit and periodic
 cohort detail. A 300-tick sampled window is only a likely opportunity at the
 actual Civic cadence, not evidence that Civic or any job ran. A zero result
 is meaningful for this slot, site and interval only.
+
+### Optional paid full-day disabled evidence; no active handoff
+
+Do not replace an earlier virgin donor with a paid save. To exercise this mode
+use `-PaidNativeDayControl`, the External paid-input package
+`FlourInput052-Package-External-050438495`, and the PaidDay observer package
+`FlourObserverDiagnostics052-PaidDay-Package` (manifest + DLL). Provide ordinary
+Autonomy package path for an explicitly disabled exact config. This mode binds
+the entire original, untouched near seed 051230656 and never launches active.
+PrepareOnly stages but never runs.
+
+After the five strictly witnessed purchases and ten actual puts, requires a
+complete native day from boot and at least one post-input continuous sampled
+300-tick window with the authored security screen. Raw wheat must remain 10,
+with no job/operator/work/flour and blank twin unchanged. The control file ties
+exact cost/items, monotonic native time windows, input markers, donor hash and
+control log. Compare future active only after it implements the same tested
+native-duty guard in an exact isolated policy and emits **its own** unbroken
+candidate/snapshot evidence. Pre-existing census hours are targeting evidence,
+not a promise NPC identity/availability is deterministic across cold copies.
+No auto-promotion, persistent-input claim, portal-route substitution, retry or
+NPC changes.
