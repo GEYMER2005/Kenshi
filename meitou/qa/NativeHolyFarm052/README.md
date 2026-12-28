@@ -317,3 +317,33 @@ endpoint residual. An accepted candidate is only an attested **plan**.
 It must not be called a traversed detour, retry success, unloaded
 farm, or wet-window result; only a separate later physically observed
 native move can qualify those.
+
+#### Optional one adjacent road-sector prewarm
+
+The previous read-only road test observed 24.26 requested but inactive,
+unloaded and mesh-pending at both the target and all detours; that is not
+evidence of impassable terrain. For the D-only runner add
+`-PrewarmRoadSector` to **`-RemoteFocus -DiagnoseKnownRoadStall`** (not the
+farm-focus queue, wetness wait or route retry). No move after the genuine
+pre-cross anchor. The op console pair `leb-holy-road-focus prewarm` /
+`return` accepts no coordinates: one public native `FocusCommand` to
+the exact 24.26 vanilla road vertex (-33610.28, 1035.89, -26713.60),
+only within 1200 units of the sole stationary player in active 24.25.
+The return command restores native focus to the actual verified same
+player position. Both use the next native tick, no write to zone sets or nav.
+
+Require actual population-focus readback at the fixed point, all three
+target-zone bits true and `AwaitsMesh=false`, then repeat the bounded
+planning survey only. If those were already ready before dispatch, no
+prewarm is ordered or attributed; ordinary planning can still be recorded.
+The runner gives no movement order for the target or any detour. The
+request, attach, path sampling and return all have finite bounds (2,700
+ticks to submit, 4,500 to activate+mesh, at most three path samples, 3,200
+to verify return). Stop on unsupported geometry, stationary identity loss,
+excess native requested zones/character slots, or unconfirmed native
+focus. The positive focus evidence is
+`HOLY_FARM052_ROAD_NAV_PREWARM_RESULT activated=true returnVerified=true`;
+`planned` separately counts nav planning candidates, not arrivals. It is
+normal for some adjacent zones to remain requested by an anchored player;
+return is native focus readback, not a zone-unload claim. No rain,
+farm active work, wheat, save, market, or fully unloaded proof in this lane.

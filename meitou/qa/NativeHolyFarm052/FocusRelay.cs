@@ -9,7 +9,7 @@ using Meitou.Simulation;
 public sealed partial class NativeHolyFarm052
 {
     // One operator-commanded focus and one return; no recurring queue or direct zone writes.
-    sealed class FocusRelay
+    sealed class FocusRelay(string first="farm",string label="farm")
     {
         // 0 waiting, 1 farm eligible, 2 farm queued, 3 native request sent,
         // 4 return queued, 5 done/failed. Mutated atomically from console/simulation threads.
@@ -31,10 +31,10 @@ public sealed partial class NativeHolyFarm052
         internal bool TakeReturn()=>Interlocked.CompareExchange(ref phase,5,4)==4;
         internal string Request(ConsoleCommandContext c)
         {
-            if(c.Arguments.Count!=1)return "REFUSED: expected exactly farm or return.";
+            if(c.Arguments.Count!=1)return "REFUSED: expected exact focus action or return.";
             return c.Arguments[0] switch{
-                "farm" when Interlocked.CompareExchange(ref phase,2,1)==1=>
-                    "ACCEPTED: isolated native farm focus pending simulation gate.",
+                var action when action==first&&Interlocked.CompareExchange(ref phase,2,1)==1=>
+                    $"ACCEPTED: isolated native {label} focus pending simulation gate.",
                 "return" when Interlocked.CompareExchange(ref phase,4,3)==3=>
                     "ACCEPTED: isolated native return focus pending simulation gate.",
                 _=>"REFUSED: exact QA focus phase not eligible."

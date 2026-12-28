@@ -8,7 +8,7 @@ using Meitou.Simulation;
 public sealed partial class NativeHolyFarm052
 {
     /// Planning only, no orders/focus changes or calls to build/request a mesh.
-    sealed class RoadNavDiagnostic(Action<string> log):ITickSystem,IWorldReady
+    sealed partial class RoadNavDiagnostic(Action<string> log,FocusRelay? prewarm):ITickSystem,IWorldReady
     {
         static readonly Vector2 Anchor=new(-33754,-27719), Goal=new(-33610,-26714);
         // Local planning probes, not previously travelled points. Every candidate
@@ -45,12 +45,14 @@ public sealed partial class NativeHolyFarm052
                     Medical:{Dead:false,Incapacitated:false}} person||
                 !person.Carrying.IsNone||!person.CarriedBy.IsNone||!c.IsAlive(c.IdOf(slot))||
                 w.Players.Seats[0].Selection.Distinct().ToArray() is not [{ } selected]||selected!=c.IdOf(slot))
-            {last=null;return;}
+            {last=null;if(prewarm is not null)LostRoadPlayer(w);return;}
             var player=c.Next[slot].Position;
-            if(!Finite(player)||Vector2.DistanceSquared(Flat(player),Anchor)>60*60){last=null;return;}
+            if(!Finite(player)||Vector2.DistanceSquared(Flat(player),Anchor)>60*60)
+            {last=null;if(prewarm is not null)LostRoadPlayer(w);return;}
             bool still=actor==selected&&last is {} old&&Vector3.DistanceSquared(old,player)<=9;
             last=player;actor=selected;
             if(!still)return;
+            if(prewarm is not null&&!PrewarmStep(w,player,selected))return;
             visits++;
             next=w.Tick+600;
             var walk=w.Walkability;
@@ -116,7 +118,12 @@ public sealed partial class NativeHolyFarm052
             }
             if(accepted>0||visits>=3)
             {
-                closed=true;
+                if(prewarm is not null&&prewarmSent)
+                {
+                    planAccepted=accepted;
+                    NeedRoadReturn(w,"bounded native path survey completed");
+                }
+                else closed=true;
                 Row("END",new{visits,tick=w.Tick,accepted,directOnly=direct.Accepted&&accepted==0,
                     reason=accepted>0?"native two-leg planning candidate exists":"no exact ready two-leg native route witnessed",
                     addsOrders=false,walked=false,unloadedNotTested=true});
