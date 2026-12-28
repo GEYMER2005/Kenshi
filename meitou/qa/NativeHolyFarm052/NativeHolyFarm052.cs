@@ -97,7 +97,14 @@ public sealed partial class NativeHolyFarm052 : IMod
                     }
                     ctx.AddSystem("leb-native-holy-farm-road-nav-052",_=>new RoadNavDiagnostic(ctx.Log,roadRelay),SystemAnchor.End);
                 }
-                ctx.AddSystem("leb-native-holy-farm-offscreen-052",_=>new Offscreen(ctx.Log,mode=="remote-focus",relay,waitForRain),SystemAnchor.End);
+                SouthRoad? south=null;
+                if(mode=="remote-focus"&&Environment.GetEnvironmentVariable("LEB052_HOLY_FARM_SOUTH_ROAD")=="1")
+                {
+                    var game=Environment.GetEnvironmentVariable("KENSHI_PATH");
+                    if(game is null||SouthRoad.Open(ctx.Log,game) is not {} road)return;
+                    south=road;
+                }
+                ctx.AddSystem("leb-native-holy-farm-offscreen-052",_=>new Offscreen(ctx.Log,mode=="remote-focus",relay,waitForRain,south),SystemAnchor.End);
                 return;
             }
             ctx.AddSystem("leb-native-holy-farm-observe-052",_=>new Probe(ctx.Log,mode,slot),SystemAnchor.End);

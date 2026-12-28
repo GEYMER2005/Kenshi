@@ -12,7 +12,7 @@ using Meitou.Simulation.Production;
 
 public sealed partial class NativeHolyFarm052
 {
-    sealed partial class Offscreen(Action<string> log,bool remote,FocusRelay? focusRelay,bool waitForRain):ITickSystem,IWorldReady
+    sealed partial class Offscreen(Action<string> log,bool remote,FocusRelay? focusRelay,bool waitForRain,SouthRoad? south):ITickSystem,IWorldReady
     {
         const string Key="24.25:2745-Newwworld-INGAME", Native="townwork:"+Key;
         const int Cadence=30, Gap=90, FullWindow=16000;
@@ -99,6 +99,7 @@ public sealed partial class NativeHolyFarm052
                 {End("observer sample gap, identity swap or discontinuous movement",w.Tick);return;}
                 playerPrevious=player;
                 playerTick=w.Tick;
+                south?.Tick(w,playerId,player,field.Zone);
             }
 
             var matched=w.Machines.All.Where(m=>m.Site==Native).Take(2).ToArray();

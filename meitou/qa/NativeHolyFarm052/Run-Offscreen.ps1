@@ -12,6 +12,7 @@ param(
     [switch]$DiagnoseKnownRoadStall,
     [switch]$PrewarmRoadSector,
     [switch]$PrimeNativeRoadCache,
+    [switch]$SouthAuthoredRoad,
     [switch]$PrepareOnly,
     [switch]$LaunchApproved
 )
@@ -35,6 +36,10 @@ if($DiagnoseKnownRoadStall -and (!$RemoteFocus -or $NativeFocusQueue -or $WaitFo
 if($PrewarmRoadSector -and !$DiagnoseKnownRoadStall){throw 'Use -PrewarmRoadSector only with isolated -DiagnoseKnownRoadStall.'}
 if($PrimeNativeRoadCache -and (!$DiagnoseKnownRoadStall -or $PrewarmRoadSector)){
     throw 'Use -PrimeNativeRoadCache only with the independent road planning lane, without camera prewarm.'
+}
+if($SouthAuthoredRoad -and (!$RemoteFocus -or $DiagnoseKnownRoadStall -or $RetryKnownRoadStall -or
+   ($NativeFocusQueue -and !$WaitForNativeRain))){
+    throw 'Use -SouthAuthoredRoad with -RemoteFocus, optionally the complete native-focus/rain pair, and no north-road variants.'
 }
 $prefix=if($RemoteFocus){'HOLY_FARM052_REMOTE_'}else{'HOLY_FARM052_OFFSCREEN_'}
 $stageName=if($RemoteFocus){'remote-focus'}else{'offscreen'}
@@ -163,6 +168,7 @@ function Start-Stage([string]$stage){
     $script:responses=Join-Path $run "$stage.control.jsonl"
     $env:MEITOU_LOG_NAME="farm-offscreen-$stage.log"
     $env:LEB052_HOLY_FARM_MODE=$stageName
+    $env:LEB052_HOLY_FARM_SOUTH_ROAD=if($SouthAuthoredRoad){'1'}else{''}
     $env:LEB052_HOLY_FARM_ROAD_PREWARM=if($PrewarmRoadSector){'1'}else{''}
     $env:LEB052_HOLY_FARM_NAV_DIAG=if($DiagnoseKnownRoadStall){'1'}else{''}
     $env:LEB052_HOLY_FARM_WAIT_RAIN=if($WaitForNativeRain){'1'}else{''}
@@ -208,8 +214,9 @@ function Start-Stage([string]$stage){
     $null=Require 'speed 0'
 }
 function Ask([ValidatePattern('^(speed [01]|step (?:300|600)|quit|tp -36360 -30060|tp -33610\.28 -26713\.60|camera focus -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|observe --radius 100|observe --radius 1800|leb-holy-farm-sector (?:farm|return)|leb-holy-road-focus (?:prewarm|return))$')][string]$cmd){
-    if(($cmd -ceq 'speed 1' -or $cmd -ceq 'tp -33610.28 -26713.60') -and !$script:isPrime){
-        throw 'Natural speed/prime placement command is only allowed in the separate nav prime process.'
+    if(($cmd -ceq 'tp -33610.28 -26713.60' -and !$script:isPrime) -or
+       ($cmd -ceq 'speed 1' -and !$script:isPrime -and !$script:southNativeWait)){
+        throw 'Natural speed/prime placement command is only allowed in the separate nav prime or bounded southern readiness process.'
     }
     $id="farm-"+(++$script:seq)
     $script:writer.WriteLine("$id $cmd")
@@ -234,9 +241,9 @@ function Close-Clean([string]$stage){
     $script:tcp.Dispose();$script:tcp=$null;$script:proc=$null
 }
 $oldEnv=@{}
-$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN','LEB052_HOLY_FARM_NAV_DIAG','LEB052_HOLY_FARM_ROAD_PREWARM','LEB052_HOLY_FARM_NAV_PRIME'
+$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN','LEB052_HOLY_FARM_NAV_DIAG','LEB052_HOLY_FARM_ROAD_PREWARM','LEB052_HOLY_FARM_NAV_PRIME','LEB052_HOLY_FARM_SOUTH_ROAD'
 foreach($key in $envKeys){$oldEnv[$key]=[Environment]::GetEnvironmentVariable($key)}
-$script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false
+$script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false;$script:southNativeWait=$false
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeHolyFarmOffscreen052')
 $locked=$false
 try {
@@ -324,6 +331,9 @@ try {
     for($n=0;$n -lt 166 -and !(Log "${prefix}(?:ARM|END) ");$n++){Advance 600}
     $armed=Log "${prefix}ARM "
     $reached=0
+    $southEnded=$false
+    $southBlock=$null
+    $southEdgeEvidence=[Collections.Generic.List[object]]::new()
     $routeRetried=$false
     $routeDiagnosticStopped=$false
     $routeFailed=$false
@@ -332,6 +342,89 @@ try {
     if($armed -and !(Log $allEnded)){
         # Waypoints are bounded authored native roads, not a path guarantee. Each is
         # only credited after actual sole player coordinates. Never target NPC IDs.
+        if($SouthAuthoredRoad){
+            $fmt=[Globalization.CultureInfo]::InvariantCulture
+            $wallLeft=480.0
+            function SouthEvidence([string]$kind,[int]$index){
+                $pattern='HOLY_FARM052_SOUTH_'+$kind+' (?<j>\{.+\})$'
+                $row=Select-String -LiteralPath $script:out -Pattern $pattern |
+                    ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json} |
+                    Where-Object {$index -lt 0 -or $_.index -eq $index} | Select-Object -Last 1
+                return $row
+            }
+            function SameSouthPlayer($s){
+                return $s.data.squad.Count -eq 1 -and $s.data.squad[0].id -ceq $initialPlayer.id -and
+                    $s.data.squad[0].selected -and $s.data.squad[0].state -ceq 'alive' -and
+                    !$s.data.squad[0].inCombat -and $s.data.squad[0].position.Count -eq 3
+            }
+            for($edge=15;$edge -le 40;$edge++){
+                if((Log 'HOLY_FARM052_SOUTH_(?:END|ABSENT) ') -or (Log "${prefix}END ")){break}
+                $plan=SouthEvidence 'EDGE_READY' $edge
+                if(!$plan -and $wallLeft -gt 0){
+                    $began=Get-Date
+                    $until=[DateTime]::UtcNow.AddSeconds([Math]::Min(105,$wallLeft))
+                    $script:southNativeWait=$true
+                    try{
+                        $null=Require 'speed 1'
+                        while([DateTime]::UtcNow -lt $until -and !(Log 'HOLY_FARM052_SOUTH_(?:END|ABSENT) ') -and !(Log "${prefix}END ")){
+                            $plan=SouthEvidence 'EDGE_READY' $edge
+                            if($plan){break}
+                            Start-Sleep -Seconds 1
+                        }
+                    }finally{
+                        $script:southNativeWait=$false
+                        $null=Require 'speed 0'
+                    }
+                    $wallLeft-=(Get-Date).Subtract($began).TotalSeconds
+                }
+                if((Log 'HOLY_FARM052_SOUTH_(?:END|ABSENT) ') -or (Log "${prefix}END ")){break}
+                if(!$plan){
+                    $southBlock=[ordered]@{edge=$edge;reason='exact edge not natively ready within wall budget';
+                        pending=(SouthEvidence 'PENDING' $edge);unattested=(SouthEvidence 'PATH_UNATTESTED' $edge);
+                        wallRemaining=$wallLeft}
+                    break
+                }
+                $snapshot=Require 'observe --radius 100'
+                $at=$snapshot.data.squad[0].position
+                if(!(SameSouthPlayer $snapshot) -or $plan.road -cne '399-Newwworld' -or
+                   $plan.actor -cne $initialPlayer.id -or !$plan.readyPts -or !$plan.active -or !$plan.loaded -or !$plan.requested -or
+                   [Math]::Abs([double]$at[0]-[double]$plan.player.x) -gt 5 -or
+                   [Math]::Abs([double]$at[2]-[double]$plan.player.z) -gt 5 -or
+                   [double]$plan.target.x -lt -38000 -or [double]$plan.target.x -gt -32500 -or
+                   [double]$plan.target.z -lt -42000 -or [double]$plan.target.z -gt -30000){
+                    $southBlock=[ordered]@{edge=$edge;reason='attested plan/actual unchanged player/scope mismatch';plan=$plan}
+                    break
+                }
+                $x=([double]$plan.target.x).ToString('0.###',$fmt);$z=([double]$plan.target.z).ToString('0.###',$fmt)
+                $null=Require "order move $x $z"
+                $arrival=$null
+                for($walk=0;$walk -lt 22 -and !(Log 'HOLY_FARM052_SOUTH_END ') -and !(Log "${prefix}END ");$walk++){
+                    Advance 300
+                    $snapshot=Require 'observe --radius 100'
+                    if(!(SameSouthPlayer $snapshot)){break}
+                    $at=$snapshot.data.squad[0].position
+                    # Follow the real player, never a future path endpoint.
+                    $px=([double]$at[0]).ToString('0.###',$fmt);$pz=([double]$at[2]).ToString('0.###',$fmt)
+                    $null=Require "camera focus $px $pz"
+                    $arrival=SouthEvidence 'ARRIVED' $edge
+                    if($arrival){
+                        $dx=[double]$at[0]-[double]$plan.target.x;$dz=[double]$at[2]-[double]$plan.target.z
+                        if($arrival.actor -cne $initialPlayer.id -or [Math]::Sqrt($dx*$dx+$dz*$dz) -gt 60){$arrival=$null}
+                        break
+                    }
+                }
+                if(!$arrival){
+                    $southBlock=[ordered]@{edge=$edge;reason='no confirmed native endpoint arrival on attested edge';
+                        plan=$plan;lastPosition=$snapshot.data.squad[0].position;lastTask=$snapshot.data.squad[0].task;
+                        lastOrder=$snapshot.data.squad[0].order}
+                    break
+                }
+                $reached++
+                $southEdgeEvidence.Add([pscustomobject]@{plan=$plan;arrived=$arrival})
+            }
+            if(!$southBlock -and !(Log 'HOLY_FARM052_SOUTH_(?:END|ABSENT) ') -and !(Log "${prefix}END ")){Advance 300}
+            $southEnded=(Log 'HOLY_FARM052_SOUTH_ABSENT ') -and (Log "${prefix}BASELINE ")
+        }else{
         $route='-34726 -30406','-34429 -29790','-34504 -29472','-34394 -29128','-33754 -27719','-33610 -26714','-33127 -25771','-32364 -23953','-32150 -22088','-32608 -21530','-32968 -20765','-33299 -20463'
         $fmt=[Globalization.CultureInfo]::InvariantCulture
         function Watch-Leg([string]$goal,[int]$limit,[string]$attempt) {
@@ -435,7 +528,9 @@ try {
             "ROUTE052_BLOCKED goal=$waypoint attempt=$($leg.attempt) previous=$lastWaypoint reason=$blockedReason"
             break
         }
-        if((Log "${prefix}BASELINE ") -and !(Log "${prefix}END ")){
+        }
+        if((Log "${prefix}BASELINE ") -and !(Log "${prefix}END ") -and
+           (!$SouthAuthoredRoad -or ($southEnded -and $WaitForNativeRain))){
             if(!$RemoteFocus){
                 for($n=0;$n -lt 28 -and !(Log "${prefix}END ");$n++){Advance 600}
             }else{
@@ -501,6 +596,14 @@ try {
         $result.nativeTileAtEnd=if(Test-Path -LiteralPath $tile -PathType Leaf){(Get-FileHash -LiteralPath $tile -Algorithm SHA256).Hash}else{$null}
         $result.nativeTileUnchangedAtEnd=$result.nativeTileAtEnd -ceq $primeWitness.sha256
     }
+    if($SouthAuthoredRoad){
+        $result.southRoad='399-Newwworld'
+        $result.southAbsenceQualified=$southEnded
+        $result.southEdgeEvidence=$southEdgeEvidence.ToArray()
+        $result.southBlocked=$southBlock
+        $result.southTerminal=Select-String -LiteralPath $script:out -Pattern ('HOLY_FARM052_SOUTH_(?:END|ABSENT) (?<j>\{.+\})$') |
+            ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json} | Select-Object -Last 1
+    }
     $result.routeRetryApproved=[bool]$RetryKnownRoadStall
     $result.routeRetried=$routeRetried
     $result.routeEvidence=$routeEvidence.ToArray()
@@ -511,8 +614,10 @@ try {
         $result.roadSectorPrewarm=@(Select-String -LiteralPath $script:out -Pattern ('HOLY_FARM052_ROAD_NAV_PREWARM_RESULT (?<j>\{.+\})$')|ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json})
     }
     $result.stage=if($routeDiagnosticStopped -and $PrewarmRoadSector){'adjacent-road-prewarm-planning-only'}
-        elseif($routeDiagnosticStopped){'native-road-planning-only-before-bottleneck'}elseif(!$armed){'active-arm-not-witnessed'}elseif($routeFailed){'route-blocked-before-native-absence'}
+        elseif($routeDiagnosticStopped){'native-road-planning-only-before-bottleneck'}elseif(!$armed){'active-arm-not-witnessed'}elseif($SouthAuthoredRoad -and !$southEnded){'south-road-blocked-before-native-absence'}
+        elseif($routeFailed){'route-blocked-before-native-absence'}
         elseif(!$result.fullAbsenceBaseline){'native-absence-not-witnessed'}
+        elseif($SouthAuthoredRoad -and $southEnded -and !$WaitForNativeRain){'south-native-absence-complete'}
         elseif($RemoteFocus -and (Log "${prefix}WET_TIMEOUT ")){'native-wetness-timeout-after-absence'}
         elseif($RemoteFocus -and (Log "${prefix}RESULT ")){'remote-active-and-release-evaluated'}
         elseif($RemoteFocus -and (Log "${prefix}FOCUS_REQUEST ")){'native-focus-evaluated'}

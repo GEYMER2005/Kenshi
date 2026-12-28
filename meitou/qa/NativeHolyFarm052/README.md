@@ -395,3 +395,40 @@ The only intended file writes in the run are normal engine cache and
 runner logs. The observer never writes, and the runner never saves a
 world. Neither running a process nor measuring a route is part of the
 source/build validation of this switch.
+
+#### Optional authored south road departure (no 24.26)
+
+Run the D-only existing command with **`-RemoteFocus -SouthAuthoredRoad`**
+for a walk-to-full-absence test. This is separate from all north retry,
+nav/prewarm/cache variants. Do not mix them. To allow the existing one-shot
+farm focus *after* witnessed southern absence and stationary natural rain,
+also add **both `-NativeFocusQueue -WaitForNativeRain`**. South alone
+stops after the actual tri-false endpoint, with no farm focus.
+
+The read-only observer obtains the sole vanilla `399-Newwworld` road
+(3053→3303) from the exact D QA game's native road registry. It enumerates
+authored vertices 15–40, from the previously physically reached
+(-34726.23, -30405.81) through 24.25, 24.24, 23.24, back toward 24.24,
+then 24.23. It creates no waypoint between vertices. The same strict
+native active farm harvest must arm first. Every edge needs a still sole
+selected, alive noncombat player, active/loaded/requested native zones,
+ready mesh, actual player surface and matching outdoor native floor,
+and a complete nonprovisional local native path. Only then is one normal
+player `order move` allowed for that actual vertex. Arrival is read back
+at the exact same actor within the existing 60-unit tolerance and
+stationary before the next edge. A camera-follow update may only track
+the actual player, never an unvisited vertex. No teleport occurs after
+the disclosed initial QA exterior setup.
+
+If a target zone/path isn't ready, no move is issued: the runner allows
+up to 105 wall seconds at normal native speed while anchored, with a total
+480 wall-second readiness budget. Timeout, lost mesh/surface, identity,
+or failed real arrival remains an explicit route-stage block. Inspect
+`HOLY_FARM052_SOUTH_{PENDING,PATH_UNATTESTED,EDGE_READY,ARRIVED,ABSENT,END}`;
+`OBSERVATION.json` retains attested edge+arrival pairs and the final
+blocked edge/last native state separately from crop/weather outcomes.
+`southAbsenceQualified=true` requires both the new native seated road
+absence marker and the existing exact field tri-false baseline. It
+doesn't prove crop output, staffed offscreen production or weather by
+itself. There are no jobs, goods, save, settings/zone edits or native
+clocks introduced by the observer.
