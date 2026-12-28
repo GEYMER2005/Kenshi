@@ -54,3 +54,17 @@ the probe compares that string's structured entries with the original disk state
    bytes were unchanged. A passing result means these two **existing** native
    residential fixtures restore. It does not qualify a city warehouse,
    employer permission, empty approved storage, transfer, routing or retail.
+
+### Automated exclusive-slot runner
+
+From PowerShell 7, run `Run-Isolated.ps1 -ClientDirectory <versions/0.52.0>
+-Dotnet <.NET 11 SDK executable> -Donor Freight -Port 38446
+-LaunchApproved`. `-Donor Civic` repeats the same assertion against the other
+documented donor. There is no arbitrary path option. The runner rejects donor
+reparse points, copies and verifies the entire slot into a virgin profile,
+and checks the complete donor and copied slot inventories after shutdown
+(including both `quick.save` hashes). Only the comparison QA mod is enabled.
+The runner issues only pause, bounded time steps, and quit; it does not move
+the observer or access items, trade, or save. It requires a clean exit and
+both exact same-owner witness lines plus the terminal PASS before writing
+`PASS.json` outside the slot. Logs remain in the isolated run directory.
