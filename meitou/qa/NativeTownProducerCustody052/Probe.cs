@@ -126,7 +126,8 @@ public sealed class NativeTownProducerCustody052 : IMod
         State state=new(Verdict.Waiting);
         bool active,done,externalTrade;
         long deadline,baselineCats,diagnosticNext;
-        long lastSeen;
+        long lastSeen,nextCensus,nextViewer;
+        bool viewerSurface;
         string? sku,otherHoldings,variant,blocker;
         CharacterId worker=CharacterId.None;
         Machine? boundDonor,boundTarget;
@@ -143,7 +144,7 @@ public sealed class NativeTownProducerCustody052 : IMod
         public void Ready(World w,bool fromSave)
         {
             active=!fromSave&&string.IsNullOrEmpty(w.Start.SaveFolder)&&w.Settings.Server is null&&w.Players.Seats.Count==1;
-            deadline=w.Tick+24000;
+            deadline=w.Tick+84000;
             if(active)Note("ARMED",new{townKey,ownerKey,donorKey,targetKey,readOnly=true});
         }
         public void Traded(World w,in TradeSale sale)
@@ -156,6 +157,23 @@ public sealed class NativeTownProducerCustody052 : IMod
         {
             if(!active||done)return;
             if(w.Tick>deadline){Stop(w,blocker??"bounded-no-complete-92-93");return;}
+            if(w.Tick>=nextViewer&&w.Players.Seats.Count==1)
+            {
+                nextViewer=w.Tick+150;
+                var selected=w.Players.Seats[0].Selection.Take(2).ToArray();
+                if(selected is [var viewer]&&w.Characters.TryResolveNext(viewer,out int vi)&&
+                   w.Characters.Cold(vi) is {IsPlayer:true,RecordId:"1533661-rebirth.mod",Medical:{Dead:false}} view)
+                {
+                    var q=w.Characters.Next[vi].Position;
+                    if(Finite(q))
+                    {
+                        viewerSurface=MeshReady(w,q)&&w.Walkability.InteriorNear(q,1f) is null&&w.Walkability.IsOnSurface(q.X,q.Z,q.Y)&&
+                            Math.Abs(w.Walkability.TerrainHeight(q.X,q.Z)-q.Y)<=12;
+                        Note("VIEWER",new{w.Tick,viewer=viewer.ToString(),x=q.X,y=q.Y,z=q.Z,surface=viewerSurface,
+                            inCombat=view.InCombat,observerMutated=false});
+                    }
+                }
+            }
             if(w.Settings.Server is not null||w.Players.Seats.Count!=1||w.SystemOf<PopulationSystem>()?.Data is not {} p||
                p.Sites.Where(t=>t.InstanceId==townKey).Take(2).ToArray() is not [var town])
             {Missing(w,"exact-town-not-loaded");return;}
@@ -166,6 +184,22 @@ public sealed class NativeTownProducerCustody052 : IMod
                donor.IsShop||target.IsShop||p.LevelOwnerOf(donor,owner)!=owner||p.LevelOwnerOf(target,owner)!=owner||
                w.Fixtures.IsDestroyed(donor)||w.Fixtures.IsDestroyed(target)||!MeshReady(w,donor.Position)||!MeshReady(w,target.Position))
             {Missing(w,"exact-authored-owned-active-distinct-sites-unconfirmed");return;}
+            if(w.Tick>=nextCensus)
+            {
+                nextCensus=w.Tick+1500;
+                var table=w.Characters;
+                var groups=w.Squads.All.Where(x=>x.Town==town.Index&&x.Faction==owner).ToArray();
+                var residents=groups.SelectMany(x=>x.Members).Distinct().Where(table.IsAlive)
+                    .Select(x=>table.TryResolveNext(x,out int slot)?table.Cold(slot):null).Where(x=>x is {IsPlayer:false}).ToArray();
+                var currentSource=ProductionSystem.TownWorkOf(w,donor);var currentTarget=ProductionSystem.TownWorkOf(w,target);
+                Note("CENSUS",new{w.Tick,gameHours=w.GameHours,town=townKey,owner=ownerKey,groups=groups.Length,
+                    liveResidents=residents.Length,freeAdults=residents.Count(x=>x is {Age:>=0.9f,SlaveState:0,SlaveOwner:<0,IsImprisoned:false}),
+                    plan92=residents.Count(x=>x?.Ai?.Step==TaskType.CollectOutputResource),
+                    plan93=residents.Count(x=>x?.Ai?.Step==TaskType.FillMachine),
+                    sourceLoaded=currentSource is not null,targetLoaded=currentTarget is not null,sourceUnits=currentSource?.Output?.Count,
+                    sourceSku=currentSource?.Output?.Recipe.Item,targetInputs=currentTarget?.Inputs.Select(x=>new{x.Item,x.Count,x.Level}),
+                    viewerSurface,readOnly=true});
+            }
             if(ProductionSystem.TownWorkOf(w,donor) is not {Output:{Count:>0}}&&boundDonor is null)
             {Missing(w,"no-existing-native-donor-with-physical-output");return;}
             var source=ProductionSystem.TownWorkOf(w,donor);var dest=ProductionSystem.TownWorkOf(w,target);
