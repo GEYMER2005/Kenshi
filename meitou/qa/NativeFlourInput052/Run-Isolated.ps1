@@ -2,6 +2,7 @@
 param(
     [string]$InputPackage,
     [string]$AutonomyPackage,
+    [switch]$PortalDiagnostic,[string]$PortalPackage,
     [Parameter(Mandatory)][string]$ObserverManifest,
     [Parameter(Mandatory)][string]$ObserverDll,
     [ValidateRange(35000,49000)][int]$Port=38458,
@@ -17,6 +18,8 @@ $sourceClient=Join-Path $lab 'client\0.52.0'
 if($PrepareOnly -eq $LaunchApproved){throw 'Use exactly one of PrepareOnly or LaunchApproved.'}
 if($NearCohortSeed -and ($UseVerifiedSeed -or $CohortOnly)){throw "NearCohortSeed requires a fresh paired setup, not an archived seed or census."}
 if($CohortNativeDay -and !$CohortOnly){throw "CohortNativeDay requires observer-only mode."}
+if($PortalDiagnostic -and (!$PortalPackage -or $CohortOnly -or $CohortNativeDay -or $NearCohortSeed)){throw "PortalDiagnostic is the fixed paid disabled-control case, not a census or seed."}
+if(!$PortalDiagnostic -and $PortalPackage){throw "PortalPackage requires PortalDiagnostic."}
 function Plain([string]$path){
     $f=Get-Item -LiteralPath $path -Force
     if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Reparse point not permitted: $path"}
@@ -103,6 +106,34 @@ if((Split-Path -Leaf $manifest) -cne 'meitou.json' -or (Split-Path -Leaf $dll) -
 $om=Get-Content -LiteralPath $manifest -Raw|ConvertFrom-Json
 if($om.id -cne 'leb-native-flour-observer-052-qa' -or $om.gameVersion -cne '0.52.0' -or
    @($om.assemblies).Count -ne 1 -or $om.assemblies[0] -cne (Split-Path -Leaf $dll)){throw 'Wrong read-only observer manifest.'}
+$portalId='leb-native-civic-portal-052-qa'
+if($PortalDiagnostic){
+    $portal=LabPath $PortalPackage
+    if((Split-Path -Leaf $portal) -cne 'LEBCivicPortal052QA'){throw 'Exact isolated portal package required.'}
+    function ExactPackage([string]$dir,$expected){
+        $files=@(Get-ChildItem -LiteralPath $dir -Force)
+        if($files.Count -ne $expected.Count -or @($files|Where-Object {$_.PSIsContainer -or !$expected.ContainsKey($_.Name)}).Count){throw "Extra or missing package files: $dir"}
+        foreach($file in $files){GameHash $file.FullName $expected[$file.Name]}
+    }
+    ExactPackage $portal @{
+        'LebNativeCivicPortal052.dll'='4CC8C3E1BA5825026781BA7F8B77D2B72D0435C4A42824EA7C140B6443720FAD'
+        'meitou.json'='27CED22E04751B76BB0970C5CC634832A88D4BEF074348E02CD3CD63DE254A93'
+        'LEBCivicPortal052QA.mod'='54D092B416D7291DA685E5C9E13431448A072A633EA43397C3B7EF993D738055'
+    }
+    ExactPackage $inputRoot @{
+        'LEBFlourInput052QA.mod'='E318467CC13AA0E4F0B5DF48D6EFE8D5E581137A45CFC81B827ECCDF6725B20E'
+        'LivingEconomyBridge.NativeFlourInput052.QA.dll'='9AEBAA94D7B7EA9A026CDF27B0D1E49E2E7421EC8EA0D6167B08B084545EB81B'
+        'QA-PROBE-ONLY'='90A6F5F4F9395758E63C6A444E187C7089CA292D41CDC0B5284E148A1B3C59D7'
+        'meitou.json'='BD769C0F313CDAD2C541866B64EB7B2CB33AE42F7F852B4DCB29C4DBD7FFE44A'
+    }
+    ExactPackage $autonomy @{
+        'LivingEconomyBridge.mod'='8E70EE2DF53F3A40D7C09DB47FCA7DD658B628CF50681C2E86DBE32C41F0840A'
+        'LivingEconomyBridge.Release052.dll'='2903A19FB7FE3C41B0C0A65314F790820E5895B3DFD80CD12F3A89EB340D1982'
+        'meitou.json'='8DB7A9F32E42708F5C6D2D73F936D07EACAD54981309D3EF72D4B8C5BAD86A8E'
+    }
+    GameHash $dll 'C03414F36FEBCDCE497F5E2BDFBFBE1C9BF9207F841BC9225FF8F161E378B499'
+    GameHash $manifest '1FB143DA60FA1F7EA220BE8377E9B0189BC0D9F7B3CA191418C076A1675F929B'
+}
 $checkpoint=LabPath (Join-Path $lab 'checkpoint\test-file-fingerprints.json')
 $fp=Get-Content -LiteralPath $checkpoint -Raw|ConvertFrom-Json
 
@@ -156,6 +187,11 @@ function Stage([string]$name){
     MinimalMod $obs 'LEBNativeFlourObserver052QA'
     $cfg=Join-Path $run 'flour.mods.cfg'
     $mods=if($CohortOnly){@('LEBNativeFlourObserver052QA.mod')}else{@('LEBFlourInput052QA.mod','LEBNativeFlourObserver052QA.mod','LivingEconomyBridge.mod')}
+    if($PortalDiagnostic){
+        if($name -cne "control"){throw "Portal diagnostic won't stage an active or fresh-seed case."}
+        CopyTree $portal (Join-Path $modRoot "LEBCivicPortal052QA")
+        $mods+=@("LEBCivicPortal052QA.mod")
+    }
     [IO.File]::WriteAllLines($cfg,[string[]]@($mods),$utf)
     $civic=Join-Path $modRoot 'LivingEconomyBridge\civic-production052.json'
     if(Test-Path -LiteralPath $civic){throw 'Use an unconfigured actual Autonomy package; do not inherit another scope.'}
@@ -213,7 +249,7 @@ function Start-Stage($stage){
         if((Test-Path -LiteralPath $script:out) -and (Log 'no-gpu\s+world ready')){break}
         Start-Sleep -Milliseconds 250
     }while($true)
-    $count=if($CohortOnly){1}else{3}
+    $count=if($CohortOnly){1}elseif($PortalDiagnostic){4}else{3}
     if(!(Log "$count enabled, $count loaded, 0 problems") -or !(Log "$count code mod\(s\) enabled") -or
        !(@(Listen).Count) -or @((Listen)|Where-Object {$_.OwningProcess -ne $script:owned.Id}).Count){
         throw 'Unexpected D QA mod count or loopback process identity.'
@@ -222,6 +258,7 @@ function Start-Stage($stage){
     foreach($id in $loadedIds){
         if(!(Log ('mod\s+'+[regex]::Escape($id)+': loaded from'))){throw "Expected exact loaded module missing: $id"}
     }
+    if($PortalDiagnostic -and !(Log ('mod\s+'+$portalId+': loaded from'))){throw "Exact portal observer not loaded."}
     $script:tcp=[Net.Sockets.TcpClient]::new('127.0.0.1',$Port)
     $stream=$script:tcp.GetStream();$stream.ReadTimeout=45000
     $script:writer=[IO.StreamWriter]::new($stream);$script:writer.AutoFlush=$true
@@ -279,6 +316,7 @@ function Clean-Exit {
     $script:tcp.Dispose();$script:tcp=$null;$script:owned=$null
 }
 $keys=@('KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_FLOUR_INPUT_NEAR_COHORT','LEB052_FLOUR_CENSUS_ONLY','LEB052_CIVIC_LAB_ROOT','LEB052_FLOUR_OBSERVE','LEB052_FLOUR_INPUT_PHASE',
+   'LEB052_CIVIC_PORTAL_OPT','LEB052_CIVIC_PORTAL_PRODUCER','LEB052_CIVIC_PORTAL_ACTOR','LEB052_CIVIC_PORTAL_SEED_SHA256',
    'LEB052_FLOUR_INPUT_OPT','LEB052_FLOUR_INPUT_FED','LEB052_FLOUR_INPUT_EMPTY','LEB052_FLOUR_INPUT_SEED_SHA256','LEB052_FLOUR_INPUT_BUY_PLAN')
 $old=@{};foreach($k in $keys){$old[$k]=[Environment]::GetEnvironmentVariable($k)}
 $lock=[Threading.Mutex]::new($false,'Local\KenshiLEBDFlour052Exclusive')
@@ -289,12 +327,20 @@ try{
     GameHash (Join-Path $sourceGame 'data\gamedata.base') $fp.steamGameData
     GameHash (Join-Path $sourceClient 'MeitouClient.exe') $fp.testClient
     Tree (Join-Path $sourceGame 'data');Tree (Join-Path $sourceGame 'locale');Tree $sourceClient
-    if($CohortOnly -or ($UseVerifiedSeed -and !$PrepareOnly)){
-        $archive=if($CohortNativeDay){'Flour052-Run-20261228-051230656-seed'}else{'Flour052-Run-20261228-041244409-seed'}
+    if($CohortOnly -or $PortalDiagnostic -or ($UseVerifiedSeed -and !$PrepareOnly)){
+        $archive=if($CohortNativeDay -or $PortalDiagnostic){'Flour052-Run-20261228-051230656-seed'}else{'Flour052-Run-20261228-041244409-seed'}
         $run=Join-Path $lab $archive
         $seed=[pscustomobject]@{Slot=(Join-Path $run 'profile\save\Bridge-QA-FlourInput052')}
         $null=LabPath $seed.Slot
         $log=(LabPath (Join-Path $run 'stdout.txt'))
+        if($PortalDiagnostic){
+            GameHash $log "FBB0B3D2E3BCBFB95C7491B4DE16ADFF57D934D3ECB43AC14D10F66A21794DC2"
+            $history=LabPath (Join-Path $lab "Flour052-Run-20261228-051230656-control\stdout.txt")
+            GameHash $history "51764ACA2669D5CF1FBD1556A155BD99233D0F6FB39D20949F314B2CCBC77EF9"
+            $actorMarker=Select-String -LiteralPath $history -Pattern 'FLOUR_OBS052_CANDIDATE tick=9765 id=(\d+\.\d+) record=54021-rebirth\.mod squad=19 checkpoint=first-ten row=StayInHome .* interior=43\.11:10-Newwworld-INGAME reasons=Height, Interior writes=False'
+            if(@($actorMarker).Count -ne 1 -or $actorMarker.Matches[0].Groups[1].Value -cne "108.0"){throw "Missing exact native authorized control candidate evidence."}
+            $portalActor=$actorMarker.Matches[0].Groups[1].Value
+        }
         $pm=Select-String -LiteralPath $log -Pattern ('FLOUR_INPUT052_SEED_END pass=True town=155-rebirth-INGAME owner=\d+ fed=([A-Za-z0-9.:-]+) empty=([A-Za-z0-9.:-]+) fedX=([-+0-9.Ee]+) fedY=([-+0-9.Ee]+) fedZ=([-+0-9.Ee]+) .* input=0/0 output=0/0 jobs=0/0 debugEmptyGeometryOnly=True noEnergy=True') |Select-Object -Last 1
         if(!$pm){throw 'Exact known virgin seed placement witness absent.'}
         $native=Tree $seed.Slot -Hashes
@@ -410,6 +456,22 @@ try{
         elseif($price -ne $controlPrice){throw 'Actual paid totals differ between paired same-seed branches.'}
         $inputHit=Wait-Mark "FLOUR_INPUT052_END pass=True town=155-rebirth-INGAME actor=1533661-rebirth\.mod fed=$escaped empty=$twin sku=1913-gamedata\.base paid=$price carrier=10->0 siloInput=0->10 twinInput=0 claimsBefore=0 outputBefore=0 nativePuts=10 trips=5 guardsIntact=True noDebugSupply=True noWorkerAssignment=True" 18
         $inputObserved=Wait-Mark 'FLOUR_OBS052_INPUT .*raw=10/0 claims=0/0' 3
+        if($PortalDiagnostic){
+            $safeActor=[regex]::Escape($portalActor)
+            $same=Log "FLOUR_OBS052_CANDIDATE tick=d+ id=$safeActor record=54021-rebirth.mod squad=19 checkpoint=first-ten row=StayInHome .* interior=43.11:10-Newwworld-INGAME reasons=Height, Interior writes=False"
+            if(!$same){throw 'Exact previously observed native actor/home/work blockers not reproduced at fully paid TEN; no replacement worker or scope override.'}
+            $portalTerminal=Wait-Mark 'CIVIC_PORTAL052 (?:STOP|NATURAL_ARRIVAL) ' 55 300
+            if(Log 'FLOUR_OBS052_ASSIGN|FLOUR_OBS052_OUTPUT|LEB052 civic production QA: exact scope armed'){throw 'Unexpected active Civic work during portal control.'}
+            @(Select-String -LiteralPath $script:out -Pattern 'CIVIC_PORTAL052 (?:REQUEST|PATH|WAIT|EXIT|STOP|NATURAL_ARRIVAL) ' | ForEach-Object Line) |
+                Set-Content -LiteralPath (Join-Path $report 'portal.log') -Encoding utf8NoBOM
+            @{phase='disabled paid portal diagnostic';seedSha256=$seedBase.Quick;fed=$fed;empty=$empty;witnessedCandidate=$same.Line;
+                actualPaidTotal=$price;ten=$inputHit.Line;portalTerminal=$portalTerminal.Line;assignment=$false;procurement=$false} |
+                ConvertTo-Json | Set-Content -LiteralPath (Join-Path $report 'PORTAL.json') -Encoding utf8NoBOM
+            Clean-Exit
+            if(!(Same $seedBase (Tree $case.Slot -Hashes))){throw 'Portal diagnostic changed its exact copied seed.'}
+            "PORTAL DIAGNOSTIC ONLY: $report";$portalTerminal.Line
+            return
+        }
         $terminal=Wait-Mark "FLOUR_OBS052_END pass=True mode=$name .*fed=$escaped empty=$twin" 170 300
         $jobs=@(Select-String -LiteralPath $script:out -Pattern "LEB052 civic production QA: native job assigned in town=155-rebirth-INGAME; station=$escaped; worker=([0-9.]+); tick=([0-9]+)")
         if($name -ceq 'active'){
