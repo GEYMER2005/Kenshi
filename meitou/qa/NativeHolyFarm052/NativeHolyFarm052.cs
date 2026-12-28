@@ -70,6 +70,11 @@ public sealed partial class NativeHolyFarm052 : IMod
                 ctx.AddSystem("leb-native-holy-farm-cold-052",_=>new ColdArchive(ctx.Log,slot,expected),SystemAnchor.End);
                 return;
             }
+            if(mode=="remote-focus"&&Environment.GetEnvironmentVariable("LEB052_HOLY_FARM_NAV_PRIME")=="1")
+            {
+                ctx.AddSystem("leb-native-holy-farm-nav-prime-052",_=>new RoadCachePrime(ctx.Log),SystemAnchor.End);
+                return;
+            }
             if(mode is "offscreen" or "remote-focus")
             {
                 FocusRelay? relay=null;

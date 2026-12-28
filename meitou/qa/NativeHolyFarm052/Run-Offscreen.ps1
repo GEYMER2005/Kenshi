@@ -11,6 +11,7 @@ param(
     [switch]$RetryKnownRoadStall,
     [switch]$DiagnoseKnownRoadStall,
     [switch]$PrewarmRoadSector,
+    [switch]$PrimeNativeRoadCache,
     [switch]$PrepareOnly,
     [switch]$LaunchApproved
 )
@@ -32,6 +33,9 @@ if($DiagnoseKnownRoadStall -and (!$RemoteFocus -or $NativeFocusQueue -or $WaitFo
     throw 'The D native road query mode must be isolated from focus, rain and route retries.'
 }
 if($PrewarmRoadSector -and !$DiagnoseKnownRoadStall){throw 'Use -PrewarmRoadSector only with isolated -DiagnoseKnownRoadStall.'}
+if($PrimeNativeRoadCache -and (!$DiagnoseKnownRoadStall -or $PrewarmRoadSector)){
+    throw 'Use -PrimeNativeRoadCache only with the independent road planning lane, without camera prewarm.'
+}
 $prefix=if($RemoteFocus){'HOLY_FARM052_REMOTE_'}else{'HOLY_FARM052_OFFSCREEN_'}
 $stageName=if($RemoteFocus){'remote-focus'}else{'offscreen'}
 $lab=$null
@@ -143,6 +147,8 @@ function Stop-Owned {
     $script:proc=$null
 }
 function Start-Stage([string]$stage){
+    $script:isPrime=($PrimeNativeRoadCache -and $stage -ceq 'nav-prime')
+    $env:LEB052_HOLY_FARM_NAV_PRIME=if($script:isPrime){'1'}else{''}
     if($lab){
         $another=@(Get-Process -Name MeitouClient,kenshi_x64 -ErrorAction SilentlyContinue |
                     Where-Object {$_.Path -and $_.Path.StartsWith($lab+'\',[StringComparison]::OrdinalIgnoreCase)})
@@ -201,7 +207,10 @@ function Start-Stage([string]$stage){
     $script:reader=[IO.StreamReader]::new($socket)
     $null=Require 'speed 0'
 }
-function Ask([ValidatePattern('^(speed 0|step (?:300|600)|quit|tp -36360 -30060|camera focus -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|observe --radius 100|observe --radius 1800|leb-holy-farm-sector (?:farm|return)|leb-holy-road-focus (?:prewarm|return))$')][string]$cmd){
+function Ask([ValidatePattern('^(speed [01]|step (?:300|600)|quit|tp -36360 -30060|tp -33610\.28 -26713\.60|camera focus -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|observe --radius 100|observe --radius 1800|leb-holy-farm-sector (?:farm|return)|leb-holy-road-focus (?:prewarm|return))$')][string]$cmd){
+    if(($cmd -ceq 'speed 1' -or $cmd -ceq 'tp -33610.28 -26713.60') -and !$script:isPrime){
+        throw 'Natural speed/prime placement command is only allowed in the separate nav prime process.'
+    }
     $id="farm-"+(++$script:seq)
     $script:writer.WriteLine("$id $cmd")
     do{
@@ -225,9 +234,9 @@ function Close-Clean([string]$stage){
     $script:tcp.Dispose();$script:tcp=$null;$script:proc=$null
 }
 $oldEnv=@{}
-$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN','LEB052_HOLY_FARM_NAV_DIAG','LEB052_HOLY_FARM_ROAD_PREWARM'
+$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN','LEB052_HOLY_FARM_NAV_DIAG','LEB052_HOLY_FARM_ROAD_PREWARM','LEB052_HOLY_FARM_NAV_PRIME'
 foreach($key in $envKeys){$oldEnv[$key]=[Environment]::GetEnvironmentVariable($key)}
-$script:seq=0;$script:proc=$null;$script:tcp=$null
+$script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeHolyFarmOffscreen052')
 $locked=$false
 try {
@@ -236,6 +245,70 @@ try {
     $env:KENSHI_PATH=$game
     $env:MEITOU_DATA_DIR=$profile
     $env:LEB052_HOLY_FARM_LAB_ROOT=if($lab){$lab}else{''}
+    $primeWitness=$null
+    if($PrimeNativeRoadCache){
+        $navRoot=Join-Path $profile 'navmesh'
+        $tile=Join-Path $navRoot 'zone.24.26.nav'
+        if(Test-Path -LiteralPath $tile){throw 'Prime profile already contained exact native nav tile; no reuse from other profiles.'}
+        $primeStart=[DateTime]::UtcNow
+        Start-Stage 'nav-prime'
+        # Explicit one-time QA placement before any measured traversal; no
+        # camera re-focus or player crossing is claimed in this process.
+        $null=Require 'tp -33610.28 -26713.60'
+        $null=Require 'speed 1'
+        $ready=$null
+        $captured=$null
+        $previousKey=$null
+        $until=[DateTime]::UtcNow.AddSeconds(300)
+        while([DateTime]::UtcNow -lt $until -and !$script:proc.HasExited){
+            $available=Select-String -LiteralPath $script:out -Pattern ('HOLY_FARM052_ROAD_PRIME_READY (?<j>\{.+\})$') | Select-Object -Last 1
+            if($available){
+                $ready=$available.Matches[0].Groups['j'].Value|ConvertFrom-Json
+                if($ready.zone -cne '24.26' -or !$ready.active -or !$ready.loaded -or !$ready.requested -or
+                   $ready.pending -or !$ready.surface){throw 'Exact native nav-ready witness diverged.'}
+            }
+            if($ready -and (Test-Path -LiteralPath $tile -PathType Leaf)){
+                $item=Get-Item -LiteralPath $tile -Force
+                if((Get-Item -LiteralPath $navRoot -Force).LinkType -or $item.LinkType -or $item.Length -le 0 -or
+                   $item.Length -gt 16777216 -or $item.LastWriteTimeUtc -lt $primeStart.AddSeconds(-1)){
+                    throw 'Unexpected exact native cache provenance.'
+                }
+                $key="$($item.Length)/$($item.LastWriteTimeUtc.Ticks)"
+                if($key -eq $previousKey){
+                    $hash=(Get-FileHash -LiteralPath $tile -Algorithm SHA256).Hash
+                    $after=Get-Item -LiteralPath $tile -Force
+                    if($key -eq "$($after.Length)/$($after.LastWriteTimeUtc.Ticks)"){
+                        $captured=[ordered]@{tile='zone.24.26.nav';bytes=$after.Length;sha256=$hash;
+                            writeUtc=$after.LastWriteTimeUtc.ToString('o');observedNativeReady=$ready;sameProfile=$profile}
+                        break
+                    }
+                }
+                $previousKey=$key
+            }
+            Start-Sleep -Seconds 2
+        }
+        if($script:proc.HasExited){throw 'Prime process exited before native cache qualification.'}
+        $null=Require 'speed 0'
+        Close-Clean 'nav-prime'
+        if((Test-Path -LiteralPath (Join-Path $profile 'save') -PathType Container) -and
+           @(Get-ChildItem -LiteralPath (Join-Path $profile 'save') -Recurse -Filter 'quick.save' -File).Count){
+            throw 'Unexpected QA save in prime profile.'
+        }
+        if(!$captured){
+            $result=[ordered]@{scope='native-Holy-Farm-road-cache-prime';stage='native-road-cache-prime-not-qualified';
+                observedNativeReady=$ready;tilePresent=(Test-Path -LiteralPath $tile -PathType Leaf);
+                wallLimitSeconds=300;routeStarted=$false;saveWritten=$false}
+            [IO.File]::WriteAllText((Join-Path $run 'OBSERVATION.json'),($result|ConvertTo-Json -Depth 6),$utf)
+            $result|ConvertTo-Json -Depth 6
+            return
+        }
+        if(!(Test-Path -LiteralPath $tile -PathType Leaf) -or
+           (Get-FileHash -LiteralPath $tile -Algorithm SHA256).Hash -cne $captured.sha256){
+            throw 'Native cache changed before the fresh planning restart.'
+        }
+        $primeWitness=$captured
+        [IO.File]::WriteAllText((Join-Path $run 'NATIVE-ROAD-PRIME.json'),($primeWitness|ConvertTo-Json -Depth 7),$utf)
+    }
     Start-Stage $stageName
     # This is explicit placement of the sole QA observer before measurement, not travel evidence.
     $null=Require 'tp -36360 -30060'
@@ -423,6 +496,11 @@ try {
     $remoteResults=if($RemoteFocus){@(Select-String -LiteralPath $script:out -Pattern ("${prefix}RESULT "+'(?<j>\{.+\})$')|ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json})}else{@()}
     $result=[ordered]@{scope=$scope;exactActiveHarvestArmed=$armed;
                        nativeWaypointsReached=$reached;fullAbsenceBaseline=[bool](Log "${prefix}BASELINE ");terminal=$ends;saveWritten=$false}
+    if($PrimeNativeRoadCache){
+        $result.roadCachePrime=$primeWitness
+        $result.nativeTileAtEnd=if(Test-Path -LiteralPath $tile -PathType Leaf){(Get-FileHash -LiteralPath $tile -Algorithm SHA256).Hash}else{$null}
+        $result.nativeTileUnchangedAtEnd=$result.nativeTileAtEnd -ceq $primeWitness.sha256
+    }
     $result.routeRetryApproved=[bool]$RetryKnownRoadStall
     $result.routeRetried=$routeRetried
     $result.routeEvidence=$routeEvidence.ToArray()

@@ -347,3 +347,51 @@ focus. The positive focus evidence is
 normal for some adjacent zones to remain requested by an anchored player;
 return is native focus readback, not a zone-unload claim. No rain,
 farm active work, wheat, save, market, or fully unloaded proof in this lane.
+
+#### Optional same-profile native road cache prime
+
+This differs from camera prewarm and repeated manual tick loops. In 0.52
+the client wires the population zone gate to actual
+`NavSystem.Walkability.World.Contains(zone)`. The worker writes a native
+`.nav` cache before publishing the mesh into that world. In a failed
+prewarm, the 24.26 file was written after the last gameplay log; the earlier
+successful drive had the file while gameplay still ran. Bytes at offsets
+20–23 of otherwise identical-length meshes differed between isolated
+runs, so external cache copying is not a valid test. This probe grants no
+route authorization based merely on a file's existence or signature.
+
+From the D-only lab runner, use **`-RemoteFocus -DiagnoseKnownRoadStall
+-PrimeNativeRoadCache`**, not camera prewarm, native farm focus, rain or
+route-retry flags. It uses two sequential processes in one fresh isolated
+run/shell/profile; the first has no route observer, the second is a fresh
+new game (not a save load).
+
+1. Prime process: the exact D profile initially has no 24.26 tile.
+   Perform one declared QA player placement at the existing vanilla
+   road point (-33610.28, -26713.60) and allow ordinary native speed 1.
+   No camera focus on 24.26 and no movement/crossing claimed. Wait at
+   most 300 real wall seconds rather than issuing a new rapid batch of
+   ticks. Qualification requires the exact real sole player on the
+   outdoor native surface, zone 24.26 active/loaded/requested, mesh
+   ready, plus the same freshly generated
+   `profile/navmesh/zone.24.26.nav` stable across consecutive polls.
+2. Pause and quit that exact process cleanly; require no save and
+   verify the native tile SHA256 is unchanged. Record the status,
+   timestamp, hash and native ready frame in `NATIVE-ROAD-PRIME.json`.
+   No cache is imported, installed, edited, copied or seeded. Baseline
+   failure records `native-road-cache-prime-not-qualified` and starts no
+   continuation.
+3. Restart a second fresh game on the same original mods/game/profile.
+   Complete only the already verified prior travel to the anchor and
+   perform the native planning diagnostic. Still do not issue the
+   previously stalled sixth move. The recorded prior SHA does not
+   bypass new-process readiness, active-zone or path query guards;
+   `OBSERVATION.json` reports the prime evidence, tile readback,
+   and new-process planner result separately. A rebuild, missing mesh
+   or no exact path is a bounded result, not a reason to transplant a
+   cache or force native loading.
+
+The only intended file writes in the run are normal engine cache and
+runner logs. The observer never writes, and the runner never saves a
+world. Neither running a process nor measuring a route is part of the
+source/build validation of this switch.
