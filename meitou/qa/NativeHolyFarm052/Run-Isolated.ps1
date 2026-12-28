@@ -120,7 +120,7 @@ function Start-Stage([string]$stage,[string]$slotToLoad){
     $script:reader=[IO.StreamReader]::new($socket)
     $null=Require 'speed 0'
 }
-function Ask([ValidatePattern('^(speed 0|step 600|step 300|quit|tp -36360 -30060|camera focus -36360 -30060|observe --radius 1800|quicksave Bridge-QA-HolyFarm052)$')][string]$cmd){
+function Ask([ValidatePattern('^(speed 0|step (?:[1-9][0-9]{0,2})|quit|tp -36360 -30060|camera focus -36360 -30060|observe --radius 1800|quicksave Bridge-QA-HolyFarm052)$')][string]$cmd){
     $id="farm-"+(++$script:seq)
     $script:writer.WriteLine("$id $cmd")
     do{
@@ -162,7 +162,28 @@ try {
     if($at.Count -ne 3 -or [Math]::Abs([double]$at[0]+36360) -gt 300 -or [Math]::Abs([double]$at[2]+30060) -gt 300){
         throw 'Fresh observer did not reach the exact Holy Farm area.'
     }
-    for($n=0;$n -lt 153 -and !(Log 'LEB_HOLY_FARM052 HARVEST_WITNESS ');$n++){Advance 600}
+    # For the native save lane, align the end of each later batch to the known read-only
+    # sample phase. The observer runs at End of an exact world tick, so stop just after it.
+    function LatestField([string]$key){
+        $escaped=[regex]::Escape($key)
+        $samples=Select-String -LiteralPath $script:out -Pattern ('LEB_HOLY_FARM052 field (?<json>\{.*"key":"'+$escaped+'".*\})$')|Select-Object -Last 1
+        if($samples){$samples.Matches[0].Groups['json'].Value|ConvertFrom-Json}
+    }
+    $targetField='24.25:2745-Newwworld-INGAME'
+    $lastTick=$null
+    if($ColdVerify){
+        $step=Require 'step 300'
+        $lastTick=[long]$step.data.tick
+        $phase=LatestField $targetField
+        if($phase){
+            $delta=(([long]$phase.tick+1-$lastTick)%300+300)%300
+            if($delta -gt 0){$lastTick=[long](Require "step $delta").data.tick}
+        }
+    }
+    for($n=0;$n -lt 153 -and !(Log 'LEB_HOLY_FARM052 HARVEST_WITNESS ');$n++){
+        $lastTick=[long](Require 'step 600').data.tick
+        Start-Sleep -Milliseconds 170
+    }
     $w=@((Select-String -LiteralPath $script:out -Pattern 'LEB_HOLY_FARM052 HARVEST_WITNESS (?<json>\{.+\})$') | ForEach-Object {$_.Matches[0].Groups['json'].Value|ConvertFrom-Json})
     $f=@((Select-String -LiteralPath $script:out -SimpleMatch 'LEB_HOLY_FARM052 field ').Line)
     $source=@((Select-String -LiteralPath $script:out -SimpleMatch 'LEB_HOLY_FARM052 sources ').Line)
@@ -175,7 +196,7 @@ try {
         $slot=Join-Path $profile 'save\Bridge-QA-HolyFarm052'
         $at=(Require 'observe --radius 1800').data.origin
         if($at.Count -ne 3 -or [Math]::Abs([double]$at[0]+36360) -gt 300 -or [Math]::Abs([double]$at[2]+30060) -gt 300 -or
-           $field.Count -ne 1 -or $field[0].tick -lt $w[-1].tick1 -or !$field[0].fieldActive -or !$field[0].fieldLoaded -or
+           $field.Count -ne 1 -or $field[0].tick -lt $w[-1].tick1 -or $null -eq $lastTick -or $lastTick-$field[0].tick -notin @(0,1) -or !$field[0].fieldActive -or !$field[0].fieldLoaded -or
            $field[0].outputRecord -cne '1913-gamedata.base' -or [int]$field[0].units -lt 1 -or (Test-Path -LiteralPath $slot)){
             Close-Clean 'observe'; throw 'Latest exact physical wheat baseline not proven; no Save As.'
         }
