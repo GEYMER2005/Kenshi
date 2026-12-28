@@ -1,82 +1,61 @@
-# Private authored empty warehouse QA fixture, Meitou 0.52.0
+# V3 private authored depot annex, Meitou 0.52.0
 
 This source builds a data-only private mod in a new local QA package. The
 authoring console does not start Meitou or Kenshi, edit the base game, write a
-save, or alter any existing building. Do not copy the content into ordinary
-Meitou or Steam; native data-only levels are loaded wherever enabled, so the
-isolated shell/profile is an operator boundary, not a feature switch inside
-the data file.
+save, or alter existing buildings. Never load an earlier V1/V2 QA save with
+the V3 data asset. Native additive level files are active wherever the mod is
+enabled, so only stage this package in the isolated QA shell.
 
-## Author and verify offline
+## Offline author and verify
 
-PowerShell 7 from an isolated checkout:
+Run `Build-Package.ps1 -ClientDirectory <exact versions/0.52.0>
+-Dotnet <established .NET 11 SDK executable> -NewPackageRoot
+<new %LOCALAPPDATA%/Kenshi-AuthoredDepot052-Package-*>`.
 
-```powershell
-./Build-Package.ps1 -ClientDirectory "$env:LOCALAPPDATA\Meitou\versions\0.52.0" `
-  -Dotnet <path-to-established-.NET-11-SDK-dotnet.exe> `
-  -NewPackageRoot "$env:LOCALAPPDATA\Kenshi-AuthoredDepot052-Package-001"
-```
+The offline tool adds one private native town annex, one private Small Shack
+shell with unchanged ordinary native geometry and one Barrel A (18x18
+general non-merchant grid, `654-gamedata.base`). There are no item-placement
+groups or starting cargo. It reopens the package via installed native
+`LoadOrder`, `WorldLevelData`, `TownBuildings`, `BuildingLayouts` and verifies:
 
-The offline tool writes one additive `zone.43.11.zone` and one
-`interiors.level` under the new package. It then loads both with Meitou's real
-0.52.0 `LoadOrder`, `WorldLevelData`, `BuildingLayouts`, and `TownBuildings`.
-Verification requires exactly one new placement and the same record/position/
-rotation for **all** existing placements. The new authored Small Shack adds one
-private `LEB QA Depot` layout and exactly one vanilla Barrel A
-(`654-gamedata.base`), whose native fixture declaration has an 18x18 grid,
-function -1, no merchant capability flags, and matches the authored child
-world XYZ. No inventory or item-placement state is authored.
+- All existing town placements and every native building placement,
+  orientation and building→town assignment remain unchanged.
+- The one new parent and Barrel A belong to one distinct private annex
+  native town `18205206-LEBAuthoredDepot052QA-INGAME`, town record
+  `18205207-LEBAuthoredDepot052QA.mod`, not Sho-Battai. Native faction remains
+  `defaultEmpireFactionSID`. Shared faction is **not** ledger/business,
+  release authority, ownership of marketplace stock, or approval to
+  transport anything.
+- `ResidentsOverride=True` and zero town resident/default refs, empty native
+  `ResidentHomes.Entries`, no native default resident, and no allocated
+  resident from the actual native `ResidentHomes.Assign`.
+- Ordinary unlinked `CanHouse=True` shell with actual accepted
+  `ZoneGeometryGatherer.IsShellWithInterior` predicate and its exact native
+  `InteriorSites` entry. This accepts the geometry into the native build
+  pipeline, not proof of a connected walkable floor at runtime.
+- Exact plot X/Z `55400,-94880`, zone `44.11`, 1026.16 units to nearest
+  old building center, 1593.78 to nearest old town center. Exact live
+  candidate ID will be `44.11:18205201-LEBAuthoredDepot052QA-INGAME/0`;
+  native offline XYZ was `55375.297,992.86957,-94973.37`.
 
-Expected witness: `OFFLINE-WITNESS.txt`, exact town `155-rebirth-INGAME`,
-parent `43.11:18205201-LEBAuthoredDepot052QA-INGAME`, state
-`18205201-LEBAuthoredDepot052QA-INGAME-S23`, child
-`43.11:18205201-LEBAuthoredDepot052QA-INGAME/0`, owner
-`defaultEmpireFactionSID`. The QA plot at horizontal `53500,-94800` was
-211.4824 units from the nearest native placement center; this is a center
-distance, not a collision or pathfinding test. The native resolved fixture
-world XYZ is `53475.297,1015.83386,-94893.37`.
+## Why V1/V2 were insufficient
 
-## First live test (exclusive slot, not performed during authoring)
+V1's ordinary vanilla Small Shack was eligible for residential allocation;
+the new game's native Power Station template claimed it. V2 had a new
+private shell registered as no-residents via `links together=true`, but
+`ZoneGeometryGatherer.IsPlainBuilding` also rejects linked buildings for
+normal nav interior, even with `TownBuilding.HasInterior=True`. The actual
+V2 path probe found no depot interior at the Barrel A and stopped about 33
+world units away on the higher outside surface. Moving the barrel would
+not restore the missing nav classification. Keeping an unlinked clone with
+only a private layout **inside Sho-Battai** was tested offline too:
+`ResidentHomes.Assign` still assigned a generic resident with empty required
+layout. No native same-town solution was found that keeps ordinary interior
+geometry and excludes those generic residents without altering Sho-Battai's
+existing civic rules or ownership. The V3 annex deliberately separates those
+questions rather than modifying the existing town.
 
-1. Stage only `LEBAuthoredDepot052QA.mod` (data) plus
-   `LEBDepotDiscovery052QA.mod` (read-only probe) in a virgin isolated vanilla
-   shell and Meitou profile `%LOCALAPPDATA%/Kenshi-DepotDiscovery052-Run-*/profile`.
-   Append the second filename to the staged config. Validate both loaded, no
-   other mods, no ordinary Kenshi/Meitou process. Set
-   `LEB052_DEPOT_DISCOVERY_QA=read` with that exact isolated profile.
-2. Launch headless with staged `--mods-cfg`, `--new-game`, private
-   `--control-port`, and bounded `--quit-after`. Move only the staged QA
-   observer near `53500 -94800`; advance until the Sho-Battai zone is active.
-   Do not interact with any object. Save As once to `Bridge-QA-DepotDiscovery052`
-   in that virgin QA profile, then cleanly exit.
-3. Cold launch `--load "<profile>/save/Bridge-QA-DepotDiscovery052"` with the
-   same two mods, no movement and no save. Step until the discovery terminal
-   at tick 3600. Require `DEPOT_DISCOVERY052_EMPTY` for exactly the above native
-   parent/child/record with resolved XYZ, zero home/shop aliases, real empty
-   native runtime grid, and the known resident-owned storage excluded.
-   Verify the exact copied/isolated slot remained unchanged during cold.
-   An absent sidecar is permitted only for this empty first phase; it is not
-   evidence that cargo persists. No positive assumption if the grid does not appear.
-4. Any future actual cargo transfer is a distinct authorized physical custody
-   test. Use a QA courier with already verified cargo, no spontaneous stock, no
-   residential/merchant inventory, and require source depletion, one native
-   deposit, variant/quantity identity before/after a new cold Save As, and no
-   cargo reconstruction on failure. This asset and offline verification do
-   not prove native logistics, runtime creation, or unloaded production.
-
-### Revision: exclude private infrastructure from native resident allocation
-
-The first runtime seed replaced the supplied `LEB QA Depot` role on the
-vanilla Small Shack with `Power Station` and native resident template
-`1974-gamedata.base`. On disk the exact placement stayed put. The cause was
-`ResidentHomes.Order.Candidate`, which accepts buildings with `CanHouse`.
-`TownBuildingBuilder.NewBuilding` chooses `CanHouse` from the actual building
-record (a normal interior with no links qualifies). The revised package adds
-one private building record `18205205-LEBAuthoredDepot052QA.mod`, cloned from the
-native Small Shack template, and sets its native `links together` flag. The
-offline native loader now explicitly requires `CanHouse=False` and
-`HasInterior=True`, confirms the same fixture coordinates and no shop, and
-still checks no other level placement changed. This does not claim that the
-private shell is walkable at runtime. Start a fresh isolated new game, not a
-copy of the earlier resident-occupied seed. Same parent/fixture IDs and
-runtime command sequence; match the new private shell record in the evidence.
+First run the separate `NativeDepotAnnex052` read-only acceptance before any
+cargo probe. A physically purchased item from Sho-Battai can be a future
+transport source only under separately verified merchant and business
+authorization, not because both sites share a faction.
