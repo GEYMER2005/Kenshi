@@ -64,7 +64,7 @@ Growth or Harvest status alone is not produced inventory.
   subsequent approved copied QA load, use the same physical spectator
   location. Do not fast-forward or change time by bypassing native systems.
 * Inspect LEB_HOLY_FARM052 field/sources rows. They sample every 300 native
-  ticks for up to 240 nearby observations. A HARVEST_WITNESS requires
+  ticks for up to 300 nearby observations (through the following native morning). A HARVEST_WITNESS requires
   exact native field identity and the same machine instance in two samples,
   same real awake actor with exact native WorkOperate and WorkActive at both
   ends (explicit pretend task excluded), positive native operator count,

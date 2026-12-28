@@ -161,7 +161,7 @@ try {
     if($at.Count -ne 3 -or [Math]::Abs([double]$at[0]+36360) -gt 300 -or [Math]::Abs([double]$at[2]+30060) -gt 300){
         throw 'Fresh observer did not reach the exact Holy Farm area.'
     }
-    for($n=0;$n -lt 123 -and !(Log 'LEB_HOLY_FARM052 HARVEST_WITNESS ');$n++){Advance 600}
+    for($n=0;$n -lt 153 -and !(Log 'LEB_HOLY_FARM052 HARVEST_WITNESS ');$n++){Advance 600}
     Close-Clean 'observe'
     $w=@((Select-String -LiteralPath $script:out -Pattern 'LEB_HOLY_FARM052 HARVEST_WITNESS (?<json>\{.+\})$') | ForEach-Object {$_.Matches[0].Groups['json'].Value|ConvertFrom-Json})
     $f=@((Select-String -LiteralPath $script:out -SimpleMatch 'LEB_HOLY_FARM052 field ').Line)

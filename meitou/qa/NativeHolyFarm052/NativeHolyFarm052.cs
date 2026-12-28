@@ -64,7 +64,7 @@ public sealed class NativeHolyFarm052 : IMod
 
     sealed class Probe(Action<string> log,string mode,string slot) : ITickSystem,IWorldReady
     {
-        const int Visits=240, ActorLimit=256;
+        const int Visits=300, ActorLimit=256;
         readonly Dictionary<string,Sample> samples=new(StringComparer.Ordinal);
         long next=180;
         long nearTick;
