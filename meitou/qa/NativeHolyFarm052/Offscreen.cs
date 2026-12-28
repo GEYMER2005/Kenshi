@@ -12,7 +12,7 @@ using Meitou.Simulation.Production;
 
 public sealed partial class NativeHolyFarm052
 {
-    sealed class Offscreen(Action<string> log):ITickSystem,IWorldReady
+    sealed partial class Offscreen(Action<string> log,bool remote):ITickSystem,IWorldReady
     {
         const string Key="24.25:2745-Newwworld-INGAME", Native="townwork:"+Key;
         const int Cadence=30, Gap=90, FullWindow=16000;
@@ -33,10 +33,16 @@ public sealed partial class NativeHolyFarm052
         static bool Finite(Vector3 v)=>float.IsFinite(v.X)&&float.IsFinite(v.Y)&&float.IsFinite(v.Z);
         static bool Exact(TownBuilding? b)=>b is not null&&(b.Key==Key||b.RuntimeKey==Key||b.RuntimeKey==Native);
         static float Distance(Vector3 a,Vector3 b)=>Vector2.Distance(new(a.X,a.Z),new(b.X,b.Z));
-        void Row<T>(string phase,T data)=>log("HOLY_FARM052_OFFSCREEN_"+phase+" "+Json(data));
+        void Row<T>(string phase,T data)=>log((remote?"HOLY_FARM052_REMOTE_":"HOLY_FARM052_OFFSCREEN_")+phase+" "+Json(data));
         void End(string reason,long tick,bool physical=false,bool staffed=false)
         {
             closed=true;
+            if(remote)
+            {
+                Row("END",new{reason,tick,field=Key,armed=boundMachine is not null,absenceStarted,
+                    remoteActiveHarvest=remoteHarvest,remoteActive,focusTick,returnRequested,writes=false});
+                return;
+            }
             Row("END",new{reason,tick,field=Key,armed=boundMachine is not null,absenceStarted,
                 physicalIncrease=physical,staffedNativeIncrease=staffed,writes=false});
         }
@@ -148,6 +154,26 @@ public sealed partial class NativeHolyFarm052
                     actors=witnesses.Select(a=>a.Actor.ToString()),nativeOffscreenFlag,player=Pt(player)});
                 return;
             }
+
+            Worker[] RemoteWorkers()
+            {
+                var workers=new List<Worker>();
+                if(!Strong())return [];
+                foreach(var group in w.Squads.All.Where(s=>s.Faction==owner&&
+                    s.TemplateId is ("43928-rebirth.mod" or "43930-rebirth.mod")))
+                    foreach(var actor in group.Members)
+                        if(c.TryResolveNext(actor,out int slot)&&IsStrict(actor,slot,group.Id)&&c.Cold(slot) is {} npc)
+                            workers.Add(new(actor,group.Id,group.PlatoonId,npc.RecordId,npc.LastingId.Value));
+                return workers.Distinct().ToArray();
+            }
+
+            if(remote)
+            {
+                RemoteTick(w,field,machine,player,distance,active!.Value,loaded!.Value,requested!.Value,
+                    new Frame(w.Tick,output.Count,farm.Harvested,Strong(),RemoteWorkers()),farm.Status.ToString());
+                return;
+            }
+
             var actors=witnesses.Select(a=>{
                 var group=w.Squads.Find(a.Squad);
                 bool sameGroup=group is not null&&group.PlatoonId==a.Platoon&&group.Faction==owner&&

@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string]$Dotnet,
     [ValidateRange(35000,49000)][int]$Port=38458,
     [string]$ParallelLabRoot,
+    [switch]$RemoteFocus,
     [switch]$PrepareOnly,
     [switch]$LaunchApproved
 )
@@ -15,6 +16,12 @@ if($PrepareOnly -eq $LaunchApproved){throw 'Use exactly one of -PrepareOnly or -
 $local=(Resolve-Path -LiteralPath $env:LOCALAPPDATA).Path
 $homeQA=Join-Path $local 'Kenshi-LEB-052-QA'
 $template=(Resolve-Path -LiteralPath $IsolatedSourceGame).Path
+if($RemoteFocus -and (!$ParallelLabRoot -or $ParallelLabRoot.TrimEnd('\') -ine 'D:\Kenshi-LEB-Test' -or
+   !$PSScriptRoot.StartsWith('D:\Kenshi-LEB-Test\',[StringComparison]::OrdinalIgnoreCase))){
+    throw 'Remote focus requires the exact independent D lab.'
+}
+$prefix=if($RemoteFocus){'HOLY_FARM052_REMOTE_'}else{'HOLY_FARM052_OFFSCREEN_'}
+$stageName=if($RemoteFocus){'remote-focus'}else{'offscreen'}
 $lab=$null
 if($ParallelLabRoot){
     $lab=(Resolve-Path -LiteralPath $ParallelLabRoot).Path
@@ -81,7 +88,24 @@ if(Test-Path -LiteralPath $cache -PathType Container){
 }
 $pkg=Join-Path $game 'mods\LebHolyFarmQa052'
 $bin=Join-Path $run 'observer-build'
-& $Dotnet build (Join-Path $PSScriptRoot 'NativeHolyFarm052.csproj') -c Release -o $bin "-p:MeitouClientDirectory=$isolatedClient"
+if($RemoteFocus){
+    $buildState=Join-Path $run 'dotnet-state'
+    New-Item -ItemType Directory -Path $buildState | Out-Null
+    $buildEnv=@{}
+    $buildValues=@{DOTNET_CLI_HOME=$buildState;NUGET_PACKAGES=(Join-Path $buildState 'packages');
+        TEMP=$buildState;TMP=$buildState;DOTNET_GENERATE_ASPNET_CERTIFICATE='false';DOTNET_CLI_TELEMETRY_OPTOUT='1'}
+    try {
+        foreach($k in $buildValues.Keys){
+            $buildEnv[$k]=[Environment]::GetEnvironmentVariable($k)
+            [Environment]::SetEnvironmentVariable($k,$buildValues[$k])
+        }
+        & $Dotnet build (Join-Path $PSScriptRoot 'NativeHolyFarm052.csproj') -c Release -o $bin "-p:MeitouClientDirectory=$isolatedClient"
+    }finally{
+        foreach($k in $buildEnv.Keys){[Environment]::SetEnvironmentVariable($k,$buildEnv[$k])}
+    }
+}else{
+    & $Dotnet build (Join-Path $PSScriptRoot 'NativeHolyFarm052.csproj') -c Release -o $bin "-p:MeitouClientDirectory=$isolatedClient"
+}
 if($LASTEXITCODE){throw 'Pinned native farm observer build failed.'}
 New-Item -ItemType Directory -Path $pkg|Out-Null
 Copy-Item -LiteralPath (Join-Path $bin 'LebHolyFarmQa052.dll'),(Join-Path $PSScriptRoot 'meitou.json') -Destination $pkg
@@ -120,7 +144,7 @@ function Start-Stage([string]$stage){
     $err=Join-Path $run "$stage.err.txt"
     $script:responses=Join-Path $run "$stage.control.jsonl"
     $env:MEITOU_LOG_NAME="farm-offscreen-$stage.log"
-    $env:LEB052_HOLY_FARM_MODE='offscreen'
+    $env:LEB052_HOLY_FARM_MODE=$stageName
     $arg=@('--no-gpu','--action-log','off','--control-port',"$Port",
         '--mods-cfg',('"{0}"' -f $cfg),'--quit-after',$(if($lab){'1500'}else{'450'}))
     # The independent base copy uses English defaults, deliberately not the user's settings.
@@ -196,17 +220,17 @@ try {
     $env:KENSHI_PATH=$game
     $env:MEITOU_DATA_DIR=$profile
     $env:LEB052_HOLY_FARM_LAB_ROOT=if($lab){$lab}else{''}
-    Start-Stage 'offscreen'
+    Start-Stage $stageName
     # This is explicit placement of the sole QA observer before measurement, not travel evidence.
     $null=Require 'tp -36360 -30060'
     $null=Require 'camera focus -36360 -30060'
     Advance 300; Advance 300
     $at=(Require 'observe --radius 1800').data.origin
     if($at.Count -ne 3 -or [Math]::Abs([double]$at[0]+36360) -gt 300 -or [Math]::Abs([double]$at[2]+30060) -gt 300){throw 'Initial QA spectator placement not observed'}
-    for($n=0;$n -lt 166 -and !(Log 'HOLY_FARM052_OFFSCREEN_(?:ARM|END) ');$n++){Advance 600}
-    $armed=Log 'HOLY_FARM052_OFFSCREEN_ARM '
+    for($n=0;$n -lt 166 -and !(Log "${prefix}(?:ARM|END) ");$n++){Advance 600}
+    $armed=Log "${prefix}ARM "
     $reached=0
-    $allEnded='HOLY_FARM052_OFFSCREEN_(?:BASELINE|END) '
+    $allEnded="${prefix}(?:BASELINE|END) "
     if($armed -and !(Log $allEnded)){
         # Waypoints are bounded authored native roads, not a path guarantee. Each is
         # only credited after actual sole player coordinates. Never target NPC IDs.
@@ -229,17 +253,45 @@ try {
             }
             if(!$arrived){break}
         }
-        if((Log 'HOLY_FARM052_OFFSCREEN_BASELINE ') -and !(Log 'HOLY_FARM052_OFFSCREEN_END ')){
-            for($n=0;$n -lt 28 -and !(Log 'HOLY_FARM052_OFFSCREEN_END ');$n++){Advance 600}
+        if((Log "${prefix}BASELINE ") -and !(Log "${prefix}END ")){
+            if(!$RemoteFocus){
+                for($n=0;$n -lt 28 -and !(Log "${prefix}END ");$n++){Advance 600}
+            }else{
+                function Point($row){
+                    if($row.data.squad.Count -ne 1 -or $row.data.squad[0].position.Count -ne 3){throw 'Exact lone player position missing.'}
+                    return $row.data.squad[0].position
+                }
+                $old=Point (Require 'observe --radius 100')
+                $still=0
+                $fixed=$null
+                for($n=0;$n -lt 12 -and $still -lt 2 -and !(Log "${prefix}END ");$n++){
+                    Advance 300
+                    $fixed=Point (Require 'observe --radius 100')
+                    if([Math]::Abs([double]$fixed[0]-[double]$old[0]) -le 3 -and
+                       [Math]::Abs([double]$fixed[2]-[double]$old[2]) -le 3){$still++}else{$still=0}
+                    $old=$fixed
+                }
+                if($still -ge 2 -and !(Log "${prefix}END ")){
+                    $null=Require 'camera focus -36326 -29870'
+                    for($n=0;$n -lt 56 -and !(Log "${prefix}(?:RETURN_REQUIRED|END) ");$n++){Advance 600}
+                    # Always release a requested focus back to the real seated observer.
+                    $x=([double]$fixed[0]).ToString('0.###',$fmt); $z=([double]$fixed[2]).ToString('0.###',$fmt)
+                    $null=Require "camera focus $x $z"
+                    for($n=0;$n -lt 17 -and !(Log "${prefix}END ");$n++){Advance 600}
+                }
+            }
         }
     }
-    Close-Clean 'offscreen'
+    Close-Clean $stageName
     if(Test-Path -LiteralPath (Join-Path $profile 'save') -PathType Container){
         if(@(Get-ChildItem -LiteralPath (Join-Path $profile 'save') -Recurse -Filter 'quick.save' -File).Count){throw 'Unexpected QA save.'}
     }
-    $ends=@(Select-String -LiteralPath $script:out -Pattern 'HOLY_FARM052_OFFSCREEN_END (?<j>\{.+\})$'|ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json})
-    $result=[ordered]@{scope='native-Holy-Farm-staffed-offscreen-read-only';exactActiveHarvestArmed=$armed;
-                       nativeWaypointsReached=$reached;fullAbsenceBaseline=[bool](Log 'HOLY_FARM052_OFFSCREEN_BASELINE ');terminal=$ends;saveWritten=$false}
+    $ends=@(Select-String -LiteralPath $script:out -Pattern ("${prefix}END "+'(?<j>\{.+\})$')|ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json})
+    $scope=if($RemoteFocus){'native-Holy-Farm-distant-active-focus-read-only'}else{'native-Holy-Farm-staffed-offscreen-read-only'}
+    $remoteResults=if($RemoteFocus){@(Select-String -LiteralPath $script:out -Pattern ("${prefix}RESULT "+'(?<j>\{.+\})$')|ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json})}else{@()}
+    $result=[ordered]@{scope=$scope;exactActiveHarvestArmed=$armed;
+                       nativeWaypointsReached=$reached;fullAbsenceBaseline=[bool](Log "${prefix}BASELINE ");terminal=$ends;saveWritten=$false}
+    if($RemoteFocus){$result.remoteActiveAndRelease=$remoteResults;$result.fullyUnloadedProduction=$false}
     [IO.File]::WriteAllText((Join-Path $run 'OBSERVATION.json'),($result|ConvertTo-Json -Depth 6),$utf)
     $result|ConvertTo-Json -Depth 6
 } finally {

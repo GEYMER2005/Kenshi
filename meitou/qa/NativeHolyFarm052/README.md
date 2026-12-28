@@ -173,3 +173,46 @@ and limited to two available CPU threads. It permits the ordinary user
 client to remain open; it never terminates or changes that process. The
 per-run data aliases point only into the independent lab, not Steam.
 Existing LocalAppData-only QA behavior is unchanged by default.
+
+### Optional remote-focus sector experiment (D lab only)
+
+From this directory inside the separate D lab source, when the **D lab slot
+is available**:
+
+```powershell
+$sdk=(Get-ChildItem "$env:USERPROFILE\Documents\ChatGPT\*\.tools\dotnet11\dotnet.exe"|Select-Object -First 1).FullName
+./Run-Offscreen.ps1 -RemoteFocus -ParallelLabRoot 'D:\Kenshi-LEB-Test' -ClientDirectory 'D:\Kenshi-LEB-Test\client\0.52.0' -IsolatedSourceGame 'D:\Kenshi-LEB-Test\game' -Dotnet $sdk -Port 38463 -LaunchApproved
+```
+
+Compile/stage-only can use `-PrepareOnly` instead. Neither flag is run by
+the observer. The optional switch uses the existing independently audited
+D lab, low-impact process limits and owned native client; it must never
+attach to an ordinary game. It uses no saves. Without `-RemoteFocus` the
+original fully-unloaded negative lane and markers remain unchanged.
+
+After real active harvest, the sole observer travels via existing normal
+player waypoints. `HOLY_FARM052_REMOTE_BASELINE` requires all three native
+source zone bits false. Only after reaching stationary coordinates does
+the operator request the farm via native camera focus; the observer reads
+actual population focus, not just console acknowledgment. With the player
+remaining distant and stationary, `ACTIVE` requires exact source zone
+requested, loaded and active. `HARVEST` requires native wheat and harvested
+count rising in one interval wholly inside that window with overlapping
+awake, exact, genuinely operating native Holy Farmers. Those may be newly
+resident actors; the identity match is between the two native work samples,
+not by assuming any old runtime handle survived the unload.
+
+The budget is one camera request at a time, max 6,200 ticks to materialize,
+24,000 ticks active, up to 32 additional native active/loaded/requested
+zones and 256 additional high-water character slots relative to baseline.
+These are observed stop thresholds, not a way to limit native coverage
+before scheduling. The operator returns native camera focus to the actual
+stationary player on `RETURN_REQUIRED`, then verifies all three source
+bits fall false within the 8,600-tick release budget. `RESULT` with
+`remoteActiveHarvest=true` and `releaseProved=true` is the combined
+positive. Missing work, crop dormancy, focus rejection, overbudget sector,
+reentry, lost exact identity or unavailable nav remain bounded negative
+or unknown. **A positive is real distant but loaded-sector production,
+not fully unloaded staffed production.** No new labour, cargo, commands,
+settings, handoff, payroll, hydration or simulation ticks are issued by the
+observer, and no UI/client launch was used for building it.
