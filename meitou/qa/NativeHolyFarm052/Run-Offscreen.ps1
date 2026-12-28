@@ -229,10 +229,11 @@ function Start-Stage([string]$stage){
     $script:reader=[IO.StreamReader]::new($socket)
     $null=Require 'speed 0'
 }
-function Ask([ValidatePattern('^(speed [01]|step (?:30|300|600)|quit|tp -36360 -30060|tp -33610\.28 -26713\.60|camera focus -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|observe --radius 100|observe --radius 1800|leb-holy-farm-sector (?:farm|return)|leb-holy-road-focus (?:prewarm|return))$')][string]$cmd){
+function Ask([ValidatePattern('^(speed [01]|step (?:30|100|300|600)|quit|tp -36360 -30060|tp -33610\.28 -26713\.60|camera focus -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|observe --radius 100|observe --radius 1800|leb-holy-farm-sector (?:farm|return)|leb-holy-road-focus (?:prewarm|return))$')][string]$cmd){
     if(($cmd -ceq 'tp -33610.28 -26713.60' -and !$script:isPrime) -or
        ($cmd -ceq 'speed 1' -and !$script:isPrime -and !$script:southNativeWait -and !$script:startupNativeWait) -or
-       ($cmd -ceq 'step 30' -and (!$WallPacedNativeStartup -or !$script:startupReadback))){
+       ($cmd -ceq 'step 30' -and (!$WallPacedNativeStartup -or !$script:startupReadback)) -or
+       ($cmd -ceq 'step 100' -and (!$SouthAuthoredRoad -or !$script:southArrivalReadback))){
         throw 'Natural speed/prime placement command is only allowed in the separate nav prime or bounded southern readiness process.'
     }
     $id="farm-"+(++$script:seq)
@@ -260,7 +261,7 @@ function Close-Clean([string]$stage){
 $oldEnv=@{}
 $envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN','LEB052_HOLY_FARM_NAV_DIAG','LEB052_HOLY_FARM_ROAD_PREWARM','LEB052_HOLY_FARM_NAV_PRIME','LEB052_HOLY_FARM_SOUTH_ROAD','LEB052_HOLY_FARM_OBSERVE_ARM'
 foreach($key in $envKeys){$oldEnv[$key]=[Environment]::GetEnvironmentVariable($key)}
-$script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false;$script:southNativeWait=$false;$script:startupNativeWait=$false;$script:startupReadback=$false
+$script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false;$script:southNativeWait=$false;$script:startupNativeWait=$false;$script:startupReadback=$false;$script:southArrivalReadback=$false
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeHolyFarmOffscreen052')
 $locked=$false
 try {
@@ -484,6 +485,44 @@ try {
                    [Math]::Abs([double]$p.position[2]-[double]$plan.player.z) -gt 5){$out.Add('unchanged-player-position')}
                 return $out.ToArray()
             }
+            function SouthArrivalMismatches($plan,$arrival,$snapshot,[int]$edge,[long]$beforeOrderTick){
+                $out=[Collections.Generic.List[string]]::new()
+                $p=$snapshot.data.squad | Select-Object -First 1
+                $arrivalKey=CanonicalSouthCharacter $arrival.actor $false
+                if(!(SameSouthPlayer $snapshot)){$out.Add('console-player-not-exact-selected-live')}
+                if($null -eq $arrivalKey -or $arrivalKey -cne $southActorKey){$out.Add('native-arrival-character-id')}
+                if($arrival.road -cne '399-Newwworld' -or $arrival.index -ne $edge){
+                    $out.Add('native-arrival-road-or-edge')
+                }
+                $age=[long]$snapshot.data.tick-[long]$arrival.tick
+                if(!$arrival.tick -or !$snapshot.data.tick -or $age -lt 0 -or $age -gt 150){
+                    $out.Add('arrival-snapshot-tick-window')
+                }
+                if(!$beforeOrderTick -or !$plan.tick -or $beforeOrderTick -lt [long]$plan.tick -or
+                   [long]$arrival.tick -le $beforeOrderTick){
+                    $out.Add('native-arrival-not-after-attested-order')
+                }
+                $at=@($p.position)
+                $native=@($arrival.player.x,$arrival.player.y,$arrival.player.z)
+                $actualGoal=@($arrival.target.x,$arrival.target.y,$arrival.target.z)
+                $planGoal=@($plan.target.x,$plan.target.y,$plan.target.z)
+                if($at.Count -ne 3 -or @(($at+$native+$actualGoal+$planGoal) | Where-Object {
+                    $null -eq $_ -or ![double]::IsFinite([double]$_)
+                }).Count){$out.Add('arrival-positions-not-finite');return $out.ToArray()}
+                for($j=0;$j -lt 3;$j++){
+                    if([Math]::Abs([double]$actualGoal[$j]-[double]$planGoal[$j]) -gt .01){
+                        $out.Add('native-arrival-target-mismatch');break
+                    }
+                }
+                $dx=[double]$at[0]-[double]$planGoal[0];$dz=[double]$at[2]-[double]$planGoal[2]
+                if([Math]::Sqrt($dx*$dx+$dz*$dz) -gt 60){$out.Add('actual-arrival-distance')}
+                for($j=0;$j -lt 3;$j++){
+                    if([Math]::Abs([double]$at[$j]-[double]$native[$j]) -gt 5){
+                        $out.Add('console-native-arrival-position-mismatch');break
+                    }
+                }
+                return $out.ToArray()
+            }
             for($edge=15;$edge -le 40;$edge++){
                 if((Log 'HOLY_FARM052_SOUTH_(?:END|ABSENT) ') -or (Log "${prefix}END ")){break}
                 $plan=SouthEvidence 'EDGE_READY' $edge
@@ -523,42 +562,48 @@ try {
                     break
                 }
                 $x=([double]$plan.target.x).ToString('0.###',$fmt);$z=([double]$plan.target.z).ToString('0.###',$fmt)
-                $null=Require "order move $x $z"
+                $beforeOrderTick=[long]$snapshot.data.tick
+                $orderAck=Require "order move $x $z"
                 $arrival=$null
+                $arrivalConsole=$null
+                $nativeArrival=$null
                 $arrivalMismatch=$null
-                for($walk=0;$walk -lt 22 -and !(Log 'HOLY_FARM052_SOUTH_END ') -and !(Log "${prefix}END ");$walk++){
-                    Advance 300
+                # Same 6600-tick per-leg bound, same periodic follow-camera cadence.
+                # A native ARRIVED inside a 300-step request used to be too old for
+                # the independent 150-tick join before the runner could read it.
+                for($walk=1;$walk -le 66 -and !(Log 'HOLY_FARM052_SOUTH_END ') -and !(Log "${prefix}END ");$walk++){
+                    $script:southArrivalReadback=$true
+                    try{Advance 100}finally{$script:southArrivalReadback=$false}
+                    $nativeArrival=SouthEvidence 'ARRIVED' $edge
+                    if(!$nativeArrival -and $walk%3 -ne 0){continue}
                     $snapshot=Require 'observe --radius 100'
                     if(!(SameSouthPlayer $snapshot)){
                         $arrivalMismatch=@('console-player-not-exact-selected-live');break
                     }
                     $at=$snapshot.data.squad[0].position
+                    if($nativeArrival){
+                        $arrivalMismatch=@(SouthArrivalMismatches $plan $nativeArrival $snapshot $edge $beforeOrderTick)
+                        if(!$arrivalMismatch.Count){
+                            $arrival=$nativeArrival
+                            $arrivalConsole=[pscustomobject]@{tick=$snapshot.data.tick;actor=$snapshot.data.squad[0].id;
+                                position=$at;order=$snapshot.data.squad[0].order;task=$snapshot.data.squad[0].task}
+                        }else{break}
+                    }
                     # Follow the real player, never a future path endpoint.
                     $px=([double]$at[0]).ToString('0.###',$fmt);$pz=([double]$at[2]).ToString('0.###',$fmt)
                     $null=Require "camera focus $px $pz"
-                    $arrival=SouthEvidence 'ARRIVED' $edge
-                    if($arrival){
-                        $dx=[double]$at[0]-[double]$plan.target.x;$dz=[double]$at[2]-[double]$plan.target.z
-                        $arrivalKey=CanonicalSouthCharacter $arrival.actor $false
-                        $arrivalAge=[long]$snapshot.data.tick-[long]$arrival.tick
-                        $arrivalMismatch=@(
-                            if($null -eq $arrivalKey -or $arrivalKey -cne $southActorKey){'native-arrival-character-id'}
-                            if(!$arrival.tick -or !$snapshot.data.tick -or $arrivalAge -lt 0 -or $arrivalAge -gt 150){'arrival-snapshot-tick-window'}
-                            if([Math]::Sqrt($dx*$dx+$dz*$dz) -gt 60){'actual-arrival-distance'}
-                        )
-                        if($arrivalMismatch.Count){$arrival=$null}
-                        break
-                    }
+                    if($arrival){break}
                 }
                 if(!$arrival){
                     $southBlock=[ordered]@{edge=$edge;reason='no confirmed native endpoint arrival on attested edge';
                         plan=$plan;lastPosition=$snapshot.data.squad[0].position;lastTask=$snapshot.data.squad[0].task;
                         lastOrder=$snapshot.data.squad[0].order;mismatches=$arrivalMismatch;consoleTick=$snapshot.data.tick;
-                        consoleActor=$snapshot.data.squad[0].id}
+                        consoleActor=$snapshot.data.squad[0].id; beforeOrderTick=$beforeOrderTick; nativeArrival=$nativeArrival}
                     break
                 }
                 $reached++
-                $southEdgeEvidence.Add([pscustomobject]@{plan=$plan;arrived=$arrival})
+                $southEdgeEvidence.Add([pscustomobject]@{plan=$plan;arrived=$arrival;consoleArrival=$arrivalConsole;
+                    beforeOrderTick=$beforeOrderTick;orderResponseId=$orderAck.id})
             }
             if(!$southBlock -and !(Log 'HOLY_FARM052_SOUTH_(?:END|ABSENT) ') -and !(Log "${prefix}END ")){Advance 300}
             $southEnded=(Log 'HOLY_FARM052_SOUTH_ABSENT ') -and (Log "${prefix}BASELINE ")

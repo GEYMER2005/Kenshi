@@ -490,3 +490,14 @@ window. If no readiness was witnessed, finish with
 road order or wet focus. If ready, the unchanged strict harvest gate and arm
 budget still apply. Read `OBSERVATION.json.wallPacedStartup` for start,
 paused-end, probe-end and normal-end ticks plus measured wall times.
+
+Southern walking now reads native arrival markers after bounded 100-tick
+substeps, with the same 6600-tick per-edge travel cap and 150-tick freshness
+limit. The full console check is still taken at 300 ticks and now also on the
+first substep with a native arrival. Acceptance requires a native arrival
+strictly after the pre-order snapshot, the exact road/edge/typed player and
+authored target, and a fresh selected-player console sample matching the
+native arrival coordinates. Each accepted edge includes its pre-order tick,
+order response ID, native arrival and independent console arrival in the report.
+In run `062622799`, edge 19's real native arrival was t9390 and the next
+console sample t9556: 166 ticks apart. That old pair remains rejected.
