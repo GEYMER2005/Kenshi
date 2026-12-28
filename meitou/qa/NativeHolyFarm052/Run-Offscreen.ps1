@@ -13,6 +13,7 @@ param(
     [switch]$PrewarmRoadSector,
     [switch]$PrimeNativeRoadCache,
     [switch]$SouthAuthoredRoad,
+    [switch]$ObserveNativeArm,
     [switch]$PrepareOnly,
     [switch]$LaunchApproved
 )
@@ -41,6 +42,7 @@ if($SouthAuthoredRoad -and (!$RemoteFocus -or $DiagnoseKnownRoadStall -or $Retry
    ($NativeFocusQueue -and !$WaitForNativeRain))){
     throw 'Use -SouthAuthoredRoad with -RemoteFocus, optionally the complete native-focus/rain pair, and no north-road variants.'
 }
+if($ObserveNativeArm -and !$SouthAuthoredRoad){throw 'Use -ObserveNativeArm only with isolated -SouthAuthoredRoad.'}
 $prefix=if($RemoteFocus){'HOLY_FARM052_REMOTE_'}else{'HOLY_FARM052_OFFSCREEN_'}
 $stageName=if($RemoteFocus){'remote-focus'}else{'offscreen'}
 $lab=$null
@@ -178,6 +180,7 @@ function Start-Stage([string]$stage){
     $script:responses=Join-Path $run "$stage.control.jsonl"
     $env:MEITOU_LOG_NAME="farm-offscreen-$stage.log"
     $env:LEB052_HOLY_FARM_MODE=$stageName
+    $env:LEB052_HOLY_FARM_OBSERVE_ARM=if($ObserveNativeArm){'1'}else{''}
     $env:LEB052_HOLY_FARM_SOUTH_ROAD=if($SouthAuthoredRoad){'1'}else{''}
     $env:LEB052_HOLY_FARM_ROAD_PREWARM=if($PrewarmRoadSector){'1'}else{''}
     $env:LEB052_HOLY_FARM_NAV_DIAG=if($DiagnoseKnownRoadStall){'1'}else{''}
@@ -187,6 +190,7 @@ function Start-Stage([string]$stage){
         '--mods-cfg',('"{0}"' -f $cfg),'--quit-after',$(if($lab){'1500'}else{'450'}))
     # The independent base copy uses English defaults, deliberately not the user's settings.
     $startName=if($lab){'Holy Nation Citizen'}else{'Гражданин Святой Нации'}
+    if($ObserveNativeArm){$arg+=@('--seed','0')}
     $arg+=@('--new-game',('"{0}"' -f $startName))
     $script:proc=Start-Process -FilePath $exe -WorkingDirectory $profile -ArgumentList $arg -WindowStyle Hidden -RedirectStandardOutput $script:out -RedirectStandardError $err -PassThru
     if($lab){
@@ -251,7 +255,7 @@ function Close-Clean([string]$stage){
     $script:tcp.Dispose();$script:tcp=$null;$script:proc=$null
 }
 $oldEnv=@{}
-$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN','LEB052_HOLY_FARM_NAV_DIAG','LEB052_HOLY_FARM_ROAD_PREWARM','LEB052_HOLY_FARM_NAV_PRIME','LEB052_HOLY_FARM_SOUTH_ROAD'
+$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN','LEB052_HOLY_FARM_NAV_DIAG','LEB052_HOLY_FARM_ROAD_PREWARM','LEB052_HOLY_FARM_NAV_PRIME','LEB052_HOLY_FARM_SOUTH_ROAD','LEB052_HOLY_FARM_OBSERVE_ARM'
 foreach($key in $envKeys){$oldEnv[$key]=[Environment]::GetEnvironmentVariable($key)}
 $script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false;$script:southNativeWait=$false
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeHolyFarmOffscreen052')
@@ -650,6 +654,22 @@ try {
     $remoteResults=if($RemoteFocus){@(Select-String -LiteralPath $script:out -Pattern ("${prefix}RESULT "+'(?<j>\{.+\})$')|ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json})}else{@()}
     $result=[ordered]@{scope=$scope;exactActiveHarvestArmed=$armed;
                        nativeWaypointsReached=$reached;fullAbsenceBaseline=[bool](Log "${prefix}BASELINE ");terminal=$ends;saveWritten=$false}
+    if($ObserveNativeArm){
+        $armWeatherBoot=Get-Content -LiteralPath $script:out -TotalCount 50 | Where-Object {$_ -match '^weather\s+scheduler, seed '}
+        $armSample=Select-String -LiteralPath $script:out -Pattern ('HOLY_FARM052_REMOTE_ACTIVE_ARM_OBSERVATION (?<j>\{.+\})$') |
+            Select-Object -Last 1 | ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json -AsHashtable}
+        $counts=if($armSample){$armSample.counts}else{@{}}
+        $diagnosis=if($armed){'genuine-strict-native-harvest'}
+            elseif(!$armSample){'no-pre-arm-telemetry'}
+            elseif($counts['wet-staffed-no-paired-harvest'] -or $counts['wet-physical-increase-without-shared-strict-worker']){'wet-staffed-without-qualified-harvest'}
+            elseif($counts['wet-exact-awake-worker-machine-not-working']){'wet-awake-worker-but-machine-not-operating'}
+            elseif($counts['wet-no-exact-awake-operator']){'wet-without-exact-awake-operator'}
+            elseif($null -ne $armSample.highestReadyWetness){'ready-but-native-wetness-threshold-not-seen'}
+            elseif($counts['ready-weather-unavailable']){'ready-but-native-weather-unavailable'}
+            else{'exact-native-source-not-ready-near-observer'}
+        $result.activeArmObservation=[ordered]@{diagnosis=$diagnosis;lastNativeSample=$armSample;
+            runnerStepCapTicks=99600;freshWorldSeedArgument=0;nativeWeatherScheduleBootLine=($armWeatherBoot | Select-Object -First 1);nativeWaypointsReached=$reached}
+    }
     if($PrimeNativeRoadCache){
         $result.roadCachePrime=$primeWitness
         $result.nativeTileAtEnd=if(Test-Path -LiteralPath $tile -PathType Leaf){(Get-FileHash -LiteralPath $tile -Algorithm SHA256).Hash}else{$null}

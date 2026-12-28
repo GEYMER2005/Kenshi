@@ -12,7 +12,7 @@ using Meitou.Simulation.Production;
 
 public sealed partial class NativeHolyFarm052
 {
-    sealed partial class Offscreen(Action<string> log,bool remote,FocusRelay? focusRelay,bool waitForRain,SouthRoad? south):ITickSystem,IWorldReady
+    sealed partial class Offscreen(Action<string> log,bool remote,FocusRelay? focusRelay,bool waitForRain,SouthRoad? south,bool observeArm):ITickSystem,IWorldReady
     {
         const string Key="24.25:2745-Newwworld-INGAME", Native="townwork:"+Key;
         const int Cadence=30, Gap=90, FullWindow=16000;
@@ -28,6 +28,30 @@ public sealed partial class NativeHolyFarm052
         TownBuilding? boundField;
         Worker[] witnesses=[];
         Frame? activePrevious, offscreenPrevious;
+        const float ObservedWetness = 0.4f;
+        readonly Dictionary<string,int> armCounts = [];
+        long armFirst=-1, armLastReport=-1;
+        float? highestReadyWetness;
+        void ObserveArm(World w,string condition,bool? active=null,bool? loaded=null,bool? requested=null,
+            float? distance=null,Machine? machine=null, float? wetness=null,int strict=0,
+            bool ready=false,bool increase=false,bool witnessed=false)
+        {
+            if(!observeArm)return;
+            if(armFirst<0)armFirst=w.Tick;
+            armCounts.TryGetValue(condition,out int count);
+            armCounts[condition]=count+1;
+            if(ready&&wetness is { } wet)
+                highestReadyWetness=Math.Max(highestReadyWetness??wet,wet);
+            if(count!=0&&!witnessed&&w.Tick-armLastReport<1800)return;
+            armLastReport=w.Tick;
+            Row("ACTIVE_ARM_OBSERVATION",new{tick=w.Tick,firstTick=armFirst,localHour=w.GameHours%24d,sampleCadenceTicks=Cadence,
+                condition,field=Key,active,loaded,requested,distance,ready,
+                wetness,threshold=ObservedWetness,highestReadyWetness,strict,sameMachinePairedPhysicalIncrease=increase,
+                phaseFarm=machine?.Farm?.Status.ToString(),growth=machine?.Farm?.Growth,harvested=machine?.Farm?.Harvested,wheat=machine?.Output?.Count,
+                operators=machine?.Operators,lastOperators=machine?.LastOperators,nativeNeedsInputs=machine?.HasEmptyInputs,
+                water=machine?.Inputs.Where(input=>input.Takes(Water)).Select(input=>new{input.Count,input.Level,input.Rate}).ToArray(),
+                counts=armCounts,witnessed,writes=false});
+        }
 
         static object Pt(Vector3 v)=>new{x=v.X,y=v.Y,z=v.Z};
         static bool Finite(Vector3 v)=>float.IsFinite(v.X)&&float.IsFinite(v.Y)&&float.IsFinite(v.Z);
@@ -74,6 +98,7 @@ public sealed partial class NativeHolyFarm052
             {
                 activePrevious=null;
                 if(armed)End("exact authored field no longer resolvable",w.Tick);
+                else ObserveArm(w,"field-unresolved");
                 return;
             }
             var owner=p.FactionOfSite(town.Index);
@@ -87,6 +112,7 @@ public sealed partial class NativeHolyFarm052
             {
                 activePrevious=null;
                 if(armed)End("sole player observer no longer identifiable",w.Tick);
+                else ObserveArm(w,"observer-unresolved",active,loaded,requested);
                 return;
             }
             var player=c.Next[i].Position;
@@ -115,6 +141,7 @@ public sealed partial class NativeHolyFarm052
                     Row("MISSING",new{tick=w.Tick,active,loaded,requested,player=Pt(player),distance,machines=matched.Length});
                     End("exact native machine lost or ambiguous",w.Tick);
                 }
+                else ObserveArm(w,"machine-unresolved",active,loaded,requested,distance);
                 return;
             }
             if(armed&&(!ReferenceEquals(machine,boundMachine)||!ReferenceEquals(field,boundField)||
@@ -131,8 +158,13 @@ public sealed partial class NativeHolyFarm052
             bool Strong()=>machine.Active&&(machine.Operators>0||machine.LastOperators>0);
             if(!armed)
             {
-                if(active!=true||loaded!=true||requested!=true||distance>Near||!Strong())
-                {activePrevious=null;return;}
+                if(active!=true||loaded!=true||requested!=true||distance>Near)
+                {
+                    activePrevious=null;
+                    ObserveArm(w,distance>Near?"observer-not-near":"source-not-tri-ready",active,loaded,requested,distance);
+                    return;
+                }
+                if(!Strong()&&!observeArm){activePrevious=null;return;}
                 if(!ReferenceEquals(machine,candidateMachine)){activePrevious=null;candidateMachine=machine;}
                 var workers=new List<Worker>();
                 foreach(var group in w.Squads.All.Where(s=>s.Faction==owner&&
@@ -140,20 +172,34 @@ public sealed partial class NativeHolyFarm052
                     foreach(var actor in group.Members)
                         if(c.TryResolveNext(actor,out int slot)&&IsStrict(actor,slot,group.Id)&&c.Cold(slot) is {} npc)
                             workers.Add(new(actor,group.Id,group.PlatoonId,npc.RecordId,npc.LastingId.Value));
-                var current=new Frame(w.Tick,output.Count,farm.Harvested,true,workers.Distinct().ToArray());
+                bool strong=Strong();
+                var current=new Frame(w.Tick,output.Count,farm.Harvested,strong,workers.Distinct().ToArray());
                 var prior=activePrevious;
-                activePrevious=current;
-                if(prior is null||w.Tick-prior.Tick>Gap||
-                   output.Count<=prior.Wheat||farm.Harvested<=prior.Harvested)return;
-                witnesses=prior.Strict.Intersect(current.Strict).ToArray();
-                if(witnesses.Length==0)return;
+                activePrevious=strong?current:null;
+                bool increase=strong&&prior is not null&&w.Tick-prior.Tick<=Gap&&
+                    output.Count>prior.Wheat&&farm.Harvested>prior.Harvested;
+                var shared=increase?prior!.Strict.Intersect(current.Strict).ToArray():[];
+                if(observeArm)
+                {
+                    var wet=w.Weather?.At(field.Position.X,field.Position.Z)?.Wetness;
+                    string condition=shared.Length>0?"strict-harvest-witness":
+                        wet is null?"ready-weather-unavailable":
+                        wet<ObservedWetness?"ready-below-wetness-threshold":
+                        current.Strict.Length==0?"wet-no-exact-awake-operator":
+                        !strong?"wet-exact-awake-worker-machine-not-working":
+                        increase?"wet-physical-increase-without-shared-strict-worker":
+                        "wet-staffed-no-paired-harvest";
+                    ObserveArm(w,condition,active,loaded,requested,distance,machine,wet,current.Strict.Length,true,increase,shared.Length>0);
+                }
+                if(shared.Length==0)return;
+                witnesses=shared;
                 boundMachine=machine;
                 boundField=field;
                 sourceTown=town.Index;
                 nativeOffscreenFlag=prod.UnloadedProduction;
                 observer=playerId;
                 playerPrevious=player;playerTick=w.Tick;
-                Row("ARM",new{tick0=prior.Tick,tick=w.Tick,field=Key,machine=machine.Site,wheatBefore=prior.Wheat,
+                Row("ARM",new{tick0=prior!.Tick,tick=w.Tick,field=Key,machine=machine.Site,wheatBefore=prior.Wheat,
                     wheat=output.Count,harvestedBefore=prior.Harvested,harvested=farm.Harvested,
                     actors=witnesses.Select(a=>a.Actor.ToString()),nativeOffscreenFlag,player=Pt(player)});
                 return;

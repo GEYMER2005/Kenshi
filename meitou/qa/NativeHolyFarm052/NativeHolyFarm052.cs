@@ -104,7 +104,8 @@ public sealed partial class NativeHolyFarm052 : IMod
                     if(game is null||SouthRoad.Open(ctx.Log,game) is not {} road)return;
                     south=road;
                 }
-                ctx.AddSystem("leb-native-holy-farm-offscreen-052",_=>new Offscreen(ctx.Log,mode=="remote-focus",relay,waitForRain,south),SystemAnchor.End);
+                ctx.AddSystem("leb-native-holy-farm-offscreen-052",_=>new Offscreen(ctx.Log,mode=="remote-focus",relay,waitForRain,south,
+                    south is not null&&Environment.GetEnvironmentVariable("LEB052_HOLY_FARM_OBSERVE_ARM")=="1"),SystemAnchor.End);
                 return;
             }
             ctx.AddSystem("leb-native-holy-farm-observe-052",_=>new Probe(ctx.Log,mode,slot),SystemAnchor.End);

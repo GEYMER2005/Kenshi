@@ -442,3 +442,34 @@ the unchanged real position (including Y), exact plan/site readiness
 and a snapshot no more than 150 ticks after the native evidence. Stop
 reports now list the specific failed identity, position, clock, road,
 readiness or plan gates with both original keys/ticks.
+
+### Optional southern initial-harvest diagnostics
+
+Add `-ObserveNativeArm` to the existing exclusive D-only
+`Run-Offscreen.ps1 -RemoteFocus -SouthAuthoredRoad` invocation (the same
+`-WaitForNativeRain -NativeFocusQueue` may still be added for the later,
+independently gated phase). Normal launch still requires `-LaunchApproved`.
+The opt-in explicitly pins the shipped CLI's default world `--seed 0` and
+records the native weather scheduler's separate boot line; it never sets
+weather, native jobs, speed beyond the existing runner, crops, time, or stock.
+The 166 × 600 step cap after initial placement is unchanged.
+
+D logs `051026170` and `052815611` both had native weather seed 1 and
+the same initial light-rain interval. The first genuinely harvested at
+tick 41730 (0→1 physical wheat, 5→6 harvested, same actor 2.0); the second did
+not arm by tick 100201 even though the region announced a second day's rain.
+A regional weather announcement is not exact field wetness; a deterministic
+weather schedule is not evidence that native terrain activation, staffing or
+field state recur at an exact tick. No reliable fixed harvest window was proved.
+
+`HOLY_FARM052_REMOTE_ACTIVE_ARM_OBSERVATION` takes read-only 30-tick native
+samples before arming, logs the first sample in each condition and periodic
+snapshots (~1800 ticks), and always emits the final true witness if one occurs.
+`OBSERVATION.json.activeArmObservation` differentiates no examined native
+readiness, missing weather, ready but below wetness 0.4, wet without exact
+awake native work, wet with an exact awake worker but idle machine, and wet
+staffed without a qualified harvest. Periodic totals end at the recorded
+last sample (not a continuous simulation claim). The threshold is diagnostic,
+not proof of irrigation or a new barrier to authentic harvest from retained
+water. Departure still requires the old strict same-worker/same-machine
+physical harvest pair; telemetry never makes a waypoint eligible.
