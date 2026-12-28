@@ -25,6 +25,17 @@ function Start-Process {
     $script:argList=$ArgumentList
     $script:starts++
     $script:bootMode=$env:LEB052_TOWN_CUSTODY_CAMERA_ONLY
+    if($env:LEB052_TOWN_CUSTODY_PREQUALIFY -ceq '1'){
+        if($env:LEB052_TOWN_CUSTODY_OPT -cne 'OBSERVE-NATIVE-92-93-ONLY' -or
+           $env:LEB052_TOWN_CUSTODY_TOWN -cne '7-Newwworld-INGAME' -or
+           $env:LEB052_TOWN_CUSTODY_OWNER -cne '1083-gamedata.base' -or
+           $env:LEB052_TOWN_CUSTODY_CAMERA_ONLY -cne '0' -or
+           [Environment]::GetEnvironmentVariables().Contains('LEB052_TOWN_CUSTODY_SOURCE') -or
+           [Environment]::GetEnvironmentVariables().Contains('LEB052_TOWN_CUSTODY_TARGET')){
+            throw 'BAD HOLY PREQUALIFIER ENV'
+        }
+        throw 'MOCK ONLY HOLY PROCESS INTERCEPT'
+    }
     if($env:LEB052_TOWN_CUSTODY_OPT -cne 'OBSERVE-NATIVE-92-93-ONLY' -or
        $env:LEB052_TOWN_CUSTODY_TOWN -cne '158-rebirth-INGAME' -or
        $env:LEB052_TOWN_CUSTODY_OWNER -cne '1084-gamedata.base' -or
@@ -73,3 +84,36 @@ foreach($command in @('tp 52075 -9675','camera focus 52075 -9675')){
     try{Ask $command;throw 'native-start relocation was not rejected'}catch{if($_.Exception.Message -notlike 'NativeStart forbids post-start relocation*'){throw}}
 }
 'PASS: exact native authored-start package exclusive hashes, no PrepareOnly process, exact native CLI start intercepted, denies both relocation paths.'
+
+
+$holyPkg="$root\TownCustody052-Package-20261229-003511390\LEBTownProducerCustody052QA"
+$demandPkg="$root\TownCustody052-Package-20261229-002401388\LEBTownProducerCustody052QA"
+Expect 'HolyPrequalify is an exclusive*' @{Package=$holyPkg;PrepareOnly=$true;HolyPrequalify=$true;ObserveDemand=$true}
+Expect 'HolyPrequalify is an exclusive*' @{Package=$holyPkg;LaunchApproved=$true;HolyPrequalify=$true;CameraOnly=$true}
+Expect 'ObserveDemand requires NativeStart*' @{Package=$demandPkg;PrepareOnly=$true;ObserveDemand=$true}
+Expect 'Exact D QA hash mismatch*' @{Package=$demandPkg;PrepareOnly=$true;HolyPrequalify=$true}
+Expect 'Exact D QA hash mismatch*' @{Package=$holyPkg;PrepareOnly=$true;NativeStart=$true;ObserveDemand=$true}
+$out=& $run -Package $holyPkg -HolyPrequalify -PrepareOnly
+if($out -notlike '*PREPARED virgin D native observer*' -or $script:starts -ne 3 -or $script:leases -ne 3){throw 'Holy PrepareOnly acquired lease or process'}
+$prefix='LEB052_TOWN_CUSTODY_'
+$restore=@{}
+foreach($key in 'SOURCE','TARGET','PREQUALIFY'){$name=$prefix+$key;$restore[$name]=[Environment]::GetEnvironmentVariable($name)}
+try{
+    [Environment]::SetEnvironmentVariable($prefix+'SOURCE','stale-source')
+    [Environment]::SetEnvironmentVariable($prefix+'TARGET','stale-target')
+    [Environment]::SetEnvironmentVariable($prefix+'PREQUALIFY','old-mode')
+    Expect 'MOCK ONLY HOLY PROCESS INTERCEPT*' @{Package=$holyPkg;LaunchApproved=$true;HolyPrequalify=$true}
+    if($script:starts -ne 4 -or $script:leases -ne 4 -or
+       $script:argList[[Array]::IndexOf($script:argList,'--new-game')+1] -cne '"LEB QA Holy Farm Scout"' -or
+       [Environment]::GetEnvironmentVariable($prefix+'SOURCE') -cne 'stale-source' -or
+       [Environment]::GetEnvironmentVariable($prefix+'TARGET') -cne 'stale-target' -or
+       [Environment]::GetEnvironmentVariable($prefix+'PREQUALIFY') -cne 'old-mode'){
+        throw 'Holy CLI start or parent env restoration failed'
+    }
+}finally{
+    foreach($name in $restore.Keys){
+        if($null -eq $restore[$name]){[Environment]::SetEnvironmentVariable($name,[NullString]::Value)}
+        else{[Environment]::SetEnvironmentVariable($name,$restore[$name])}
+    }
+}
+'PASS: exact Holy Farm native boot is exclusive; source and target removed before process creation, and inherited settings restored.'
