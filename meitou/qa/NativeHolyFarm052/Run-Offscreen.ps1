@@ -123,7 +123,9 @@ function Start-Stage([string]$stage){
     $env:LEB052_HOLY_FARM_MODE='offscreen'
     $arg=@('--no-gpu','--action-log','off','--control-port',"$Port",
         '--mods-cfg',('"{0}"' -f $cfg),'--quit-after',$(if($lab){'1500'}else{'450'}))
-    $arg+=@('--new-game','"Гражданин Святой Нации"')
+    # The independent base copy uses English defaults, deliberately not the user's settings.
+    $startName=if($lab){'Holy Nation Citizen'}else{'Гражданин Святой Нации'}
+    $arg+=@('--new-game',('"{0}"' -f $startName))
     $script:proc=Start-Process -FilePath $exe -WorkingDirectory $profile -ArgumentList $arg -WindowStyle Hidden -RedirectStandardOutput $script:out -RedirectStandardError $err -PassThru
     if($lab){
         try {
