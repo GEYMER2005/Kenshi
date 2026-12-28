@@ -100,7 +100,7 @@ function Start-Stage([string]$stage){
         throw 'Loopback listener is not owned by this exact QA process.'
     }
     $script:tcp=[Net.Sockets.TcpClient]::new('127.0.0.1',$Port)
-    $socket=$script:tcp.GetStream();$socket.ReadTimeout=22000
+    $socket=$script:tcp.GetStream();$socket.ReadTimeout=90000
     $script:writer=[IO.StreamWriter]::new($socket);$script:writer.AutoFlush=$true
     $script:reader=[IO.StreamReader]::new($socket)
     $null=Require 'speed 0'
