@@ -51,3 +51,19 @@ Compiled with the supplied Meitou 0.52.0 assemblies. No game, GUI, fixture
 placement, transfer, save, order, or cold verification was run in this
 worktree. Limits are not a claim about all of Kenshi; clipboard logs are
 local, and no binary/log/save is checked into source control.
+
+### Courier and geometry diagnostics
+
+Each summary now distinguishes squad, unique member, lot/courier and
+geometry gates. Squad eligibility excludes shops, contracts and known
+map campaign, held or QA-spawned groups. Members are enumerated by actual
+owned squad membership (not just leaders) and require native adult civilian
+behaviour or genuine idle, no work/order, no combat, no captivity, same-owner
+active outdoor location and ordinary native capacity. Member counts are
+per scan; lot/courier counts can repeat for different real lots or shops.
+Geometry checks each eligible carrier position at most once per scan, with
+24 bearings on eight close rings, an eight-unit walkable snap, active outdoors
+and existing 40-unit building-centre clearance. Planned points allow only
+54 units of three-dimensional contact and 15 vertical units; actual native
+placement still must verify 55/18 and unchanged owner/town. A missing gate
+is diagnosed; the probe does not transfer, spawn or move actors to bypass it.

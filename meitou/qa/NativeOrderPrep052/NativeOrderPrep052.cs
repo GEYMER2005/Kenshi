@@ -14,6 +14,7 @@ using Meitou.Simulation.Carrying;
 using Meitou.Simulation.Construction;
 using Meitou.Simulation.Factions;
 using Meitou.Simulation.Items;
+using Meitou.Simulation.Locks;
 using Meitou.Simulation.Movement;
 using Meitou.Simulation.Population;
 using Meitou.Simulation.Production;
@@ -90,6 +91,46 @@ public sealed class NativeOrderPrep052 : IMod
                 Live(q.Leader,out int i)&&chars.Cold(i) is {} ownerActor&&CanCarry(ownerActor)&&Here(chars.Next[i].Position)).
                 OrderBy(q=>q.Shop!.Building,StringComparer.Ordinal).Take(ShopLimit).ToArray();
             int potential=0,compatibleLots=0,placements=0;
+            var gates=new SortedDictionary<string,int>(StringComparer.Ordinal);
+            var geometry=new Dictionary<int,Vector3?>();
+            var couriers=new List<(CharacterId Actor,int Slot,CharacterCold Cold,Inventory Bag,Vector3 Position)>();
+            var seen=new HashSet<CharacterId>();
+            void Hit(string gate)=>gates[gate]=gates.GetValueOrDefault(gate)+1;
+            foreach(var group in w.Squads.All.Where(x=>x.Faction==faction).OrderBy(x=>x.Id))
+            {
+                if(group.Shop is not null){Hit("squad-is-shop");continue;}
+                if(group.Ai?.Contract is not null){Hit("squad-has-contract");continue;}
+                if(group.PlatoonId>=0&&w.Platoons.Find(group.PlatoonId) is {} map&&
+                   (map.Held||map.Campaign is not null||map.ModSpawned))
+                {Hit("squad-assigned-to-native-campaign-hold-or-qa-spawn");continue;}
+                Hit("squad-same-owner-no-shop-no-contract");
+                foreach(var who in group.Members.OrderBy(x=>x))
+                {
+                    if(!Live(who,out int j)){Hit("member-not-live");continue;}
+                    if(j>=ActorLimit){Hit("member-outside-actor-bound");continue;}
+                    if(chars.Cold(j) is not {} c||c.SquadId!=group.Id||c.Faction!=faction)
+                    {Hit("member-owner-or-squad-mismatch");continue;}
+                    if(!seen.Add(who)){Hit("member-duplicate");continue;}
+                    if(j==bi||c.IsPlayer){Hit("member-is-player");continue;}
+                    if(c.Inventory is not {} bag){Hit("member-no-native-inventory");continue;}
+                    if(c.InCombat||c.Fleeing){Hit("member-in-combat-or-fleeing");continue;}
+                    if(c.IsImprisoned||c.InSomething!=HeldState.None||
+                       !c.Carrying.IsNone||!c.CarriedBy.IsNone){Hit("member-held-or-carrying");continue;}
+                    if(c.Medical is not {Dead:false,Incapacitated:false}||!float.IsFinite(c.Age)||c.Age<0.9f)
+                    {Hit("member-inactive-or-underage");continue;}
+                    if(c.OrderQueue.Count!=0||c.Jobs.Count!=0||c.Operating)
+                    {Hit("member-has-native-work-or-orders");continue;}
+                    if(CarrySystem.Asleep(chars,j)){Hit("member-asleep");continue;}
+                    if(c.Running is null ? !c.AmIdle : c.Running.Row.ToString() is not ("RelaxInTownPackage" or "StayInHome" or "Shopping"))
+                    {Hit("member-not-idle-or-in-native-civilian-behaviour");continue;}
+                    Vector3 pos=chars.Next[j].Position;
+                    if(!Here(pos)){Hit("member-zone-inactive");continue;}
+                    if(Vector2.DistanceSquared(Flat(pos),Flat(site.Position))>900*900){Hit("member-outside-town-radius");continue;}
+                    if(w.Walkability.InteriorNear(pos,8) is not null){Hit("member-indoors");continue;}
+                    Hit(group.Leader==who?"eligible-civilian-leader":"eligible-civilian-nonleader");
+                    couriers.Add((who,j,c,bag,pos));
+                }
+            }
             foreach(var supplier in stores)
             foreach(var target in stores)
             {
@@ -129,47 +170,73 @@ public sealed class NativeOrderPrep052 : IMod
                         }
                         if(shapes.Length==0)continue;
                         compatibleLots++;
-                        foreach(var group in w.Squads.All.Where(x=>x.Faction==faction&&x.Shop is null).OrderBy(x=>x.Id))
+                        foreach(var escort in couriers)
                         {
-                            var porter=group.Leader;
-                            if(!Live(porter,out int j)||j>=ActorLimit||j==bi||j==sellerIndex||porter==supplier.Leader||
-                               chars.Cold(j) is not {Inventory:{} bag} npc||!CanCarry(npc)||CarrySystem.Asleep(chars,j)||
-                               npc.Faction!=faction||!Here(chars.Next[j].Position)||ReferenceEquals(bag,source)||
-                               !NativeCustodyScan.CanEnterUnguardedPorterInventory(pop,npc,lot)||
-                               !bag.Copy().Add(lot.WithQuantity(2)))continue;
-                            Vector3 pos=chars.Next[j].Position;
-                            if(Vector2.DistanceSquared(Flat(pos),Flat(site.Position))>900*900||
-                               Vector2.DistanceSquared(Flat(pos),Flat(chars.Next[sellerIndex].Position))>1200*1200||
-                               w.Walkability.InteriorNear(pos,8) is not null)continue;
-                            Vector3? point=Placement(pos);
-                            if(point is null)continue;
+                            var (porter,j,npc,bag,pos)=escort;
+                            if(j==sellerIndex||porter==supplier.Leader||ReferenceEquals(bag,source))
+                            {Hit("lot-courier-alias-or-counter-owner");continue;}
+                            if(Vector2.DistanceSquared(Flat(pos),Flat(chars.Next[sellerIndex].Position))>1200*1200)
+                            {Hit("lot-courier-outside-seller-radius");continue;}
+                            if(!NativeCustodyScan.CanEnterUnguardedPorterInventory(pop,npc,lot))
+                            {Hit("lot-courier-rejected-native-item-guard");continue;}
+                            if(!bag.Copy().Add(lot.WithQuantity(2)))
+                            {Hit("lot-courier-bag-cannot-fit-exact-quantity");continue;}
+                            if(!geometry.TryGetValue(j,out var point))
+                            {
+                                if(geometry.Count>=ActorLimit){Hit("geometry-actor-bound");continue;}
+                                point=Placement(pos);
+                                geometry.Add(j,point);
+                            }
+                            if(point is null){Hit("lot-courier-no-contact-placement");continue;}
                             placements++;
+                            Emit("selected exact existing civilian and an unoccupied outdoor contact point");
                             Stage(supplier,targetKey,source,lot,shapes[0],point.Value,porter,j,bi,target.Leader);
                             return;
                         }
                     }
                 }
             }
-            log("LEB_ORDER_PREP052 summary "+JsonSerializer.Serialize(new{visit=visits,tick=w.Tick,
-                registeredVerifiedShops=stores.Length,potentialPassiveLots=potential,compatibleLots,contactPlacementCandidates=placements,
-                missing=stores.Length<2?"supplier/target same-faction fixture pair":potential==0?
-                  "extant depot-only passive supplier lot":compatibleLots==0?"native storage definition accepting the lot":"active safe courier with clear contact-compatible placement"}));
+            Emit(stores.Length<2?"supplier/target same-faction fixture pair":potential==0?
+                  "extant depot-only passive supplier lot":compatibleLots==0?"native storage definition accepting the lot":
+                  couriers.Count==0?"eligible awake outdoor existing civilian":"lot-compatible existing civilian with clear contact-compatible placement");
             if(visits>=Visits)Stop("bounded fixture preparation exhausted");
+
+            void Emit(string note)=>log("LEB_ORDER_PREP052 summary "+JsonSerializer.Serialize(new{visit=visits,tick=w.Tick,
+                registeredVerifiedShops=stores.Length,potentialPassiveLots=potential,compatibleLots,
+                eligibleCouriers=couriers.Count,geometryUniqueActors=geometry.Count,
+                contactPlacementCandidates=placements,gates,missing=note}));
 
             Vector3? Placement(Vector3 actor)
             {
-                Vector2[] axes=[Vector2.UnitX,-Vector2.UnitX,Vector2.UnitY,-Vector2.UnitY,
-                    Vector2.Normalize(new(1,1)),Vector2.Normalize(new(1,-1)),Vector2.Normalize(new(-1,-1)),Vector2.Normalize(new(-1,1))];
-                foreach(float r in new[]{37f,46f,28f})
-                foreach(var a in axes)
+                Hit("geometry-actor-checked");
+                var close=w.Buildings.All.Where(b=>Vector2.DistanceSquared(Flat(b.Position),Flat(actor))<100*100)
+                   .Select(b=>Flat(b.Position)).ToArray();
+                var visited=new HashSet<Vector2>();
+                const int bearings=24;
+                foreach(float r in new[]{37f,46f,28f,34f,40f,49f,52f,24f})
+                for(int direction=0;direction<bearings;direction++)
                 {
-                    if(!WalkableSpots.Nearest(w.Walkability,Flat(actor)+r*a,out var at,8)||
-                       WalkableSpots.GroundLevel(w.Walkability,at) is not {} y||MathF.Abs(y-actor.Y)>15||
-                       w.Buildings.All.Any(b=>Vector2.DistanceSquared(Flat(b.Position),at)<40*40))continue;
+                    float angle=direction*(MathF.Tau/bearings);
+                    var a=new Vector2(MathF.Cos(angle),MathF.Sin(angle));
+                    Hit("geometry-samples");
+                    if(!WalkableSpots.Nearest(w.Walkability,Flat(actor)+r*a,out var at,8))
+                    {Hit("geometry-no-walkable-snap");continue;}
+                    if(!visited.Add(at)){Hit("geometry-duplicate-snapped-point");continue;}
+                    if(WalkableSpots.GroundLevel(w.Walkability,at) is not {} y||!float.IsFinite(y))
+                    {Hit("geometry-invalid-ground");continue;}
+                    if(MathF.Abs(y-actor.Y)>15){Hit("geometry-height-over-conservative-limit");continue;}
+                    if(close.Any(b=>Vector2.DistanceSquared(b,at)<40*40))
+                    {Hit("geometry-native-building-clearance");continue;}
                     Vector3 put=new(at.X,y,at.Y);
-                    if(Vector3.DistanceSquared(put,actor)>50*50||!Here(put)||w.Walkability.InteriorNear(put,8) is not null)continue;
+                    // The actual placement is again checked against native 55/18 after creation.
+                    if(Vector3.DistanceSquared(put,actor)>54*54)
+                    {Hit("geometry-outside-native-contact");continue;}
+                    if(!Here(put)){Hit("geometry-point-zone-inactive");continue;}
+                    if(w.Walkability.InteriorNear(put,8) is not null){Hit("geometry-point-indoors");continue;}
+                    Hit("geometry-clear-contact-point");
                     return put;
                 }
+                Hit("geometry-no-contact-point-for-actor");
                 return null;
             }
 
