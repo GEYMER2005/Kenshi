@@ -8,7 +8,9 @@ param(
     [ValidatePattern('^[\p{L} ][\p{L} ]{0,79}$')][string]$StartName = 'Гражданин Империи',
     [int]$Port = 37451,
     [switch]$VerifyCold,
-    [switch]$IntegratedProbe
+    [switch]$IntegratedProbe,
+    [ValidatePattern('^[A-Za-z0-9._:-]{1,180}$')][string[]]$ExcludeTown=@(),
+    [ValidatePattern('^[A-Za-z0-9._:-]{1,180}$')][string[]]$ExcludeItem=@()
 )
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
@@ -108,6 +110,7 @@ function FindFixture([bool]$control) {
                 if(!$control -and ($witness.town -cne $target.Town -or
                     $witness.building -cne $target.Building -or !$witness.active)){continue}
                 if($control -and $witness.active){throw 'Control fixture unexpectedly active.'}
+                if($control -and $ExcludeTown -ccontains $witness.town){continue}
                 $null=Send 'trade close'
                 $open=Send "trade open $traderId"
                 if(!$open.ok){continue}
@@ -121,6 +124,7 @@ function FindFixture([bool]$control) {
                     # The native debug trade command chooses by visible name; no ambiguous names.
                     $sameName=@($view.data.stock | Where-Object name -CEq $item.name)
                     if($sameName.Count -ne 1){continue}
+                    if($control -and $ExcludeItem -ccontains $item.record){continue}
                     $candidate=Quote $item.record
                     if($candidate -and $candidate.Price -ge 4 -and $candidate.Total -eq ($candidate.Qty*$candidate.Price) -and
                         (CharacterKey $candidate.TraderId) -ceq $traderId){
