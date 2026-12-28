@@ -338,14 +338,14 @@ try{
             GameHash $log "FBB0B3D2E3BCBFB95C7491B4DE16ADFF57D934D3ECB43AC14D10F66A21794DC2"
             $history=LabPath (Join-Path $lab "Flour052-Run-20261228-051230656-control\stdout.txt")
             GameHash $history "51764ACA2669D5CF1FBD1556A155BD99233D0F6FB39D20949F314B2CCBC77EF9"
-            $actorMarker=Select-String -LiteralPath $history -Pattern 'FLOUR_OBS052_CANDIDATE tick=9765 id=(\d+\.\d+) record=54021-rebirth\.mod squad=19 checkpoint=first-ten row=StayInHome .* interior=43\.11:10-Newwworld-INGAME reasons=Height, Interior writes=False'
+            $actorMarker=Select-String -LiteralPath $history -Pattern 'FLOUR_OBS052_CANDIDATE tick=9765 id=(108\.0)(?= ) record=54021-rebirth\.mod squad=19 checkpoint=first-ten row=StayInHome .* interior=43\.11:10-Newwworld-INGAME reasons=Height, Interior writes=False'
             if(@($actorMarker).Count -ne 1 -or $actorMarker.Matches[0].Groups[1].Value -cne "108.0"){throw "Missing exact native authorized control candidate evidence."}
             $portalActor=$actorMarker.Matches[0].Groups[1].Value
         }
         $pm=Select-String -LiteralPath $log -Pattern ('FLOUR_INPUT052_SEED_END pass=True town=155-rebirth-INGAME owner=\d+ fed=([A-Za-z0-9.:-]+) empty=([A-Za-z0-9.:-]+) fedX=([-+0-9.Ee]+) fedY=([-+0-9.Ee]+) fedZ=([-+0-9.Ee]+) .* input=0/0 output=0/0 jobs=0/0 debugEmptyGeometryOnly=True noEnergy=True') |Select-Object -Last 1
         if(!$pm){throw 'Exact known virgin seed placement witness absent.'}
         $native=Tree $seed.Slot -Hashes
-        $expectedQuick=if($CohortNativeDay){'2DB8202482059E4C2CD780F0B25AB11007869F3BA9108A9078BD40E79C99FB91'}else{'80CCE460FE3034BDDB0AD454051E72FA2CA94F0061F0551E5EB21CF6585B7ACF'}
+        $expectedQuick=if($CohortNativeDay -or $PortalDiagnostic){'2DB8202482059E4C2CD780F0B25AB11007869F3BA9108A9078BD40E79C99FB91'}else{'80CCE460FE3034BDDB0AD454051E72FA2CA94F0061F0551E5EB21CF6585B7ACF'}
         if($native.Quick -cne $expectedQuick){
             throw 'The verified geometric seed quick.save differs.'
         }
@@ -356,7 +356,7 @@ try{
         })
         [Array]::Sort($tree,[StringComparer]::Ordinal)
         $aggregate=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf.GetBytes([string]::Join([string][char]10,$tree))))
-        $expectedTree=if($CohortNativeDay){'FE2A2909418413DA1902729C5763A2BB17C58219E5A2609097C10FA09F8F7C3C'}else{'C29CAC03F774F655F322A36A5D86378CD2494DC30AF4DBDC20C68746F3468645'}
+        $expectedTree=if($CohortNativeDay -or $PortalDiagnostic){'FE2A2909418413DA1902729C5763A2BB17C58219E5A2609097C10FA09F8F7C3C'}else{'C29CAC03F774F655F322A36A5D86378CD2494DC30AF4DBDC20C68746F3468645'}
         if($aggregate -cne $expectedTree){throw 'Verified whole native geometric seed files differ.'}
         $seedBase=$native
     }else{
