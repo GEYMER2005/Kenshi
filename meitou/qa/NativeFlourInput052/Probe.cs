@@ -196,6 +196,10 @@ public sealed class NativeFlourInput052 : IMod
         return [];
     }
 
+    static bool DepositSurface(World w,Vector3 here,Vector3 station)=>
+        Outdoor(w,here)&&Outdoor(w,station)&&Vector3.Distance(here,station)<=42&&
+        MathF.Abs(here.Y-station.Y)<=10&&w.Walkability.IsOnSurface(here.X,here.Z,here.Y);
+
     static bool PathTo(World w,Vector3 from,Vector3 target)
     {
         var path=w.Walkability.FindPath(from,target);
@@ -257,6 +261,7 @@ public sealed class NativeFlourInput052 : IMod
                        !string.Equals(w.Walkability.InteriorNear(witness.At,8),w.Walkability.InteriorNear(fedPlot,8),StringComparison.Ordinal)||
                        !PathTo(w,witness.At,fedPlot)||!w.Walkability.TryStand(bridge.X,bridge.Z,bridge.Y,out float height)||MathF.Abs(height-bridge.Y)>8||
                        !w.Walkability.TryStand(fedPlot.X+26,fedPlot.Z,fedPlot.Y,out float approachY)||MathF.Abs(approachY-fedPlot.Y)>8||
+                       !DepositSurface(w,new(fedPlot.X+26,approachY,fedPlot.Z),fedPlot)||
                        !PathTo(w,new(bridge.X,height,bridge.Z),new(fedPlot.X+26,approachY,fedPlot.Z)))continue;
                     latest="candidate and fed plot resolved; no separated empty twin plot";
                     plots=Plots(w,from,town.Position,preselected:fedPlot);
@@ -275,6 +280,9 @@ public sealed class NativeFlourInput052 : IMod
             {Fail("native town ownership/position did not match");return;}
             if(nearCohort)
             {
+                if(!w.Walkability.TryStand(a.Position.X+26,a.Position.Z,a.Position.Y,out float rimY)||
+                   !DepositSurface(w,new(a.Position.X+26,rimY,a.Position.Z),a.Position))
+                {Fail("new placed silo does not retain exact outdoor east deposit surface");return;}
                 if(!Outdoor(w,a.Position)||Vector3.Distance(witness.At,a.Position)>250||MathF.Abs(witness.At.Y-a.Position.Y)>20||
                    !string.Equals(w.Walkability.InteriorNear(witness.At,8),w.Walkability.InteriorNear(a.Position,8),StringComparison.Ordinal))
                 {Fail("native civilian geometry no longer matches placed station");return;}
@@ -303,6 +311,7 @@ public sealed class NativeFlourInput052 : IMod
         int stage,receipts,sellerSquad,credited,pending,puts,trip,acquired;
         long next,stageTick,initialMoney,originalSeller,shelf,quoted,quotedUnit,quotedWindowBuyer,quotedWindowSeller,postBuyMoney,postBuySeller,totalPaid,rootBuyer,rootSeller,rootShelf,rootUnit;
         int rawCallbacks;
+        long nextTransit;
         string? variant,pack;
         CharacterId carrier=CharacterId.None,seller=CharacterId.None;
         TradeSale? receipt;
@@ -332,15 +341,29 @@ public sealed class NativeFlourInput052 : IMod
             var b=w.Platoons.All.Where(p=>p.Stored is {} st&&st.SquadId==sellerSquad&&VendorAlias(st.Shop?.Building)).Take(2).ToArray();
             return b is [{ } dormant]?dormant.Money:null;
         }
+        void Transit(World w,object facts)
+        {
+            if(w.Tick<nextTransit)return;
+            nextTransit=w.Tick+300;
+            log("FLOUR_INPUT052_TRANSIT "+JsonSerializer.Serialize(new{tick=w.Tick,trip=trip+1,stage,stageTick,puts,facts}));
+        }
         public void SlowWorld(World w)
         {
             if(!enabled||terminal||!Local(w)||w.Tick<next||!string.Equals(w.Start.SaveFolder,save,StringComparison.OrdinalIgnoreCase))return;
             next=w.Tick+30;
-            if(w.Tick>39000||(stage is 1 or 3)&&w.Tick-stageTick>360){End($"pass=False bounded wait stage={stage} receipts={receipts} noRetry=True");return;}
-            if(!NativeTown(w,out _,out var town,out int owner)||!Selected(w,out var actor,out int i,out var bag)||
-               w.SystemOf<ProductionSystem>() is not {} production||
-               w.Buildings.Find(fedId) is not {} a||w.Buildings.Find(emptyId) is not {} b||
-               !Exact(w,a,town,owner)||!Exact(w,b,town,owner))return;
+            if(w.Tick>39000||(stage is 1 or 3)&&w.Tick-stageTick>360||stage==2&&w.Tick-stageTick>5400){End($"pass=False bounded wait stage={stage} receipts={receipts} noRetry=True");return;}
+            bool hasTown=NativeTown(w,out _,out var town,out int owner);
+            bool selected=Selected(w,out var actor,out int i,out var bag);
+            var production=w.SystemOf<ProductionSystem>();
+            var a=w.Buildings.Find(fedId);
+            var b=w.Buildings.Find(emptyId);
+            bool exactFed=hasTown&&a is not null&&Exact(w,a,town,owner);
+            bool exactTwin=hasTown&&b is not null&&Exact(w,b,town,owner);
+            if(!hasTown||!selected||production is null||a is null||b is null||!exactFed||!exactTwin)
+            {
+                if(stage==2)Transit(w,new{hasTown,selected,production=production is not null,fed=a is not null,twin=b is not null,exactFed,exactTwin});
+                return;
+            }
             if(carrier.IsNone)carrier=actor;else if(carrier!=actor){End("pass=False exact actor changed");return;}
             var here=w.Characters.Next[i].Position;
             var fed=w.Machines.Find(fedId);var twin=w.Machines.Find(emptyId);
@@ -450,12 +473,21 @@ public sealed class NativeFlourInput052 : IMod
                    goods.Any(x=>!PlainWheat(x)||x.Quantity!=1||Finger(x)!=variant||!bag.Items.Contains(x)))
                 {End("pass=False exact paid pack differs from remaining measured batch");return;}
                 var batch=goods.OrderBy(x=>x.Section,StringComparer.Ordinal).ThenBy(x=>x.Y).ThenBy(x=>x.X).First();
-                if(!Outdoor(w,here)||!Outdoor(w,a.Position)||Vector3.Distance(here,a.Position)>42||
-                   MathF.Abs(here.Y-a.Position.Y)>10||!w.Walkability.IsOnSurface(here.X,here.Z,here.Y))return;
+                if(!DepositSurface(w,here,a.Position))
+                {
+                    bool stand=w.Walkability.TryStand(here.X,here.Z,here.Y,out float standingY);
+                    Transit(w,new{site=a.Id, actor=actor.ToString(), x=here.X,y=here.Y,z=here.Z,d=Vector3.Distance(here,a.Position),
+                        dy=MathF.Abs(here.Y-a.Position.Y),actorOutdoor=Outdoor(w,here),siteOutdoor=Outdoor(w,a.Position),
+                        actorInterior=w.Walkability.InteriorNear(here,4),siteInterior=w.Walkability.InteriorNear(a.Position,4),
+                        onSurface=w.Walkability.IsOnSurface(here.X,here.Z,here.Y),stand,standingY=stand?(float?)standingY:null,
+                        orderQueue=w.Characters.Cold(i)?.OrderQueue.Count});
+                    return;
+                }
                 if(w.Player.Money!=postBuyMoney||SellerWallet(w)!=postBuySeller)
                 {End("pass=False paid purses diverged before input or vendor no longer verifiable");return;}
                 var token=new InventoryItemToken(-1,batch.Record,batch.Section,batch.X,batch.Y,batch.Quantity,batch.Quality);
                 pending=batch.Quantity;puts++;stage=3;stageTick=w.Tick;
+                log($"FLOUR_INPUT052_PUT_BEGIN trip={trip+1}/5 ordinal={puts} actor={carrier} tick={w.Tick}");
                 w.Defer(new PutInMachine(carrier,token,fedId,Slot:0,X:-1,Count:pending){Tick=w.Tick+1});
                 return;
             }

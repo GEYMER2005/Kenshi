@@ -383,7 +383,13 @@ try{
             Reach "trip $trip bridge return" 53483.7 -94754.414 30 10 $who 1006.8246 18
             Reach "trip $trip exact silo approach" ($siteX+26) $siteZ 15 11 $who $siteY 10
             $cumulative=2*$trip
-            $null=Wait-Mark "FLOUR_INPUT052_TRIP_END trip=$trip/5 exactPaid=2 carrier=2->0 siloInput=$cumulative twinInput=0 totalPaid=$nativeTotal noRetry=True" 18
+            try{
+                $null=Wait-Mark "FLOUR_INPUT052_TRIP_END trip=$trip/5 exactPaid=2 carrier=2->0 siloInput=$cumulative twinInput=0 totalPaid=$nativeTotal noRetry=True" 18
+            }catch{
+                $diag=Select-String -LiteralPath $script:out -Pattern ('FLOUR_INPUT052_TRANSIT .*"trip":'+$trip+',|FLOUR_INPUT052_PUT_BEGIN trip='+$trip+'/5 ')|Select-Object -Last 3
+                foreach($d in $diag){Write-Warning $d.Line}
+                throw
+            }
         }
         $price=[int]($tripPrices|Measure-Object -Sum).Sum
         if($name -ceq 'control'){$controlPrice=$price}
