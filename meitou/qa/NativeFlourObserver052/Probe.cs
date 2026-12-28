@@ -1,0 +1,218 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using Meitou.Data.Gameplay.Ai;
+using Meitou.Data.World;
+using Meitou.Modding;
+using Meitou.Simulation;
+using Meitou.Simulation.Carrying;
+using Meitou.Simulation.Construction;
+using Meitou.Simulation.Population;
+using Meitou.Simulation.Production;
+
+namespace LivingEconomyBridge.Qa;
+
+/// Isolated cold-boot observer of a warm input/production sequence. No supply,
+/// job, actor, stock, simulation setting or save changes.
+public sealed class NativeFlourObserver052 : IMod
+{
+    const string Lab=@"D:\Kenshi-LEB-Test", Slot="Bridge-QA-FlourInput052";
+    const string Town="155-rebirth-INGAME", TownRecord="55651-rebirth.mod", Owner="defaultEmpireFactionSID";
+    const string Mill="1930-gamedata.base", Wheat="1913-gamedata.base", Flour="1932-gamedata.base";
+    const float Epsilon=0.031f;
+    static bool Local(World w)=>w.Settings.Server is null&&w.Players.Seats.Count==1;
+    static bool Plain(string p)=>Directory.Exists(p)&&(File.GetAttributes(p)&FileAttributes.ReparsePoint)==0;
+    static bool Id(string? id)=>id is {Length:>0 and <=180}&&id.All(c=>char.IsAsciiLetterOrDigit(c)||c is '-' or '.' or ':');
+    static bool Same(string? a,string? b)=>string.Equals(a,b,StringComparison.OrdinalIgnoreCase);
+    public void Initialize(ModContext ctx)
+    {
+        var mode=Environment.GetEnvironmentVariable("LEB052_FLOUR_OBSERVE");
+        if(mode is not ("control" or "active")||
+           Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} raw||!Path.IsPathFullyQualified(raw)||
+           Environment.GetEnvironmentVariable("LEB052_FLOUR_INPUT_FED") is not {} fed||!Id(fed)||
+           Environment.GetEnvironmentVariable("LEB052_FLOUR_INPUT_EMPTY") is not {} empty||!Id(empty)||fed==empty)return;
+        try
+        {
+            string profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
+            var parent=Path.GetDirectoryName(profile);
+            var saveRoot=Path.Combine(profile,"save");
+            var save=Path.Combine(saveRoot,Slot);
+            var quick=Path.Combine(save,"quick.save");
+            if(parent is null||!Same(Path.GetDirectoryName(parent),Lab)||Path.GetFileName(profile)!="profile"||
+               !Path.GetFileName(parent).StartsWith("Flour052-Run-",StringComparison.Ordinal)||
+               !Plain(Lab)||!Plain(parent)||!Plain(profile)||!Plain(saveRoot)||!Plain(save)||
+               !File.Exists(quick)||(File.GetAttributes(quick)&FileAttributes.ReparsePoint)!=0)return;
+            ctx.AddSystem("leb-native-flour-observer-052",_=>new Probe(ctx.Log,mode,save,fed,empty),SystemAnchor.End);
+        }
+        catch(Exception e)when(e is IOException or ArgumentException or UnauthorizedAccessException)
+        {ctx.Log("FLOUR_OBS052_REFUSED exact independent QA profile unavailable");}
+    }
+
+    sealed class Probe(Action<string> log,string mode,string save,string fedId,string emptyId):ITickSystem,IWorldReady
+    {
+        bool enabled, terminal;
+        long deadline,next,nextSample,emptyTick,fedTick,jobTick,outputTick,workSamples,eligibleSamples;
+        Machine? firstFed,firstEmpty;
+        BuildSite? fedSite,emptySite;
+        CharacterId worker=CharacterId.None;
+        int workerSquad;
+        string? workerRecord;
+        float previousRaw;
+        public void Ready(World w,bool fromSave)
+        {
+            enabled=Local(w)&&fromSave&&Same(w.Start.SaveFolder,save);
+            deadline=w.Tick+135000;
+            if(enabled)log($"FLOUR_OBS052_ARM mode={mode} town={Town} fed={fedId} empty={emptyId} readsOnly=True");
+        }
+        void End(string why,long tick,bool pass=false)
+        {
+            terminal=true;
+            log($"FLOUR_OBS052_END pass={pass} mode={mode} tick={tick} fed={fedId} empty={emptyId} emptyTick={emptyTick} "+
+                $"fedTick={fedTick} jobTick={jobTick} outputTick={outputTick} worker={worker} workSamples={workSamples} "+
+                $"eligibleSamples={eligibleSamples} writes=False requiresIndependentPaidInputWitness=True reason={why}");
+        }
+        static bool Recipe(Machine? m)=>m is {Data:{Id:Mill,Unattended:false,IsProducer:true,IsConsumer:false,
+            IsResearch:false,IsFuelGenerator:false,MaxOperators:1,PowerOutput:0},Farm:null,Craft:null,Inputs.Length:1,
+            Output:{} output}&&output.Recipe.Item==Flour&&output.Recipe.Capacity==5&&
+            m.Inputs[0].Takes(Wheat)&&m.Inputs[0].Rate==10&&m.Inputs[0].Recipe.Capacity==25&&m.HasPower;
+        static bool Site(World w,BuildSite? b,string id,int town,int owner)=>
+            b is {Complete:true,Destroyed:false,TownBuilt:true,Stowed:false}&&b.Id==id&&b.Record==Mill&&
+            b.TownSiteIndex==town&&b.Owner==owner&&w.ActiveZones?.Contains(b.Zone)==true&&
+            w.LoadedZones?.Contains(b.Zone)==true;
+        static float Raw(Machine m)=>m.Inputs[0].Count+m.Inputs[0].Level;
+        static bool Eligible(World w,int i,int owner,Vector3 position)
+        {
+            var c=w.Characters;
+            if(c.Cold(i) is not {IsPlayer:false,InCombat:false,Fleeing:false,IsImprisoned:false,
+                   Medical:{Dead:false,Incapacitated:false},Inventory:{},Jobs.Count:0} npc||
+               npc.Faction!=owner||npc.Age<0.9f||npc.OrderQueue.Count!=0||npc.Operating||
+               npc.Running?.Row.ToString() is not ("RelaxInTownPackage" or "StayInHome" or "Shopping")||
+               !npc.Carrying.IsNone||!npc.CarriedBy.IsNone||CarrySystem.Asleep(c,i)||
+               w.Squads.Find(npc.SquadId) is not {Shop:null} team||team.Ai?.Contract is not null||
+               team.Faction!=owner||!team.Members.Contains(c.IdOf(i))||!c.IsAlive(c.IdOf(i)))return false;
+            var at=c.Next[i].Position;
+            return w.ActiveZones?.Contains(WorldLayout.ZoneOf(at.X,at.Z))==true&&
+                Vector3.DistanceSquared(at,position)<=250*250&&MathF.Abs(at.Y-position.Y)<=20&&
+                string.Equals(w.Walkability.InteriorNear(at,8),w.Walkability.InteriorNear(position,8),StringComparison.Ordinal);
+        }
+        public void SlowWorld(World w)
+        {
+            if(!enabled||terminal||w.Tick<next)return;
+            next=w.Tick+15;
+            if(!Local(w)||!Same(w.Start.SaveFolder,save)){End("scope changed",w.Tick);return;}
+            if(w.Characters.Phase!=TablePhase.SlowWorld)return;
+            if(w.Tick>=deadline){End("qualification deadline",w.Tick);return;}
+            if(w.SystemOf<PopulationSystem>()?.Data is not {} p||
+               p.Sites.Where(t=>t.InstanceId==Town).Take(2).ToArray() is not [{ } town]||
+               town.Record.Id!=TownRecord||p.FactionId(p.FactionOfSite(town.Index))!=Owner)
+            {if(emptyTick!=0)End("exact town/owner lost",w.Tick);return;}
+            int owner=p.FactionOfSite(town.Index);
+            var a=w.Buildings.Find(fedId);
+            var b=w.Buildings.Find(emptyId);
+            var fed=w.Machines.Find(fedId);
+            var empty=w.Machines.Find(emptyId);
+            if(owner==w.Player.Faction||!Site(w,a,fedId,town.Index,owner)||!Site(w,b,emptyId,town.Index,owner)||
+               a!.Zone!=b!.Zone||ReferenceEquals(a,b)||!Recipe(fed)||!Recipe(empty)||ReferenceEquals(fed,empty))
+            {if(emptyTick!=0)End("registered exact pair lost, changed, or not natively powered",w.Tick);return;}
+            if(emptyTick!=0&&(!ReferenceEquals(fed,firstFed)||!ReferenceEquals(empty,firstEmpty)||
+               !ReferenceEquals(a,fedSite)||!ReferenceEquals(b,emptySite)))
+            {End("same native station identities not retained",w.Tick);return;}
+            var c=w.Characters;
+            int armJobs=0,blankJobs=0,liveWorkerSlot=-1;
+            for(int i=0;i<c.HighWater;i++)
+                if(c.Cold(i) is {} npc)
+                {
+                    int n=npc.Jobs.Count(j=>j.Site==fedId);
+                    if(n!=0){armJobs+=n;liveWorkerSlot=i;}
+                    blankJobs+=npc.Jobs.Count(j=>j.Site==emptyId);
+                }
+            foreach(var group in w.Platoons.All)
+                if(group.State.ToString()=="Unloaded"&&group.Stored is {} archived)
+                    foreach(var member in archived.Members)
+                    {
+                        armJobs+=member.Cold.Jobs.Count(j=>j.Site==fedId);
+                        blankJobs+=member.Cold.Jobs.Count(j=>j.Site==emptyId);
+                    }
+            float raw=Raw(fed!), blankRaw=Raw(empty!);
+            var product=fed!.Output!;
+            var blankProduct=empty!.Output!;
+            if(!float.IsFinite(raw)||raw<0||raw>10+Epsilon||blankRaw!=0||product.Count is <0 or >1||
+               blankProduct.Count!=0||blankProduct.Progress!=0||blankJobs!=0||empty.Operators!=0||
+               armJobs>1||fed.Operators>1)
+            {End("inventory, output, or claim invariant broke",w.Tick);return;}
+            if(emptyTick==0)
+            {
+                if(raw!=0||armJobs!=0||fed.Operators!=0||product.Count!=0||product.Progress!=0)
+                {End("missed virgin pair before input/work",w.Tick);return;}
+                emptyTick=w.Tick;
+                firstFed=fed;firstEmpty=empty;fedSite=a;emptySite=b;
+                log($"FLOUR_OBS052_EMPTY tick={emptyTick} fed={fedId} empty={emptyId} raw=0/0 output=0/0 claims=0/0");
+                return;
+            }
+            if(fedTick==0)
+            {
+                if(armJobs!=0||fed.Operators!=0||product.Count!=0||product.Progress!=0)
+                {End("job/work preceded a clean ten-unit input frame",w.Tick);return;}
+                if(MathF.Abs(raw-10)>Epsilon||fed.Inputs[0].Count!=10)return;
+                fedTick=w.Tick;
+                previousRaw=raw;
+                log($"FLOUR_OBS052_INPUT tick={fedTick} raw=10/0 claims=0/0 wheat={Wheat} externalPaidSourceMustBeReadSeparately=True");
+                return;
+            }
+            if(raw>previousRaw+0.001f){End("additional wheat arrived after the exact receipt frame",w.Tick);return;}
+            previousRaw=raw;
+            if(mode=="control")
+            {
+                if(armJobs!=0||fed.Operators!=0||product.Count!=0||product.Progress!=0||
+                   MathF.Abs(raw-10)>0.001f)
+                {End("disabled control produced, worked, or lost real input",w.Tick);return;}
+                if(Enumerable.Range(0,c.HighWater).Any(i=>Eligible(w,i,owner,a.Position)))eligibleSamples++;
+                if(w.Tick-fedTick>=18000)
+                    End(eligibleSamples>=2?"paid-input control held with eligible civilian":"no eligible civilian control",
+                        w.Tick,eligibleSamples>=2);
+                return;
+            }
+            if(armJobs==1)
+            {
+                if(liveWorkerSlot<0||c.Cold(liveWorkerSlot) is not {IsPlayer:false,Medical:{Dead:false,Incapacitated:false}} npc||
+                   !c.IsAlive(c.IdOf(liveWorkerSlot))||npc.Faction!=owner||npc.IsImprisoned||
+                   w.Squads.Find(npc.SquadId) is not {Shop:null} squad||squad.Faction!=owner||
+                   squad.Ai?.Contract is not null||!squad.Members.Contains(c.IdOf(liveWorkerSlot)))
+                {End("exact eligible native assignment not resolved live",w.Tick);return;}
+                var candidate=c.IdOf(liveWorkerSlot);
+                if(jobTick==0)
+                {
+                    worker=candidate;workerSquad=npc.SquadId;workerRecord=npc.RecordId;jobTick=w.Tick;
+                    log($"FLOUR_OBS052_ASSIGN tick={jobTick} fed={fedId} actor={worker} squad={workerSquad} record={workerRecord}");
+                }
+                else if(candidate!=worker||npc.SquadId!=workerSquad||npc.RecordId!=workerRecord)
+                {End("native job actor identity changed",w.Tick);return;}
+                if(npc.Operating&&!CarrySystem.Asleep(c,liveWorkerSlot)&&
+                   npc.Running is {Row:TaskType.OperateMachinery,Site:var chosen}&&chosen==fedId&&
+                   npc.Running.Source.ToString()=="Job"&&fed.Operators==1)
+                    workSamples++;
+            }
+            else if(jobTick!=0){End("native job lost",w.Tick);return;}
+            if(product.Count==1)
+            {
+                if(workSamples<2||armJobs!=1||raw>=Epsilon)
+                {End("flour appeared without verified exact native work and input exhaustion",w.Tick);return;}
+                if(outputTick==0)
+                {
+                    outputTick=w.Tick;
+                    log(FormattableString.Invariant($"FLOUR_OBS052_OUTPUT tick={outputTick} fed={fedId} worker={worker} wheat={raw:R} flour=1 sku={Flour} controlFlour=0"));
+                }
+                if(w.Tick-outputTick>=1800)End("one native flour and no duplicate in guarded window",w.Tick,true);
+            }
+            else if(outputTick!=0){End("observed product disappeared",w.Tick);return;}
+            if(w.Tick>=nextSample)
+            {
+                nextSample=w.Tick+900;
+                log(FormattableString.Invariant($"FLOUR_OBS052_SAMPLE tick={w.Tick} wheat={raw:R} flour={product.Count} claims={armJobs} workSamples={workSamples}"));
+            }
+            if((jobTick==0&&w.Tick-fedTick>=15000)||(jobTick!=0&&w.Tick-jobTick>=50000))
+                End("native assignment/output timed out",w.Tick);
+        }
+    }
+}
