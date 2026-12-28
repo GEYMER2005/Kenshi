@@ -76,6 +76,14 @@ if($lab -and ($client -ine (Join-Path $lab 'client\0.52.0') -or
     (Get-FileHash -LiteralPath (Join-Path $client 'MeitouClient.exe')).Hash -cne $state.testClient)){
     throw 'Parallel mode requires the separately copied verified client.'
 }
+$dLabLease=$null
+$script:proc=$null
+if($lab -and $LaunchApproved){
+    . (Join-Path (Split-Path -Parent $PSScriptRoot) 'Shared052\DLabSlot.ps1')
+    $dLabLease=Enter-LEB052DLabSlot $lab
+}
+try {
+    if($dLabLease){Assert-LEB052DLabIdle $dLabLease}
 $run=Join-Path $local ('Kenshi-HolyFarm052-Run-'+(Get-Date -Format 'yyyyMMdd-HHmmssfff'))
 if(Test-Path -LiteralPath $run){throw 'QA run must be new.'}
 $game=Join-Path $run 'game'
@@ -144,20 +152,22 @@ if($PrepareOnly){'PREPARED; neither QA client nor saves were launched.';return}
 
 function PortListener { @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) }
 function Stop-Owned {
-    if($script:tcp){$script:tcp.Dispose();$script:tcp=$null}
-    if($script:proc -and !$script:proc.HasExited){
-        $live=Get-Process -Id $script:proc.Id -ErrorAction SilentlyContinue
-        if($live -and $live.Path -ieq $exe){Stop-Process -Id $live.Id}
+    try{if($script:tcp){$script:tcp.Dispose();$script:tcp=$null}}finally{
+        if($dLabLease){
+            Stop-LEB052OwnedDChild $dLabLease $script:proc $exe
+        }elseif($script:proc -and !$script:proc.HasExited){
+            $live=Get-Process -Id $script:proc.Id -ErrorAction SilentlyContinue
+            if($live -and $live.Path -ieq $exe){Stop-Process -Id $live.Id}
+        }
+        $script:proc=$null
     }
-    $script:proc=$null
 }
 function Start-Stage([string]$stage){
+    if(!$LaunchApproved -or $PrepareOnly){throw 'Native client launch requires LaunchApproved.'}
     $script:isPrime=($PrimeNativeRoadCache -and $stage -ceq 'nav-prime')
     $env:LEB052_HOLY_FARM_NAV_PRIME=if($script:isPrime){'1'}else{''}
     if($lab){
-        $another=@(Get-Process -Name MeitouClient,kenshi_x64 -ErrorAction SilentlyContinue |
-                    Where-Object {$_.Path -and $_.Path.StartsWith($lab+'\',[StringComparison]::OrdinalIgnoreCase)})
-        if($another.Count){throw 'A lab client is already running; ordinary clients are not touched.'}
+        Assert-LEB052DLabIdle $dLabLease
     }elseif(Get-Process -Name MeitouClient,kenshi_x64,cs2,javaw,RustClient,FactoryGameSteam -ErrorAction SilentlyContinue){
         throw 'Game/QA client slot occupied. No user process will be stopped.'
     }
@@ -247,7 +257,7 @@ $script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false;$scrip
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeHolyFarmOffscreen052')
 $locked=$false
 try {
-    $locked=$gate.WaitOne(0)
+    $locked=if($dLabLease){(Get-LEB052MutexAttempt $gate).Acquired}else{$gate.WaitOne(0)}
     if(!$locked){throw 'Another Holy Farm offscreen runner holds the exclusive mutex.'}
     $env:KENSHI_PATH=$game
     $env:MEITOU_DATA_DIR=$profile
@@ -676,8 +686,14 @@ try {
     [IO.File]::WriteAllText((Join-Path $run 'OBSERVATION.json'),($result|ConvertTo-Json -Depth 6),$utf)
     $result|ConvertTo-Json -Depth 6
 } finally {
-    Stop-Owned
-    foreach($key in $envKeys){[Environment]::SetEnvironmentVariable($key,$oldEnv[$key])}
-    if($locked){$gate.ReleaseMutex()}
-    $gate.Dispose()
+    try{Stop-Owned}finally{
+        try{
+            foreach($key in $envKeys){[Environment]::SetEnvironmentVariable($key,$oldEnv[$key])}
+        }finally{
+            try{if($locked){$gate.ReleaseMutex()}}finally{$gate.Dispose()}
+        }
+    }
+}
+} finally {
+    if($dLabLease){Exit-LEB052DLabSlot $dLabLease $script:proc}
 }

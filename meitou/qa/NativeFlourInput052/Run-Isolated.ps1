@@ -153,8 +153,6 @@ for($bit=0;$bit -lt 63 -and [System.Numerics.BitOperations]::PopCount([ulong]$li
     if($allowed -band $mask){$lim=$lim -bor $mask}
 }
 if($lim -eq 0){throw 'Cannot determine a test-only affinity of at most two CPUs.'}
-$process.ProcessorAffinity=[IntPtr]$lim
-$process.PriorityClass=[Diagnostics.ProcessPriorityClass]::Idle
 
 function MinimalMod([string]$dir,[string]$name){
     $w=[IO.BinaryWriter]::new([IO.File]::Open((Join-Path $dir "$name.mod"),[IO.FileMode]::CreateNew))
@@ -218,6 +216,7 @@ function Cmd([ValidatePattern('^(speed 0|step (?:120|240|300)|quit|observe --rad
 function Advance([int]$n){$null=Cmd "step $n";Start-Sleep -Milliseconds 140}
 function Start-Stage($stage){
     if(!$LaunchApproved -or $PrepareOnly){throw "Native client launch forbidden without explicit LaunchApproved and PrepareOnly off."}
+    Assert-LEB052DLabIdle $dLabLease
     if(@(Listen).Count){throw "D QA loopback port $Port already in use; no other processes are touched."}
     $script:current=$stage
     $env:KENSHI_PATH=$stage.Game;$env:MEITOU_DATA_DIR=$stage.Profile;$env:MEITOU_LOG_NAME="flour-$($stage.Name).log"
@@ -322,9 +321,18 @@ $keys=@('KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_FLOUR_INPUT_NE
    'LEB052_FLOUR_INPUT_OPT','LEB052_FLOUR_INPUT_FED','LEB052_FLOUR_INPUT_EMPTY','LEB052_FLOUR_INPUT_SEED_SHA256','LEB052_FLOUR_INPUT_BUY_PLAN')
 $old=@{};foreach($k in $keys){$old[$k]=[Environment]::GetEnvironmentVariable($k)}
 $lock=[Threading.Mutex]::new($false,'Local\KenshiLEBDFlour052Exclusive')
-$held=$false;$seedBase=$null;$cases=@()
+$held=$false;$dLabLease=$null;$seedBase=$null;$cases=@()
 try{
-    if(!$PrepareOnly){$held=$lock.WaitOne(0);if(!$held){throw 'Another D flour QA runner owns this test lock.'}}
+    if(!$PrepareOnly){
+        . (Join-Path (Split-Path -Parent $PSScriptRoot) 'Shared052\DLabSlot.ps1')
+        $dLabLease=Enter-LEB052DLabSlot $lab
+        Assert-LEB052DLabIdle $dLabLease
+        $status=Get-LEB052MutexAttempt $lock
+        $held=$status.Acquired
+        if(!$held){throw 'Another D flour QA runner owns this test lock.'}
+        $process.ProcessorAffinity=[IntPtr]$lim
+        $process.PriorityClass=[Diagnostics.ProcessPriorityClass]::Idle
+    }
     GameHash (Join-Path $sourceGame 'kenshi_x64.exe') $fp.steamExecutable
     GameHash (Join-Path $sourceGame 'data\gamedata.base') $fp.steamGameData
     GameHash (Join-Path $sourceClient 'MeitouClient.exe') $fp.testClient
@@ -502,10 +510,8 @@ try{
     "PASS same native paid seed disabled/control and active flour: $report"
 }finally{
     try{
-        if($script:tcp){$script:tcp.Dispose()}
-        if($script:owned -and !$script:owned.HasExited){
-            $child=Get-Process -Id $script:owned.Id -ErrorAction SilentlyContinue
-            if($child -and $child.Path -ieq $script:current.Exe){Stop-Process -Id $child.Id;$null=$child.WaitForExit(5000)}
+        try{if($script:tcp){$script:tcp.Dispose()}}finally{
+            if($dLabLease){Stop-LEB052OwnedDChild $dLabLease $script:owned $script:current.Exe}
         }
         if($seedBase -and !(Same $seedBase (Tree $seed.Slot -Hashes))){throw 'Original native D test seed changed.'}
         foreach($case in $cases){
@@ -514,8 +520,14 @@ try{
             }
         }
     }finally{
-        foreach($k in $old.Keys){[Environment]::SetEnvironmentVariable($k,$old[$k])}
-        $process.ProcessorAffinity=$originalAffinity;$process.PriorityClass=$originalPriority
-        if($held){$lock.ReleaseMutex()};$lock.Dispose()
+        try{
+            foreach($k in $old.Keys){[Environment]::SetEnvironmentVariable($k,$old[$k])}
+            if($held){$process.ProcessorAffinity=$originalAffinity;$process.PriorityClass=$originalPriority}
+        }finally{
+            try{if($held){$lock.ReleaseMutex()}}finally{
+                $lock.Dispose()
+                if($dLabLease){Exit-LEB052DLabSlot $dLabLease $script:owned}
+            }
+        }
     }
 }
