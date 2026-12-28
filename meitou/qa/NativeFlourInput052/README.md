@@ -110,3 +110,19 @@ The runner checks its exact virgin placement log, quick.save hash and
 complete file manifest before copying. The paired disabled/active phases
 must each perform all five paid trips at the same measured total. Original
 seed slots remain unmodified; no trip is ever resumed from a partial save.
+
+### Observer-only preflight (no paid workflow)
+
+Use the hash-pinned diagnostic replacement, not the original Flour Observer.
+Run only after the root-owned D test slot is free. One report is the default;
+request two to sample one additional native 3000-tick interval.
+```powershell
+$obs='D:\Kenshi-LEB-Test\FlourObserverDiagnostics052-Package\LEBNativeFlourObserver052QA'
+.\Run-Isolated.ps1 -CohortOnly -LaunchApproved -CohortReports 2 -Port 38458 `
+   -ObserverManifest "$obs\meitou.json" -ObserverDll "$obs\LebNativeFlourObserver052.dll"
+```
+`-PrepareOnly` instead of `-LaunchApproved` stages the hashed cold copy but never
+starts a client. No InputPackage or AutonomyPackage should be provided. The
+runner mounts one observer mod only, allows pause/step/quit only, checks the
+virgin pair marker, and verifies both donor and copied save are unchanged. This
+is a census, not proof of purchases, production, or an assigned worker.

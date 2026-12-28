@@ -1,11 +1,11 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$InputPackage,
-    [Parameter(Mandatory)][string]$AutonomyPackage,
+    [string]$InputPackage,
+    [string]$AutonomyPackage,
     [Parameter(Mandatory)][string]$ObserverManifest,
     [Parameter(Mandatory)][string]$ObserverDll,
     [ValidateRange(35000,49000)][int]$Port=38458,
-    [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$UseVerifiedSeed
+    [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$UseVerifiedSeed,[switch]$CohortOnly,[ValidateRange(1,2)][int]$CohortReports=1
 )
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
@@ -73,20 +73,29 @@ function GameHash([string]$path,[string]$expected){
     }
 }
 $null=Plain $lab
-$inputRoot=LabPath $InputPackage
-$autonomy=LabPath $AutonomyPackage
 $manifest=LabPath $ObserverManifest
 $dll=LabPath $ObserverDll
-if((Split-Path -Leaf $inputRoot) -cne 'LEBFlourInput052QA' -or (Split-Path -Leaf $autonomy) -cne 'LivingEconomyBridge' -or
-   (Split-Path -Leaf $manifest) -cne 'meitou.json' -or (Split-Path -Leaf $dll) -cne 'LebNativeFlourObserver052.dll'){
-    throw 'Exact input pack, Autonomy pack and read-only observer required.'
-}
 $ids=@{}
-foreach($pair in @(@($inputRoot,'leb-flour-input-052-qa'),@($autonomy,'autonomy'))){
-    $p=Join-Path $pair[0] 'meitou.json';$m=Get-Content -LiteralPath (Plain $p).FullName -Raw|ConvertFrom-Json
-    if($m.gameVersion -cne '0.52.0' -or ($pair[1] -cne 'autonomy' -and $m.id -cne $pair[1])){throw "Wrong package version/ID: $p"}
-    $ids[$pair[1]]=[string]$m.id
-    Tree $pair[0]
+if($CohortOnly){
+    if($InputPackage -or $AutonomyPackage){throw 'CohortOnly accepts no input or Autonomy package.'}
+    GameHash $dll '341B183CCF20B733398206C8BA15AAD297947678F4A41A06C33E1388A1AE8A0E'
+    GameHash $manifest '1FB143DA60FA1F7EA220BE8377E9B0189BC0D9F7B3CA191418C076A1675F929B'
+}else{
+    if(!$InputPackage -or !$AutonomyPackage){throw 'Paid scenarios require both InputPackage and AutonomyPackage.'}
+    $inputRoot=LabPath $InputPackage
+    $autonomy=LabPath $AutonomyPackage
+    if((Split-Path -Leaf $inputRoot) -cne 'LEBFlourInput052QA' -or (Split-Path -Leaf $autonomy) -cne 'LivingEconomyBridge'){
+        throw 'Exact input and Autonomy packages required.'
+    }
+    foreach($pair in @(@($inputRoot,'leb-flour-input-052-qa'),@($autonomy,'autonomy'))){
+        $p=Join-Path $pair[0] 'meitou.json';$m=Get-Content -LiteralPath (Plain $p).FullName -Raw|ConvertFrom-Json
+        if($m.gameVersion -cne '0.52.0' -or ($pair[1] -cne 'autonomy' -and $m.id -cne $pair[1])){throw "Wrong package version/ID: $p"}
+        $ids[$pair[1]]=[string]$m.id
+        Tree $pair[0]
+    }
+}
+if((Split-Path -Leaf $manifest) -cne 'meitou.json' -or (Split-Path -Leaf $dll) -cne 'LebNativeFlourObserver052.dll'){
+    throw 'Exact read-only observer package required.'
 }
 $om=Get-Content -LiteralPath $manifest -Raw|ConvertFrom-Json
 if($om.id -cne 'leb-native-flour-observer-052-qa' -or $om.gameVersion -cne '0.52.0' -or
@@ -136,14 +145,15 @@ function Stage([string]$name){
     GameHash (Join-Path $game 'data\gamedata.base') $fp.steamGameData
     $exe=Join-Path $client 'MeitouClient.exe';GameHash $exe $fp.testClient
     $modRoot=Join-Path $game 'mods'
-    CopyTree $inputRoot (Join-Path $modRoot 'LEBFlourInput052QA')
-    CopyTree $autonomy (Join-Path $modRoot 'LivingEconomyBridge')
+    if(!$CohortOnly){CopyTree $inputRoot (Join-Path $modRoot 'LEBFlourInput052QA')}
+    if(!$CohortOnly){CopyTree $autonomy (Join-Path $modRoot 'LivingEconomyBridge')}
     $obs=Join-Path $modRoot 'LEBNativeFlourObserver052QA'
     New-Item -ItemType Directory -Path $obs|Out-Null
     Copy-Item -LiteralPath $manifest,$dll -Destination $obs
     MinimalMod $obs 'LEBNativeFlourObserver052QA'
     $cfg=Join-Path $run 'flour.mods.cfg'
-    [IO.File]::WriteAllLines($cfg,[string[]]@('LEBFlourInput052QA.mod','LEBNativeFlourObserver052QA.mod','LivingEconomyBridge.mod'),$utf)
+    $mods=if($CohortOnly){@('LEBNativeFlourObserver052QA.mod')}else{@('LEBFlourInput052QA.mod','LEBNativeFlourObserver052QA.mod','LivingEconomyBridge.mod')}
+    [IO.File]::WriteAllLines($cfg,[string[]]@($mods),$utf)
     $civic=Join-Path $modRoot 'LivingEconomyBridge\civic-production052.json'
     if(Test-Path -LiteralPath $civic){throw 'Use an unconfigured actual Autonomy package; do not inherit another scope.'}
     [pscustomobject]@{Name=$name;Run=$run;Game=$game;Profile=$profile;Client=$client;Exe=$exe;Config=$cfg;Civic=$civic;
@@ -153,6 +163,7 @@ $script:owned=$null;$script:tcp=$null;$script:seq=0
 function Listen{ @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) }
 function Log([string]$p){Select-String -LiteralPath $script:out -Pattern $p|Select-Object -Last 1}
 function Cmd([ValidatePattern('^(speed 0|step (?:120|240|300)|quit|observe --radius 1800|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|quicksave Bridge-QA-FlourInput052)$')][string]$cmd){
+    if($CohortOnly -and $cmd -notmatch '^(speed 0|step (?:120|240|300)|quit)$'){throw 'CohortOnly refuses movement, save or gameplay commands.'}
     if($cmd.StartsWith('quicksave') -and $script:current.Name -cne 'seed'){throw 'Only the virgin geometric seed may be saved.'}
     $id="flour-"+(++$script:seq);$script:writer.WriteLine("$id $cmd")
     do{
@@ -174,6 +185,11 @@ function Start-Stage($stage){
     $env:LEB052_FLOUR_OBSERVE=if($stage.Name -ceq 'seed'){$null}else{$stage.Name}
     $env:LEB052_CIVIC_LAB_ROOT=$lab
     $env:LEB052_FLOUR_INPUT_BUY_PLAN=if($stage.Name -ceq 'seed'){$null}else{'5x2'}
+    if($CohortOnly){
+        $env:LEB052_FLOUR_INPUT_OPT=$null;$env:LEB052_FLOUR_INPUT_PHASE=$null
+        $env:LEB052_FLOUR_INPUT_BUY_PLAN=$null;$env:LEB052_CIVIC_LAB_ROOT=$null
+        $env:LEB052_FLOUR_INPUT_SEED_SHA256=$null;$env:LEB052_FLOUR_OBSERVE='control'
+    }
     $script:out=Join-Path $stage.Run 'stdout.txt';$err=Join-Path $stage.Run 'stderr.txt'
     $script:responses=Join-Path $stage.Run 'control.jsonl'
     $args=@('--no-gpu','--action-log','off','--control-port',"$Port",
@@ -192,11 +208,13 @@ function Start-Stage($stage){
         if((Test-Path -LiteralPath $script:out) -and (Log 'no-gpu\s+world ready')){break}
         Start-Sleep -Milliseconds 250
     }while($true)
-    if(!(Log '3 enabled, 3 loaded, 0 problems') -or !(Log '3 code mod\(s\) enabled') -or
+    $count=if($CohortOnly){1}else{3}
+    if(!(Log "$count enabled, $count loaded, 0 problems") -or !(Log "$count code mod\(s\) enabled") -or
        !(@(Listen).Count) -or @((Listen)|Where-Object {$_.OwningProcess -ne $script:owned.Id}).Count){
         throw 'Unexpected D QA mod count or loopback process identity.'
     }
-    foreach($id in $ids['leb-flour-input-052-qa'],$ids['autonomy'],$om.id){
+    $loadedIds=if($CohortOnly){@($om.id)}else{@($ids['leb-flour-input-052-qa'],$ids['autonomy'],$om.id)}
+    foreach($id in $loadedIds){
         if(!(Log ('mod\s+'+[regex]::Escape($id)+': loaded from'))){throw "Expected exact loaded module missing: $id"}
     }
     $script:tcp=[Net.Sockets.TcpClient]::new('127.0.0.1',$Port)
@@ -266,7 +284,7 @@ try{
     GameHash (Join-Path $sourceGame 'data\gamedata.base') $fp.steamGameData
     GameHash (Join-Path $sourceClient 'MeitouClient.exe') $fp.testClient
     Tree (Join-Path $sourceGame 'data');Tree (Join-Path $sourceGame 'locale');Tree $sourceClient
-    if($UseVerifiedSeed -and !$PrepareOnly){
+    if($CohortOnly -or ($UseVerifiedSeed -and !$PrepareOnly)){
         $run=Join-Path $lab 'Flour052-Run-20261228-041244409-seed'
         $seed=[pscustomobject]@{Slot=(Join-Path $run 'profile\save\Bridge-QA-FlourInput052')}
         $null=LabPath $seed.Slot
@@ -308,6 +326,28 @@ try{
     if($fed -ceq $empty -or @($siteX,$siteY,$siteZ|Where-Object {![double]::IsFinite($_)}).Count){throw 'Invalid paired site evidence.'}
     $env:LEB052_FLOUR_INPUT_FED=$fed;$env:LEB052_FLOUR_INPUT_EMPTY=$empty
     $env:LEB052_FLOUR_INPUT_SEED_SHA256=$seedBase.Quick
+
+    if($CohortOnly){
+        $case=Stage cohort;$cases+=@($case)
+        CopyTree $seed.Slot $case.Slot
+        if(!(Same $seedBase (Tree $case.Slot -Hashes))){throw 'Observer-only cold copy differs from exact archived seed.'}
+        if($PrepareOnly){"PREPARED observer-only D cohort copy; no executable launched: $($case.Run)";return}
+        Start-Stage $case
+        $escaped=[regex]::Escape($fed);$twin=[regex]::Escape($empty)
+        $null=Wait-Mark "FLOUR_OBS052_EMPTY .*fed=$escaped empty=$twin raw=0/0 output=0/0 claims=0/0" 12
+        $pattern="FLOUR_OBS052_COHORT tick=\d+ station=$escaped .*writes=False"
+        for($step=0;$step -le 15;$step++){
+            $census=@(Select-String -LiteralPath $script:out -Pattern $pattern)
+            if($census.Count -ge $CohortReports){break}
+            if($step -eq 15){throw 'Timed out waiting for bounded native civilian cohort census.'}
+            Advance 300
+        }
+        Clean-Exit
+        if(!(Same $seedBase (Tree $case.Slot -Hashes))){throw 'Read-only cohort copy changed.'}
+        (Select-String -LiteralPath $script:out -Pattern 'FLOUR_OBS052_(COHORT|CANDIDATE) ').Line
+        "CENSUS ONLY: $($case.Run); no payment/input/assignment/output evidence"
+        return
+    }
 
     foreach($name in 'control','active'){
         $case=Stage $name;$cases+=@($case)
