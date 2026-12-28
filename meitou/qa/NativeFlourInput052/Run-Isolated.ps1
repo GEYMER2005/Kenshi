@@ -535,7 +535,7 @@ try{
         $inputObserved=Wait-Mark 'FLOUR_OBS052_INPUT .*raw=10/0 claims=0/0' 3
         if($PortalDiagnostic){
             $safeActor=[regex]::Escape($portalActor)
-            $same=Log "FLOUR_OBS052_CANDIDATE tick=d+ id=$safeActor record=54021-rebirth.mod squad=19 checkpoint=first-ten row=StayInHome .* interior=43.11:10-Newwworld-INGAME reasons=Height, Interior writes=False"
+            $same=Log "FLOUR_OBS052_CANDIDATE tick=\d+ id=$safeActor record=54021-rebirth.mod squad=19 checkpoint=first-ten row=StayInHome .* interior=43.11:10-Newwworld-INGAME reasons=Height, Interior writes=False"
             if(!$same){throw 'Exact previously observed native actor/home/work blockers not reproduced at fully paid TEN; no replacement worker or scope override.'}
             $portalTerminal=Wait-Mark 'CIVIC_PORTAL052 (?:STOP|NATURAL_ARRIVAL) ' 55 300
             if(Log 'FLOUR_OBS052_ASSIGN|FLOUR_OBS052_OUTPUT|LEB052 civic production QA: exact scope armed'){throw 'Unexpected active Civic work during portal control.'}
