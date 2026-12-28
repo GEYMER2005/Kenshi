@@ -52,6 +52,7 @@ public sealed class NativeFurnitureCustody052 : IMod
         bool enabled, terminal;
         long next;
         Disk[]? disk;
+        readonly HashSet<string> reportedParentChecks = new(StringComparer.Ordinal);
         static readonly string[] Parents=["31-Newwworld-INGAME","29-Newwworld-INGAME"];
         public void Ready(World w,bool fromSave)=>enabled=fromSave&&Local(w)&&
             string.Equals(w.Start.SaveFolder,save,StringComparison.OrdinalIgnoreCase);
@@ -77,17 +78,44 @@ public sealed class NativeFurnitureCustody052 : IMod
 
             bool Alias(string? key,string basis)=>key==basis||key=="43.11:"+basis;
             var witnesses=new List<Live>(2);
-            foreach(var expected in disk)
+            var parents=disk.Select(expected=>new {
+                Expected=expected,
+                Homes=town.Buildings.Where(h=>(Alias(h.Key,expected.BaseId)||Alias(h.RuntimeKey,expected.BaseId))&&
+                    h.BuildingId==ParentRecord).Take(2).ToArray()
+            }).ToArray();
+            string? parentFailure=null;
+            foreach(var candidate in parents)
             {
-                var declarations=town.Buildings.Where(h=>(Alias(h.Key,expected.BaseId)||Alias(h.RuntimeKey,expected.BaseId))&&
-                    h.BuildingId==ParentRecord).Take(2).ToArray();
-                if(declarations.Length!=1)
-                {if(w.Tick>=6200)End($"pass=False ambiguous authored parent {expected.BaseId} count={declarations.Length}");return;}
-                var home=declarations[0];
-                if(w.Fixtures.IsDestroyed(home)||pd.LevelOwnerOf(home,owner)!=owner||
-                   Vector3.DistanceSquared(home.Position,expected.Position)>18*18||
-                   w.ActiveZones?.Contains(WorldLayout.ZoneOf(home.Position.X,home.Position.Z))!=true)
-                {if(w.Tick>=6200)End($"pass=False wrong/deactivated authored parent {expected.BaseId}");return;}
+                var expected=candidate.Expected;
+                if(candidate.Homes.Length!=1)
+                {
+                    parentFailure??=$"ambiguous authored parent {expected.BaseId} count={candidate.Homes.Length}";
+                    continue;
+                }
+                var home=candidate.Homes[0];
+                bool destroyed=w.Fixtures.IsDestroyed(home);
+                int buildingOwner=pd.LevelOwnerOf(home,owner);
+                Vector3 delta=home.Position-expected.Position;
+                float distanceSquared=delta.LengthSquared();
+                var homeZone=WorldLayout.ZoneOf(home.Position.X,home.Position.Z);
+                var diskZone=WorldLayout.ZoneOf(expected.Position.X,expected.Position.Z);
+                bool? active=w.ActiveZones?.Contains(homeZone);
+                bool? loaded=w.LoadedZones?.Contains(homeZone);
+                bool? requested=w.RequestedZones?.Contains(homeZone);
+                var state=FormattableString.Invariant(
+                    $"parent={expected.BaseId} key={home.Key} runtimeKey={home.RuntimeKey} destroyed={destroyed} townOwner={owner} buildingOwner={buildingOwner} diskPos={expected.Position.X:R},{expected.Position.Y:R},{expected.Position.Z:R} authoredPos={home.Position.X:R},{home.Position.Y:R},{home.Position.Z:R} delta={delta.X:R},{delta.Y:R},{delta.Z:R} distSq={distanceSquared:R} maxDistSq=324 diskZone={diskZone} homeZone={homeZone} active={active?.ToString()??"null"} loaded={loaded?.ToString()??"null"} requested={requested?.ToString()??"null"}");
+                if(reportedParentChecks.Add(state)||w.Tick>=6200)
+                    log($"FURNITURE052_PARENT_CHECK tick={w.Tick} "+state);
+                if(destroyed||buildingOwner!=owner||distanceSquared>18*18||active!=true)
+                    parentFailure??=$"wrong/deactivated authored parent {expected.BaseId}: "+state;
+            }
+            if(parentFailure is not null)
+            {if(w.Tick>=6200)End("pass=False "+parentFailure);return;}
+
+            foreach(var candidate in parents)
+            {
+                var expected=candidate.Expected;
+                var home=candidate.Homes[0];
                 string[] aliases=[..new[]{home.Key,home.RuntimeKey,expected.BaseId,"43.11:"+expected.BaseId}
                        .Where(k=>!string.IsNullOrEmpty(k)).Select(k=>k!).Distinct(StringComparer.Ordinal)];
                 var fixtureIds=aliases.Select(k=>k+"/3").ToHashSet(StringComparer.Ordinal);
