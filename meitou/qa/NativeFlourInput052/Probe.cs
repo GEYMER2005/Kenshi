@@ -1,0 +1,308 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Meitou.Data.Fcs;
+using Meitou.Data.World;
+using Meitou.Modding;
+using Meitou.Simulation;
+using Meitou.Simulation.Construction;
+using Meitou.Simulation.Items;
+using Meitou.Simulation.Movement;
+using Meitou.Simulation.Population;
+using Meitou.Simulation.Production;
+using Meitou.Simulation.Trading;
+
+namespace LivingEconomyBridge.Qa;
+
+/// Isolated test of one actual paid native batch; never staffs a worker or fills input directly.
+public sealed class NativeFlourInput052 : IMod
+{
+    const string Lab=@"D:\Kenshi-LEB-Test", Slot="Bridge-QA-FlourInput052", Town="155-rebirth-INGAME";
+    const string Shop="43.11:12-Newwworld-INGAME", Silo="1930-gamedata.base", Wheat="1913-gamedata.base";
+    const string Flour="1932-gamedata.base", Actor="1533661-rebirth.mod", Owner="defaultEmpireFactionSID";
+    const int Units=10; const long MaxEach=40;
+    static string? Env(string k)=>Environment.GetEnvironmentVariable("LEB052_FLOUR_INPUT_"+k);
+    static bool Plain(string p)=>Directory.Exists(p)&&(File.GetAttributes(p)&FileAttributes.ReparsePoint)==0;
+    static bool Child(string? p,string root)=>p is not null&&Path.GetFullPath(p).StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
+    static bool Local(World w)=>w.Settings.Server is null&&w.Players.Seats.Count==1;
+    static bool Finite(Vector3 v)=>float.IsFinite(v.X)&&float.IsFinite(v.Y)&&float.IsFinite(v.Z);
+    static Vector2 Flat(Vector3 v)=>new(v.X,v.Z);
+    static bool VendorAlias(string? s)=>s==Shop||s=="12-Newwworld-INGAME";
+    static bool Outdoor(World w,Vector3 p)=>Finite(p)&&string.IsNullOrEmpty(w.Walkability.InteriorNear(p,4));
+
+    public void Initialize(ModContext ctx)
+    {
+        string? phase=Env("PHASE"),raw=Environment.GetEnvironmentVariable("MEITOU_DATA_DIR");
+        string? game=Environment.GetEnvironmentVariable("KENSHI_PATH");
+        if(phase is not ("seed" or "warm")||Env("OPT")!="QA-FLOUR-PAID-WHEAT10"||raw is null||game is null||
+            !Path.IsPathFullyQualified(raw)||!Path.IsPathFullyQualified(game)||!Plain(Lab)||
+            !Child(game,Lab)||!Child(Environment.ProcessPath,Lab)||!Plain(game)||!Plain(Path.Combine(game,"data")))return;
+        var profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
+        var parent=Path.GetDirectoryName(profile);
+        if(parent is null||!StringComparer.OrdinalIgnoreCase.Equals(Path.GetDirectoryName(parent),Lab)||
+           !Path.GetFileName(parent).StartsWith("Flour052-Run-",StringComparison.Ordinal)||
+           Path.GetFileName(profile)!="profile"||!Plain(parent)||!Plain(profile)||
+           !StringComparer.OrdinalIgnoreCase.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(game)),Path.Combine(parent,"game"))||
+           !Plain(Path.Combine(parent,"client"))||!Child(Environment.ProcessPath,Path.Combine(parent,"client")))return;
+        string folder=Path.Combine(profile,"save"),save=Path.Combine(folder,Slot),quick=Path.Combine(save,"quick.save");
+        if(phase=="seed")
+        {
+            if(Directory.Exists(save)||File.Exists(save))return;
+            ctx.AddSystem("leb052-flour-empty-seed",_=>new Seed(ctx.Log,save),SystemAnchor.End);
+            return;
+        }
+        string? fed=Env("FED"),empty=Env("EMPTY"),digest=Env("SEED_SHA256");
+        if(!Plain(folder)||!Plain(save)||!File.Exists(quick)||(File.GetAttributes(quick)&FileAttributes.ReparsePoint)!=0||
+           fed is null||empty is null||fed==empty||!Valid(fed)||!Valid(empty)||
+           digest is null||!Regex.IsMatch(digest,@"^[A-F0-9]{64}$"))return;
+        using var input=File.OpenRead(quick);
+        if(Convert.ToHexString(SHA256.HashData(input))!=digest)return;
+        bool multi=Env("MULTI")=="full-native-batch"&&
+            StringComparer.OrdinalIgnoreCase.Equals(Environment.GetEnvironmentVariable("LEB052_CIVIC_LAB_ROOT"),Lab);
+        ctx.AddSystem("leb052-flour-paid-input",_=>new Paid(ctx.Log,save,fed,empty,multi),SystemAnchor.End);
+    }
+
+    static bool Valid(string s)=>s.Length is >0 and <=150&&s.All(c=>char.IsAsciiLetterOrDigit(c)||c is '-' or '.' or ':');
+    static bool Recipe(Machine? m)=>m is {Data:{Unattended:false,IsProducer:true,IsResearch:false,IsFuelGenerator:false,MaxOperators:1,IsConsumer:false},
+        Farm:null,Craft:null,Output:{} output,Inputs.Length:1}&&m.Inputs[0].Rate==Units&&m.Inputs[0].Takes(Wheat)&&output.Recipe.Item==Flour;
+    static bool NativeTown(World w,out PopulationData pd,out TownSite town,out int owner)
+    {
+        pd=null!;town=null!;owner=-1;
+        if(w.SystemOf<PopulationSystem>()?.Data is not {} p||
+           p.Sites.Where(t=>t.InstanceId==Town).Take(2).ToArray() is not [{ } t])return false;
+        int n=p.FactionOfSite(t.Index);
+        if(n<0||n==w.Player.Faction||p.FactionId(n)!=Owner)return false;
+        pd=p;town=t;owner=n;return true;
+    }
+    static bool Exact(World w,BuildSite? b,TownSite t,int owner)=>b is {TownBuilt:true,Complete:true,Destroyed:false,Stowed:false}&&
+        b.Record==Silo&&b.Owner==owner&&b.TownSiteIndex==t.Index&&w.ActiveZones?.Contains(b.Zone)==true;
+    static bool Selected(World w,out CharacterId actor,out int index,out Inventory bag)
+    {
+        actor=CharacterId.None;index=-1;bag=null!;
+        var pl=w.Squads.All.SelectMany(s=>s.Members).Distinct().Where(id=>w.Characters.TryResolveNext(id,out var i)&&
+           w.Characters.Cold(i) is {IsPlayer:true,Medical:{Dead:false}}).Take(2).ToArray();
+        if(pl is not [{ } id]||w.Players.Seats[0].Selection.Distinct().ToArray() is not [{ } selected]||selected!=id||
+           !w.Characters.TryResolveNext(id,out int slot)||w.Characters.Cold(slot) is not
+           {RecordId:Actor,IsPlayer:true,InCombat:false,Medical:{Dead:false,Incapacitated:false},Inventory:{} inv})return false;
+        actor=id;index=slot;bag=inv;return true;
+    }
+    static int Claims(World w,string key)
+    {
+        int n=0;
+        for(int i=0;i<w.Characters.HighWater;i++)if(w.Characters.Cold(i) is {} c)n+=c.Jobs.Count(j=>j.Site==key);
+        foreach(var p in w.Platoons.All)
+            if(p.State.ToString()=="Unloaded"&&p.Stored is {} archived)
+                foreach(var member in archived.Members)n+=member.Cold.Jobs.Count(j=>j.Site==key);
+        return n;
+    }
+    static bool Empty(Machine m)=>m.Inputs[0].Count==0&&m.Inputs[0].Level==0&&m.Output!.Count==0&&m.Operators==0;
+
+    static Vector3[] Plots(World w,Vector3 from,Vector3 city)
+    {
+        var result=new List<Vector3>(2);
+        foreach(float radius in new[]{86f,110f,140f,165f,194f,218f})
+        for(int j=0;j<12;j++)
+        {
+            float angle=j*MathF.PI/6;
+            if(!WalkableSpots.Nearest(w.Walkability,Flat(from)+radius*new Vector2(MathF.Cos(angle),MathF.Sin(angle)),out var point,14)||
+               WalkableSpots.GroundLevel(w.Walkability,point) is not {} y||MathF.Abs(y-from.Y)>10||
+               Vector2.DistanceSquared(point,Flat(city))>620*620||w.ActiveZones?.Contains(WorldLayout.ZoneOf(point.X,point.Y))!=true||
+               w.Buildings.All.Any(b=>Vector2.DistanceSquared(Flat(b.Position),point)<75*75)||
+               result.Any(b=>Vector2.DistanceSquared(Flat(b),point)<100*100))continue;
+            var target=new Vector3(point.X,y,point.Y);
+            if(!Outdoor(w,target))continue;
+            bool clear=true;
+            foreach(var off in new[]{new Vector2(26,0),new Vector2(-26,0),new Vector2(0,26),new Vector2(0,-26)})
+            {
+                var q=point+off;
+                if(!w.Walkability.TryStand(q.X,q.Y,y,out float h)||MathF.Abs(h-y)>8||!Outdoor(w,new(q.X,h,q.Y))){clear=false;break;}
+            }
+            if(!clear)continue;
+            var route=w.Walkability.FindPath(from,target);
+            if(!route.Found||route.Unreachable||route.IsProvisional||route.Points.Count==0||Vector3.Distance(route.Points[^1],target)>3f)continue;
+            result.Add(target);
+            if(result.Count==2)return result.ToArray();
+        }
+        return [];
+    }
+
+    sealed class Seed(Action<string> log,string save):ITickSystem,IWorldReady
+    {
+        bool enabled,terminal;
+        long next;
+        public void Ready(World w,bool fromSave)=>enabled=!fromSave&&Local(w)&&string.IsNullOrEmpty(w.Start.SaveFolder)&&!Directory.Exists(save);
+        void Fail(string s){terminal=true;log("FLOUR_INPUT052_SEED_END pass=False "+s);}
+        public void SlowWorld(World w)
+        {
+            if(!enabled||terminal||!Local(w)||w.Tick<600||w.Tick<next)return;
+            next=w.Tick+300;
+            if(w.Tick>9500){Fail("no safe exact empty silo pair plot");return;}
+            if(!NativeTown(w,out _,out var town,out int owner)||!Selected(w,out _,out int i,out _)||
+               w.SystemOf<ConstructionSystem>() is not {} construction||construction.Data(Silo) is null||
+               w.SystemOf<ProductionSystem>() is not {} power)return;
+            var from=w.Characters.Next[i].Position;
+            if(!Outdoor(w,from)||Vector2.Distance(Flat(from),Flat(town.Position))>580)return;
+            var plots=Plots(w,from,town.Position);
+            if(plots.Length!=2)return;
+            var before=w.Buildings.All.Select(b=>b.Id).ToHashSet(StringComparer.Ordinal);
+            terminal=true; // Never attempt another construction after this one bounded QA placement.
+            construction.Inputs(w,[new DebugPlacePlayerBuildings(plots.Select(p=>new PlannedBuilding(Silo,p,Quaternion.Identity){TownOwned=true}).ToArray()){Tick=w.Tick}]);
+            var added=w.Buildings.All.Where(b=>!before.Contains(b.Id)).ToArray();
+            if(added.Length!=2){Fail("native placement did not create exactly two test sites");return;}
+            var sites=plots.Select(p=>added.SingleOrDefault(b=>Vector3.Distance(b.Position,p)<=5)).ToArray();
+            if(sites[0] is not {} a||sites[1] is not {} b||a.Id==b.Id||!Exact(w,a,town,owner)||!Exact(w,b,town,owner))
+            {Fail("native town ownership/position did not match");return;}
+            var fed=power.Ensure(w,a);var empty=power.Ensure(w,b);
+            if(!Recipe(fed)||!Recipe(empty)||!Empty(fed!)||!Empty(empty!)||Claims(w,a.Id)!=0||Claims(w,b.Id)!=0)
+            {Fail("new test silos do not certify empty no-power native batch and no jobs");return;}
+            log(FormattableString.Invariant($"FLOUR_INPUT052_SEED_END pass=True town={Town} owner={owner} fed={a.Id} empty={b.Id} fedX={a.Position.X:R} fedY={a.Position.Y:R} fedZ={a.Position.Z:R} emptyX={b.Position.X:R} emptyY={b.Position.Y:R} emptyZ={b.Position.Z:R} input=0/0 output=0/0 jobs=0/0 debugEmptyGeometryOnly=True noEnergy=True tick={w.Tick}"));
+        }
+    }
+
+    static bool PlainWheat(ItemInstance x)=>x.Record==Wheat&&x.Type==FcsRecordType.Item&&x.ItemFunction==0&&
+        !x.Unique&&!x.Death&&!x.IsLocked&&!x.LockedOn&&x.Lock is null&&x.Contents is null&&x.Mark.Equals(StolenMark.None)&&
+        x.Width>0&&x.Height>0&&float.IsFinite(x.Quality)&&x.Charges==1&&x.MaxCharges==1&&x.ChargeFraction is null&&
+        x.LimbDamage==0&&x.LimbWear==0&&x.LimbStun==0;
+    static string Finger(ItemInstance x)=>JsonSerializer.Serialize(new{x.Record,x.Type,x.MaterialId,x.CompanyId,x.ColourId,x.Tags,x.ModTag,x.Level,x.Quality,
+        x.Crafter,x.CrafterClan,x.CrafterPlayers,x.Uniform,x.ItemFunction,x.Width,x.Height,x.StackLimit,x.Charges,x.MaxCharges});
+    static string Pack(Inventory g)=>string.Join("\n",g.All().Where(x=>x.Record!=Wheat)
+        .Select(x=>JsonSerializer.Serialize(new{Variant=Finger(x),x.Section,x.X,x.Y,x.Quantity,Mark=x.Mark.ToString()})).OrderBy(x=>x,StringComparer.Ordinal));
+    static ItemInstance[] Grain(Inventory g)=>g.All().Where(x=>x.Record==Wheat).Take(129).ToArray();
+
+    sealed class Paid(Action<string> log,string save,string fedId,string emptyId,bool multi):ITradeObserver,IWorldReady
+    {
+        bool enabled,terminal,ready;
+        int stage,receipts,sellerSquad,credited,pending,puts;
+        long next,stageTick,initialMoney,originalSeller,shelf,quoted,postBuyMoney,postBuySeller;
+        string? variant,pack;
+        CharacterId carrier=CharacterId.None,seller=CharacterId.None;
+        TradeSale? receipt;
+        public void Ready(World w,bool fromSave)=>enabled=fromSave&&Local(w)&&string.Equals(w.Start.SaveFolder,save,StringComparison.OrdinalIgnoreCase);
+        public void Traded(World w,in TradeSale sale)
+        {
+            if(enabled&&!terminal&&stage==1&&sale.Kind==TradeSaleKind.WindowBuy&&!sale.Buyback&&sale.Delivered&&
+               sale.Buyer.Character==carrier&&sale.Seller.Character==seller&&sale.Record==Wheat)
+            {receipts++;receipt=sale;}
+        }
+        void End(string s){terminal=true;log("FLOUR_INPUT052_END "+s);}
+        long? SellerWallet(World w)
+        {
+            var a=w.Squads.All.Where(s=>s.Id==sellerSquad&&VendorAlias(s.Shop?.Building)).Take(2).ToArray();
+            if(a is [{ } live])return live.Money;
+            if(a.Length>0)return null;
+            var b=w.Platoons.All.Where(p=>p.Stored is {} st&&st.SquadId==sellerSquad&&VendorAlias(st.Shop?.Building)).Take(2).ToArray();
+            return b is [{ } dormant]?dormant.Money:null;
+        }
+        public void SlowWorld(World w)
+        {
+            if(!enabled||terminal||!Local(w)||w.Tick<next||!string.Equals(w.Start.SaveFolder,save,StringComparison.OrdinalIgnoreCase))return;
+            next=w.Tick+30;
+            if(w.Tick>16500||(stage is 1 or 3)&&w.Tick-stageTick>360){End($"pass=False bounded wait stage={stage} receipts={receipts} noRetry=True");return;}
+            if(!NativeTown(w,out _,out var town,out int owner)||!Selected(w,out var actor,out int i,out var bag)||
+               w.SystemOf<ProductionSystem>() is not {} production||
+               w.Buildings.Find(fedId) is not {} a||w.Buildings.Find(emptyId) is not {} b||
+               !Exact(w,a,town,owner)||!Exact(w,b,town,owner))return;
+            if(carrier.IsNone)carrier=actor;else if(carrier!=actor){End("pass=False exact actor changed");return;}
+            var here=w.Characters.Next[i].Position;
+            var fed=w.Machines.Find(fedId);var twin=w.Machines.Find(emptyId);
+            if(!ready)
+            {
+                // Create only engine-native views for already empty complete QA geometry.
+                // No input/output or energy field is ever written by this fixture.
+                fed??=production.Ensure(w,a);twin??=production.Ensure(w,b);
+                if(!Recipe(fed)||!Recipe(twin)||!Empty(fed!)||!Empty(twin!)||Claims(w,fedId)!=0||Claims(w,emptyId)!=0||Grain(bag).Length!=0)
+                {End("pass=False manifest not virgin exact paired silo input and source pack");return;}
+                pack=Pack(bag);ready=true;
+                log($"FLOUR_INPUT052_READY town={Town} owner={owner} fed={fedId} empty={emptyId} input=0/0 output=0/0 jobs=0/0");
+            }
+            if(!Recipe(fed)||!Recipe(twin)||!Empty(twin!)||Claims(w,emptyId)!=0||Pack(bag)!=pack)
+            {End("pass=False recipe/control or unrelated pack diverged");return;}
+            var goods=Grain(bag);
+            if(stage<3&&(fed!.Inputs[0].Count!=credited||fed.Inputs[0].Level!=0||fed.Output!.Count!=0||
+               fed.Operators!=0||Claims(w,fedId)!=0))
+            {End("pass=False exact target had work/stock before purchased handoff");return;}
+            if(stage==0)
+            {
+                if(goods.Length!=0){End("pass=False preowned source wheat");return;}
+                if(w.SystemOf<TradeSystem>() is not {} trade||town.Buildings.Where(h=>VendorAlias(h.Key)||VendorAlias(h.RuntimeKey)).
+                    Take(2).ToArray() is not [{ } shopHome]||w.Fixtures.IsDestroyed(shopHome))return;
+                var vendors=w.Squads.All.Where(s=>s.Faction==owner&&VendorAlias(s.Shop?.Building)).Take(2).ToArray();
+                if(vendors is not [{ } shop]||shop.Shop is not {} stock||
+                   !w.Characters.TryResolveNext(shop.Leader,out int si)||
+                   w.Characters.Cold(si) is not {IsPlayer:false,Medical:{Dead:false},InCombat:false})return;
+                var there=w.Characters.Next[si].Position;
+                if(!Finite(here)||!Finite(there)||Vector3.Distance(here,there)>45||
+                   !VendorAlias(w.Walkability.InteriorNear(here,1f))||!VendorAlias(w.Walkability.InteriorNear(there,1f)))return;
+                if(seller.IsNone)
+                {
+                    seller=shop.Leader;sellerSquad=shop.Id;
+                    w.Commands.Enqueue(new OpenTrade(carrier,seller){Tick=w.Tick+1});
+                    return;
+                }
+                if(seller!=shop.Leader||sellerSquad!=shop.Id){End("pass=False exact vendor changed");return;}
+                if(trade.PublishTrade(w,w.Players.Seats[0]) is not {} view||view.Trader!=seller||view.Customer!=carrier)return;
+                if(Grain(stock.Stock) is not [{ } original]||original.Quantity<Units||!PlainWheat(original))
+                {End("pass=False seller lacks one exact extant plain native 10+ wheat source");return;}
+                var offers=view.Stock.Where(x=>x.Record==Wheat&&x.Quantity==original.Quantity&&x.Quality==original.Quality&&
+                   !x.Stolen&&x.UnitPrice>0&&x.UnitPrice<=MaxEach).Take(2).ToArray();
+                if(offers is not [{ } row]||w.Player.Money<row.UnitPrice*Units){End("pass=False exact native quote exceeds authorization/cats");return;}
+                variant=Finger(original);shelf=original.Quantity;initialMoney=w.Player.Money;originalSeller=shop.Money;
+                quoted=row.UnitPrice*Units;stage=1;stageTick=w.Tick;
+                w.Commands.Enqueue(new BuyItem(row.Token,Units){Tick=w.Tick+1,Into=carrier});
+                return;
+            }
+            if(stage==1)
+            {
+                if(receipt is not {} sale)return;
+                var vendors=w.Squads.All.Where(s=>s.Id==sellerSquad&&s.Leader==seller&&VendorAlias(s.Shop?.Building)).Take(2).ToArray();
+                if(vendors is not [{ } v]||v.Shop is not {} shop)return;
+                if(receipts!=1||sale.Units!=Units||sale.Price!=quoted||initialMoney-w.Player.Money!=quoted||v.Money-originalSeller!=quoted||
+                   Grain(shop.Stock).Sum(x=>(long)x.Quantity)!=shelf-Units||goods.Sum(x=>(long)x.Quantity)!=Units||
+                   goods.Any(x=>!PlainWheat(x)||Finger(x)!=variant))
+                {End("pass=False actual 10-unit receipt seller stock, two purses or exact native items did not reconcile");return;}
+                if(goods.Any(x=>!bag.Items.Contains(x))||(!multi&&goods.Length!=1))
+                {End($"pass=False actual paid wheat occupied {goods.Length} stacks or inaccessible section; preserve bought cargo, no retry");return;}
+                postBuyMoney=w.Player.Money;postBuySeller=v.Money;
+                w.Commands.Enqueue(new CloseTrade(){Tick=w.Tick+1});
+                stage=2;stageTick=w.Tick;
+                log(FormattableString.Invariant($"FLOUR_INPUT052_PAID actor={Actor} vendor={Shop} sku={Wheat} paid={quoted} sellerStock={shelf}->{shelf-Units} carrier=0->10 packs={goods.Length} multi={multi} fed={fedId} fedX={a.Position.X:R} fedY={a.Position.Y:R} fedZ={a.Position.Z:R} oneNativeSale=True"));
+                return;
+            }
+            if(stage==2)
+            {
+                if(goods.Length==0||goods.Sum(x=>x.Quantity)!=Units-credited||
+                   goods.Any(x=>!PlainWheat(x)||Finger(x)!=variant||!bag.Items.Contains(x))||
+                   (!multi&&goods.Length!=1))
+                {End("pass=False exact paid pack differs from remaining measured batch");return;}
+                var batch=goods.OrderBy(x=>x.Section,StringComparer.Ordinal).ThenBy(x=>x.Y).ThenBy(x=>x.X).First();
+                if(!Outdoor(w,here)||!Outdoor(w,a.Position)||Vector3.Distance(here,a.Position)>42||
+                   MathF.Abs(here.Y-a.Position.Y)>10||!w.Walkability.IsOnSurface(here.X,here.Z,here.Y))return;
+                if(w.Player.Money!=postBuyMoney||SellerWallet(w)!=postBuySeller)
+                {End("pass=False paid purses diverged before input or vendor no longer verifiable");return;}
+                var token=new InventoryItemToken(-1,batch.Record,batch.Section,batch.X,batch.Y,batch.Quantity,batch.Quality);
+                pending=batch.Quantity;puts++;stage=3;stageTick=w.Tick;
+                w.Defer(new PutInMachine(carrier,token,fedId,Slot:0,X:-1,Count:pending){Tick=w.Tick+1});
+                return;
+            }
+            int carried=goods.Sum(x=>x.Quantity);
+            float actual=fed!.Inputs[0].Count;
+            if(actual==credited&&carried==Units-credited)return; // Await the one already-issued command; never repeat it.
+            int expected=credited+pending;
+            if(actual!=expected||carried!=Units-expected||fed.Inputs[0].Level!=0||fed.Output!.Count!=0||
+               goods.Any(x=>!PlainWheat(x)||Finger(x)!=variant)||w.Player.Money!=postBuyMoney||SellerWallet(w)!=postBuySeller)
+            {End($"pass=False native put {puts} did not reconcile exactly input={actual} carried={carried} expected={expected}/{Units-expected} noRetry=True");return;}
+            if(expected<Units&&(Claims(w,fedId)!=0||fed.Operators!=0))
+            {End("pass=False a partial native batch had staffing before ten; no retry");return;}
+            log($"FLOUR_INPUT052_PUT ordinal={puts} requested={pending} input={credited}->{expected} carrier={Units-credited}->{carried} tick={w.Tick}");
+            credited=expected;pending=0;
+            if(credited!=Units){stage=2;stageTick=w.Tick;return;}
+            End($"pass=True town={Town} actor={Actor} fed={fedId} empty={emptyId} sku={Wheat} paid={quoted} carrier=10->0 siloInput=0->10 twinInput=0 claimsBefore=0 outputBefore=0 nativePuts={puts} guardsIntact=True noDebugSupply=True noWorkerAssignment=True");
+        }
+    }
+}
