@@ -3,6 +3,8 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
+using System.Security.Cryptography;
+using System.Text;
 using Meitou.Data.World;
 using Meitou.Simulation;
 using Meitou.Simulation.Items;
@@ -14,17 +16,18 @@ namespace LebQa.NaturalCaravan052;
 internal sealed class WildSale(Action<string> log) : ITickSystem,IWorldReady,ITradeObserver
 {
     const string Template="47188-Dialogue.mod", Owner="18000-gamedata.base", Cloth="584-gamedata.base";
-    CharacterId buyer=CharacterId.None,seller=CharacterId.None,packer=CharacterId.None;
-    int squad=-1,phase,birthSector=-1,preUnits,fill,receipts;
+    CharacterId buyer=CharacterId.None,seller=CharacterId.None;
+    int squad=-1,phase,birthSector=-1,preUnits,preBuyerUnits,fill,receipts;
     long next,status,buyFunds,sellFunds,quote;
     bool enabled,finished;
     Vector3 position;
     Shop? shop;
-    Inventory? bag;
+    (CharacterId id,Inventory pack,int units,string other)[] baseline=[];
+    object? physicalDiagnostics;
     string? variant;
     TradeSale? receipt;
     void Note(string code,object value)=>log("WILDSALE052 "+code+" "+JsonSerializer.Serialize(value));
-    void End(string why){finished=true;Note("STOP",new{why,phase,receipts,buyWasQueued=phase>=2,pass=false});}
+    void End(string why){finished=true;Note("STOP",new{why,phase,receipts,buyWasQueued=phase>=2,pass=false,physicalDiagnostics});}
 
     public void Ready(World w,bool fromSave)
     {
@@ -52,8 +55,9 @@ internal sealed class WildSale(Action<string> log) : ITickSystem,IWorldReady,ITr
     static string Identity(ItemInstance x)=>JsonSerializer.Serialize(new{x.Record,x.Type,x.MaterialId,x.CompanyId,x.ColourId,
         x.Tags,x.ModTag,x.Level,x.Quality,x.Crafter,x.CrafterClan,x.CrafterPlayers,x.Uniform,x.ItemFunction,
         x.Width,x.Height,x.StackLimit,x.Charges,x.MaxCharges});
-    static ItemInstance[] ClothIn(Inventory i)=>i.All().Where(x=>x.Record==Cloth).Take(2).ToArray();
+    static ItemInstance[] ClothIn(Inventory i)=>i.All().Where(x=>x.Record==Cloth).ToArray();
 
+    static string Digest(ItemInstance i)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Identity(i))));
     public void SlowWorld(World w)
     {
         if(!enabled||finished||w.Tick<next)return;
@@ -110,38 +114,59 @@ internal sealed class WildSale(Action<string> log) : ITickSystem,IWorldReady,ITr
         var packs=merchant.Members.Distinct().Where(w.Characters.IsAlive)
             .Select(id=>(id,slot:w.Characters.TryResolveNext(id,out var k)?k:-1))
             .Where(x=>x.slot>=0&&w.Characters.Cold(x.slot) is {IsPlayer:false,Inventory.Backpack.Contents:not null})
-            .Select(x=>(x.id,pack:w.Characters.Cold(x.slot)!.Inventory!.Backpack!.Contents!)).ToArray();
+            .Select(x=>(x.id,pack:w.Characters.Cold(x.slot)!.Inventory!.Backpack!.Contents!)).OrderBy(x=>x.id.ToString(),StringComparer.Ordinal).ToArray();
         if(packs.Any(x=>ReferenceEquals(x.pack,inv)||ReferenceEquals(x.pack,inv.Backpack?.Contents)||
                         ReferenceEquals(x.pack,shop.Stock))||
            packs.Select(x=>x.pack).Distinct(ReferenceEqualityComparer.Instance).Count()!=packs.Length)
         {End("aliased-pack");return;}
-        var rows=packs.SelectMany(x=>ClothIn(x.pack).Select(i=>(x.id,x.pack,item:i))).Take(2).ToArray();
+        var rows=packs.SelectMany(x=>ClothIn(x.pack).Select(i=>(x.id,x.pack,item:i))).ToArray();
         var buyerRows=ClothIn(inv).Concat(inv.Backpack?.Contents is {} buyBag?ClothIn(buyBag):[]).
-            Distinct(ReferenceEqualityComparer.Instance).Cast<ItemInstance>().Take(2).ToArray();
-
+            Distinct(ReferenceEqualityComparer.Instance).Cast<ItemInstance>().ToArray();
+        var snapshot=packs.Select(x=>(x.id,x.pack,
+            units:rows.Where(r=>ReferenceEquals(r.pack,x.pack)).Sum(r=>r.item.Quantity),
+            other:JsonSerializer.Serialize(x.pack.Items.Where(i=>i.Record!=Cloth)
+                .Select(i=>new{i.Record,i.Quantity,i.X,i.Y,i.Section,i.Quality,i.Charges,i.MaterialId,i.CompanyId})))).ToArray();
+        physicalDiagnostics=new{packGrids=packs.Length,sellerRows=rows.Length,
+            sellerUnits=snapshot.Sum(x=>x.units),buyerRows=buyerRows.Length,buyerUnits=buyerRows.Sum(x=>x.Quantity),
+            pack=snapshot.Select(x=>new{packer=x.id.ToString(),x.units,
+                rows=rows.Where(r=>ReferenceEquals(r.pack,x.pack)).Select(r=>new{r.item.Quantity,variant=Digest(r.item),plain=Plain(r.item)})}),
+            buyer=buyerRows.Select(i=>new{i.Quantity,variant=Digest(i),plain=Plain(i)})};
+        bool validRows=rows.Select(x=>x.item).Distinct(ReferenceEqualityComparer.Instance).Count()==rows.Length&&
+            !rows.Any(x=>buyerRows.Any(i=>ReferenceEquals(x.item,i)))&&
+            rows.All(x=>Plain(x.item)&&x.item.Quantity>0&&(variant is null||Identity(x.item)==variant))&&
+            buyerRows.All(i=>Plain(i)&&i.Quantity>0&&(variant is null||Identity(i)==variant));
+        bool sameGridSet=snapshot.Length==baseline.Length&&snapshot.Zip(baseline).All(x=>
+            x.First.id==x.Second.id&&ReferenceEquals(x.First.pack,x.Second.pack)&&x.First.other==x.Second.other);
+        int buyerUnits=buyerRows.Sum(x=>x.Quantity);
         bool contact=Vector3.Distance(a,b)<=45&&MathF.Abs(a.Y-b.Y)<=8&&
             w.Walkability.InteriorNear(a,1f) is null&&w.Walkability.InteriorNear(b,1f) is null;
         if(phase==0)
         {
-            if(rows is not [var src]||!Plain(src.item)||src.item.Quantity<2||buyerRows.Length!=0)
-            {End("nonunique-extant-pack-row-or-buyer-already-has-cloth");return;}
-            packer=src.id;bag=src.pack;variant=Identity(src.item);preUnits=src.item.Quantity;
+            if(rows.Length==0){End("no-extant-cloth-in-native-packs");return;}
+            variant=Identity(rows[0].item);
+            if(!validRows||rows.Any(x=>Identity(x.item)!=variant)||buyerRows.Any(i=>Identity(i)!=variant))
+            {End("incompatible-or-aliased-physical-cloth-variant");return;}
+            baseline=snapshot;preUnits=snapshot.Sum(x=>x.units);preBuyerUnits=buyerUnits;
             buyFunds=seat.Faction.Money;sellFunds=merchant.Money;
-            phase=1;
-            Note("PACK_BASELINE",new{w.Tick,squad,units=preUnits,packer=packer.ToString(),buyFunds,sellFunds});
+            phase=1;sameGridSet=true;
+            Note("PACK_BASELINE",new{w.Tick,squad,units=preUnits,preBuyerUnits,buyFunds,sellFunds,physicalDiagnostics});
         }
         if(phase==1)
         {
-            if(rows is not [var src]||src.id!=packer||!ReferenceEquals(src.pack,bag)||!Plain(src.item)||
-               Identity(src.item)!=variant||src.item.Quantity!=preUnits||buyerRows.Length!=0||
-               buyFunds!=seat.Faction.Money||sellFunds!=merchant.Money)
+            if(!sameGridSet||!validRows||!snapshot.Zip(baseline).All(x=>x.First.units==x.Second.units)||
+               buyerUnits!=preBuyerUnits||buyFunds!=seat.Faction.Money||sellFunds!=merchant.Money)
             {End("physical-baseline-changed");return;}
             if(view is null){next=w.Tick+5;return;}
+            var offers=view.Stock.Where(i=>i.Record==Cloth).OrderBy(i=>i.Index).ToArray();
             if(!contact||view.Customer!=buyer||view.Trader!=seller||view.Held is not null||Vector3.Distance(position,b)<25||
-               view.Stock.Where(i=>i.Record==Cloth).Take(2).ToArray() is not [var row]||
-               row.Quantity!=preUnits||row.Quality!=src.item.Quality||row.Stolen||row.Buyback||row.Container||
-               row.UnitPrice<=0||row.UnitPrice>buyFunds||view.PlayerMoney!=buyFunds||view.ShopMoney!=sellFunds)
-            {End("window-contact-stock-price-or-motion-not-exact");return;}
+               rows.Length==0||offers.Length==0||offers.Sum(i=>i.Quantity)!=preUnits||
+               offers.Any(i=>i.Quantity<1||i.Quality!=rows[0].item.Quality||i.Stolen||i.Buyback||i.Container||
+                   i.UnitPrice<=0||i.UnitPrice>buyFunds||i.UnitPrice!=offers[0].UnitPrice)||
+               offers.Select(i=>i.Token).Distinct().Count()!=offers.Length||
+               view.PlayerMoney!=buyFunds||view.ShopMoney!=sellFunds)
+            {Note("WINDOW_DIAGNOSTIC",new{offers=offers.Select(i=>new{i.Index,i.Quantity,i.Quality,i.UnitPrice}),contact});
+                End("window-contact-stock-price-or-motion-not-exact");return;}
+            var row=offers[0];
             quote=row.UnitPrice;phase=2;next=w.Tick+1;
             w.Commands.Enqueue(new BuyItem(row.Token,1){Tick=w.Tick+1,Into=buyer});
             Note("QUEUED_ONE",new{w.Tick,squad,quote,record=Cloth});
@@ -160,16 +185,16 @@ internal sealed class WildSale(Action<string> log) : ITickSystem,IWorldReady,ITr
             }
             else{End("window-changed-before-close");return;}
         }
-        if(view is not null||receipts!=1||receipt is null||rows is not [var remaining]||
-           remaining.id!=packer||!ReferenceEquals(remaining.pack,bag)||Identity(remaining.item)!=variant||
-           !Plain(remaining.item)||remaining.item.Quantity!=preUnits-1||
-           buyerRows is not [var bought]||!Plain(bought)||Identity(bought)!=variant||bought.Quantity!=1||
+        var diffs=sameGridSet?snapshot.Zip(baseline).Select(x=>(packer:x.First.id,delta:x.First.units-x.Second.units))
+            .Where(x=>x.delta!=0).ToArray():[];
+        if(view is not null||receipts!=1||receipt is null||!sameGridSet||!validRows||
+           diffs is not [{delta:-1} debit]||buyerUnits!=preBuyerUnits+1||
            buyFunds-seat.Faction.Money!=quote||merchant.Money-sellFunds!=quote)
         {End("after-close-pack-buyer-or-cash-reconciliation-failed");return;}
         finished=true;
-        Note("PASS",new{w.Tick,squad,price=quote,oldPack=preUnits,newPack=preUnits-1,buyerCloth=1,receipts,
+        Note("PASS",new{w.Tick,squad,price=quote,oldPack=preUnits,newPack=preUnits-1,buyerClothBefore=preBuyerUnits,buyerClothAfter=buyerUnits,receipts,
             buyerCatsBefore=buyFunds,buyerCatsAfter=seat.Faction.Money,sellerCatsBefore=sellFunds,sellerCatsAfter=merchant.Money,
-            packer=packer.ToString(),seller=seller.ToString(),buyer=buyer.ToString(),
+            packer=debit.packer.ToString(),physicalDiagnostics,seller=seller.ToString(),buyer=buyer.ToString(),
             shipment=false,townOwnership=false,completedRoute=false,coldContinuity=false});
     }
 }
