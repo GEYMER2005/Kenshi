@@ -66,3 +66,29 @@ Set isolated `KENSHI_PATH` and `MEITOU_DATA_DIR`. Set
    stage never issues movement, trade, door, cargo, reload or save actions.
    Verify the isolated cold slot byte-for-byte before/after. Do not retry
    native transfer or replay from an ambiguous intermediate save.
+
+## Isolated driver
+
+`Run-Isolated.ps1 -ClientDirectory <exact versions/0.52.0>
+-IsolatedSourceGame <qa052/game> -DataPackage <V3/LEBAuthoredDepot052QA>
+-CargoPackage <LEBDepotAnnexCargo052QA> -Port 38457 -PrepareOnly`
+does copy, package and full donor verification only. Use `-LaunchApproved`
+instead for an exclusive real run. Each invocation gets its own fresh root;
+the operator never reuses a partly exercised slot.
+
+The warm driver waits at the copied proven outdoor anchor for the exact BOOT.
+Its only movement command is `order move` on the observed one selected
+player. It tests ordered exterior candidates east of town, the previously
+attested bridge and vendor exterior points, the vendor interior, then the
+reverse outdoor points and the separately attested annex entrance/contact.
+The proposed inter-site outdoor coordinates are not assumed reachable:
+`arrivals.jsonl` records only actual observed native arrivals. A native
+no-path or bounded nonarrival stops that run and reports the failed segment
+and actual XYZ. No teleport, command to NPC, price override, door command,
+fallback cargo, or fallback purchase/deposit is available. The driver
+writes the exact cold Save As only after the actual native purchase and
+warm custody PASS. Cold command allowlist disallows movement and Save As;
+source donor, copied warm input and complete cold output are all
+fingerprinted before/after. Order and route debugging are not evidence of
+autonomous carriage. Even on a passing QA custody run, no release access
+or commercial authorization is established.
