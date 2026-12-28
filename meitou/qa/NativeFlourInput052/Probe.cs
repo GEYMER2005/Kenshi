@@ -313,7 +313,8 @@ public sealed class NativeFlourInput052 : IMod
         int rawCallbacks, externalNotices;
         long nextTransit;
         string? variant,pack,sellerRecord,sellerHomeKey,sellerRuntimeKey;
-        int sellerPlatoon,sellerFaction; ulong sellerStable;
+        int sellerPlatoon,sellerFaction; ulong sellerStable; long sellerPaidTick;
+        Meitou.Simulation.Factions.Squad? boundLiveSeller;
         CharacterId carrier=CharacterId.None,seller=CharacterId.None;
         TradeSale? receipt;
         public void Ready(World w,bool fromSave)=>enabled=fromSave&&Local(w)&&string.Equals(w.Start.SaveFolder,save,StringComparison.OrdinalIgnoreCase);
@@ -343,26 +344,39 @@ public sealed class NativeFlourInput052 : IMod
             x.Charges,x.MaxCharges,chargeBar=x.ChargeFraction is not null,stolen=x.StolenFrom,mark=x.Mark.ToString(),
             plain=PlainWheat(x),variant=Digest(Finger(x)),canonical=JsonSerializer.Deserialize<JsonElement>(Finger(x))};
         static object Rows(Inventory grid)=>Grain(grid).Select(ItemNote).ToArray();
-        bool SellerBuilding(string? key)=>!string.IsNullOrEmpty(key)&&(key==sellerHomeKey||key==sellerRuntimeKey);
+        bool SellerBuilding(string? key)=>VendorAlias(key)&&
+            (key==sellerHomeKey||key==sellerRuntimeKey||
+             (VendorAlias(sellerHomeKey)||VendorAlias(sellerRuntimeKey)));
         long? SellerWallet(World w,out string reason)
         {
-            var squads=w.Squads.All.Where(s=>s.Id==sellerSquad||sellerPlatoon>0&&s.PlatoonId==sellerPlatoon).Take(2).ToArray();
-            if(squads is [{ } live]&&live.Id==sellerSquad&&live.PlatoonId==sellerPlatoon&&live.Faction==sellerFaction&&
-               SellerBuilding(live.Shop?.Building)&&w.Characters.TryResolveNext(live.Leader,out int leader)&&
-               w.Characters.Cold(leader) is {} cc&&cc.RecordId==sellerRecord&&cc.Faction==sellerFaction&&
-               cc.LastingId.Value==sellerStable&&cc.Medical is {Dead:false})
-            {reason="exact-live-squad";return live.Money;}
-            if(squads.Length!=0){reason="live-squad-unbound-or-ambiguous";return null;}
-            if(sellerPlatoon<=0||sellerStable==0){reason="missing-unique-native-archive-binding";return null;}
+            if(!NativeTown(w,out _,out var town,out int owner)||owner!=sellerFaction||
+               town.Buildings.Where(h=>VendorAlias(h.Key)||VendorAlias(h.RuntimeKey)).Take(2).ToArray() is not [{ } home]||
+               home.Key!=sellerHomeKey||home.RuntimeKey!=sellerRuntimeKey||w.Fixtures.IsDestroyed(home))
+            {reason="exact-authored-store-not-resolved";return null;}
+            var live=w.Squads.Find(sellerSquad);
+            var matches=w.Squads.All.Where(s=>s.Faction==sellerFaction&&SellerBuilding(s.Shop?.Building)).Take(2).ToArray();
+            if(live is not null)
+            {
+                if(matches is not [{ } unique]||!ReferenceEquals(live,unique)||live.PlatoonId!=sellerPlatoon||
+                   !w.Characters.TryResolveNext(live.Leader,out int leader)||w.Characters.Cold(leader) is not {} cc||
+                   cc.RecordId!=sellerRecord||cc.Faction!=sellerFaction||cc.Medical is not {Dead:false}||
+                   !live.Members.Contains(live.Leader)||
+                   (sellerStable!=0?cc.LastingId.Value!=sellerStable:
+                     !ReferenceEquals(live,boundLiveSeller)||live.Leader!=seller))
+                {reason="live-squad-or-merchant-unbound";return null;}
+                reason=sellerStable==0?"same-canonical-live-squad-and-actor":"exact-live-squad-lasting-actor";
+                return live.Money;
+            }
+            if(matches.Length!=0){reason="other-live-squad-claims-authored-store";return null;}
+            if(sellerPlatoon<=0){reason="canonical-live-squad-absent-and-no-bound-platoon";return null;}
             if(w.Platoons.Find(sellerPlatoon) is not {Stored:{} st} p||p.State.ToString()!="Unloaded")
             {reason="bound-platoon-not-unloaded-or-no-stored-snapshot";return null;}
-            if(p.Faction!=sellerFaction||st.SquadId!=sellerSquad||!SellerBuilding(st.Shop?.Building)||
-               st.Members.Count(m=>m.Cold.LastingId.Value==sellerStable&&m.Cold.RecordId==sellerRecord&&
+            if(sellerPaidTick<=0||st.StoredTick<sellerPaidTick||p.Faction!=sellerFaction||p.SquadId!=sellerSquad||st.SquadId!=sellerSquad||!SellerBuilding(st.Shop?.Building)||
+               st.Members.Count(m=>(sellerStable==0||m.Cold.LastingId.Value==sellerStable)&&m.Cold.RecordId==sellerRecord&&
                    m.Cold.Faction==sellerFaction&&m.Cold.Medical is {Dead:false})!=1)
             {reason="stored-shop-squad-or-merchant-unbound";return null;}
-            reason="exact-unloaded-stored-squad";return p.Money;
-        }
-        bool Purses(World w,long expectedBuyer,long expectedSeller,string checkpoint)
+            reason="same-native-platoon-unloaded-store-squad";return p.Money;
+        }        bool Purses(World w,long expectedBuyer,long expectedSeller,string checkpoint)
         {
             var balance=SellerWallet(w,out string reason);
             var ok=w.Player.Money==expectedBuyer&&balance==expectedSeller;
@@ -430,16 +444,24 @@ public sealed class NativeFlourInput052 : IMod
                 {
                     seller=shop.Leader;sellerSquad=shop.Id;sellerPlatoon=shop.PlatoonId;sellerFaction=owner;
                     sellerStable=sellerNative.LastingId.Value;sellerRecord=sellerNative.RecordId;
-                    sellerHomeKey=shopHome.Key;sellerRuntimeKey=shopHome.RuntimeKey;
-                    if(sellerStable==0||!SellerBuilding(stock.Building))
-                    {End("pass=False exact vendor lacks a stable native actor and exact authored building identity");return;}
+                    sellerHomeKey=shopHome.Key;sellerRuntimeKey=shopHome.RuntimeKey;boundLiveSeller=shop;
+                    var canonical=w.Squads.Find(sellerSquad);
+                    var p=sellerPlatoon>0?w.Platoons.Find(sellerPlatoon):null;
+                    log("FLOUR_INPUT052_VENDOR_BIND "+JsonSerializer.Serialize(new{tick=w.Tick,town=Town,owner,shopBuilding=stock.Building,
+                        authoredKey=sellerHomeKey,runtimeKey=sellerRuntimeKey,actor=seller.ToString(),sellerStable,sellerRecord,
+                        sellerSquad,sellerPlatoon,rosterMember=shop.Members.Contains(seller),canonical=ReferenceEquals(shop,canonical),
+                        platoonState=p?.State.ToString(),platoonSquad=p?.SquadId,platoonStoredSquad=p?.Stored?.SquadId,platoonMoney=p?.Money,
+                        crossColdActorProof=false}));
+                    if(!SellerBuilding(stock.Building)||!ReferenceEquals(shop,canonical)||!shop.Members.Contains(seller)||
+                       (sellerPlatoon>0&&(p is null||p.SquadId!=sellerSquad||p.Faction!=owner)))
+                    {End("pass=False exact vendor lacks canonical economic actor or authored building identity");return;}
                 }
                 if(sellerSquad!=shop.Id||sellerPlatoon!=shop.PlatoonId||sellerStable!=sellerNative.LastingId.Value||
                    sellerRecord!=sellerNative.RecordId||!SellerBuilding(stock.Building)||
-                   sellerHomeKey!=shopHome.Key||sellerRuntimeKey!=shopHome.RuntimeKey)
-                {End("pass=False exact vendor stable identity changed");return;}
-                seller=shop.Leader;
-                if(!openRequested)
+                   sellerHomeKey!=shopHome.Key||sellerRuntimeKey!=shopHome.RuntimeKey||
+                   (sellerStable==0&&(!ReferenceEquals(shop,boundLiveSeller)||seller!=shop.Leader)))
+                {End("pass=False exact vendor economic identity changed");return;}
+                seller=shop.Leader;                if(!openRequested)
                 {
                     openRequested=true;
                     w.Commands.Enqueue(new OpenTrade(carrier,seller){Tick=w.Tick+1});
@@ -503,7 +525,7 @@ public sealed class NativeFlourInput052 : IMod
                 if(goods.Length!=TripUnits||goods.Any(x=>x.Quantity!=1||!bag.Items.Contains(x)))
                 {End($"pass=False actual two paid units did not occupy two exact native main-grid cells; stacks={goods.Length} noRetry=True");return;}
                 acquired+=TripUnits;totalPaid+=quoted;
-                postBuyMoney=w.Player.Money;postBuySeller=v.Money;
+                sellerPaidTick=sale.Tick;postBuyMoney=w.Player.Money;postBuySeller=v.Money;
                 w.Commands.Enqueue(new CloseTrade(){Tick=w.Tick+1});
                 stage=2;stageTick=w.Tick;
                 log(FormattableString.Invariant($"FLOUR_INPUT052_PAID actor={Actor} vendor={Shop} sku={Wheat} trip={trip+1}/5 paid={quoted} totalPaid={totalPaid} sellerStock={shelf}->{shelf-TripUnits} carrier=0->2 packs={goods.Length} fed={fedId} fedX={a.Position.X:R} fedY={a.Position.Y:R} fedZ={a.Position.Z:R} oneNativeSale=True"));
