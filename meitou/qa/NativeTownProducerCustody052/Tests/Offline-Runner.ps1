@@ -21,6 +21,8 @@ function MockStage {
     [pscustomobject]@{Run=$root;Exe="$root\NEVER.exe";Game="$root\mockGame";Profile="$root\mockProfile";Config="$root\mockCfg"}
 }
 function Start-Process {
+    param($FilePath,$WorkingDirectory,$ArgumentList,$WindowStyle,$RedirectStandardOutput,$RedirectStandardError,[switch]$PassThru)
+    $script:argList=$ArgumentList
     $script:starts++
     $script:bootMode=$env:LEB052_TOWN_CUSTODY_CAMERA_ONLY
     if($env:LEB052_TOWN_CUSTODY_OPT -cne 'OBSERVE-NATIVE-92-93-ONLY' -or
@@ -56,3 +58,18 @@ $CameraOnly=$true;$PlaceObserver=$false;$script:focused=$true;$script:placed=$fa
 try{Ask 'tp 52075 -9675';throw 'camera-mode placement was not rejected'}catch{if($_.Exception.Message -notlike 'CameraOnly forbids*'){throw}}
 try{Ask 'camera focus 52075 -9675';throw 'second camera focus was not rejected'}catch{if($_.Exception.Message -notlike 'Only one camera focus*'){throw}}
 'PASS: exact hashes, flags, PrepareOnly no lease or client, both approved startup modes intercepted before OS call, camera mode denies TP/second focus and placement mode denies second TP/stock commands.'
+
+$nativePkg="$root\TownCustody052-Package-20261228-070056086\LEBTownProducerCustody052QA"
+Expect 'NativeStart forbids placement and camera overrides*' @{Package=$nativePkg;LaunchApproved=$true;NativeStart=$true;PlaceObserver=$true}
+Expect 'NativeStart forbids placement and camera overrides*' @{Package=$nativePkg;LaunchApproved=$true;NativeStart=$true;CameraOnly=$true}
+Expect 'Exact D QA hash mismatch*' @{Package=$pkg;PrepareOnly=$true;NativeStart=$true}
+Expect 'Exact D QA hash mismatch*' @{Package=$nativePkg;PrepareOnly=$true}
+$out=& $run -Package $nativePkg -PrepareOnly -NativeStart
+if($out -notlike '*PREPARED virgin D Eyesocket observer*' -or $script:starts -ne 2 -or $script:leases -ne 2){throw 'NativeStart PrepareOnly boundary failed'}
+Expect 'MOCK ONLY PROCESS INTERCEPT*' @{Package=$nativePkg;LaunchApproved=$true;NativeStart=$true}
+if($script:starts -ne 3 -or $script:bootMode -cne '0' -or $script:argList[[Array]::IndexOf($script:argList,'--new-game')+1] -cne '"LEB QA Eyesocket Start"'){throw 'NativeStart CLI interception failed'}
+$NativeStart=$true;$CameraOnly=$PlaceObserver=$false;$script:tcp='mock'
+foreach($command in @('tp 52075 -9675','camera focus 52075 -9675')){
+    try{Ask $command;throw 'native-start relocation was not rejected'}catch{if($_.Exception.Message -notlike 'NativeStart forbids post-start relocation*'){throw}}
+}
+'PASS: exact native authored-start package exclusive hashes, no PrepareOnly process, exact native CLI start intercepted, denies both relocation paths.'

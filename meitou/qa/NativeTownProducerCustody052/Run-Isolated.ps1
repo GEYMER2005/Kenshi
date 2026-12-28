@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Package,[ValidateRange(35000,49000)][int]$Port=38462,
  [ValidateSet(18000,36000,81000)][int]$MaxTicks=36000,[ValidateRange(3,18)][int]$WallMinutes=12,
- [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$PlaceObserver,[switch]$CameraOnly)
+ [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$PlaceObserver,[switch]$CameraOnly,[switch]$NativeStart)
 $ErrorActionPreference='Stop'
 $enc=[Text.UTF8Encoding]::new($false)
 $lab='D:\Kenshi-LEB-Test';$sourceClient=Join-Path $lab 'client\0.52.0';$sourceGame=Join-Path $lab 'game'
@@ -10,7 +10,10 @@ $case=@{OPT='OBSERVE-NATIVE-92-93-ONLY';TOWN='158-rebirth-INGAME';OWNER='1084-ga
 if($PrepareOnly -eq $LaunchApproved){throw 'Use exactly one of PrepareOnly or LaunchApproved.'}
 if($PrepareOnly -and $PlaceObserver){throw 'PrepareOnly may not authorize placement; no client.'}
 if($CameraOnly -and $PlaceObserver){throw "CameraOnly forbids player placement."}
-if($LaunchApproved -and ($PlaceObserver -eq $CameraOnly)){throw "Select exactly one live startup: CameraOnly or the single explicit player-only initial placement."}
+if($NativeStart -and ($PlaceObserver -or $CameraOnly)){throw "NativeStart forbids placement and camera overrides."}
+$startupCount=[int]$PlaceObserver.IsPresent+[int]$CameraOnly.IsPresent+[int]$NativeStart.IsPresent
+$startName=if($NativeStart){'"LEB QA Eyesocket Start"'}else{'"Empire Citizen"'}
+if($LaunchApproved -and ($startupCount -ne 1)){throw "Select exactly one live startup: CameraOnly or the single explicit player-only initial placement."}
 $case.CAMERA_ONLY=if($CameraOnly){"1"}else{"0"}
 function Plain([string]$p){$f=Get-Item -LiteralPath $p -Force;if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Redirected QA input: $p"};$f}
 function Confined([string]$p){
@@ -27,7 +30,7 @@ function Stage {
     $expected=@{
         'LebNativeTownProducerCustody052.dll'='9F7F94E65BA11D71C9AAC774152E1AC8C6AB9F1BCF3E2596F4DE5619565A3726'
         'meitou.json'='9E399DADA7F303949A34108936C2CDB7E5EE432915E8BE6DEAB0CEF14880F365'
-        'LEBTownProducerCustody052QA.mod'='1CCCE0BE555CDF92E6F890949D05BCA4D3D04AC2EE55C2A504DB1ABC456DB158'
+        'LEBTownProducerCustody052QA.mod'=if($NativeStart){'36DF4F4850A7C0D493DF1F53CE7C7DE4D9C0F4D5C141B65F84F0187FB481D93B'}else{'1CCCE0BE555CDF92E6F890949D05BCA4D3D04AC2EE55C2A504DB1ABC456DB158'}
     }
     $files=@(Get-ChildItem -LiteralPath $pkg -Force)
     if($files.Count -ne $expected.Count -or @($files|Where-Object {$_.PSIsContainer -or !$expected.ContainsKey($_.Name)}).Count){throw 'Unexpected package entries.'}
@@ -65,14 +68,14 @@ $old=@{};foreach($k in @('KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME')+@($c
 function Match([string]$p){if($script:out -and (Test-Path -LiteralPath $script:out -PathType Leaf)){Select-String -LiteralPath $script:out -Pattern $p|Select-Object -Last 1}}
 function Listen {@(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)}
 function Start-Stage($item){
-    if(!$LaunchApproved -or $PrepareOnly -or ($PlaceObserver -eq $CameraOnly)){throw "Native client launch forbidden without exact explicit live/startup flags."}
+    if(!$LaunchApproved -or $PrepareOnly -or ($startupCount -ne 1)){throw "Native client launch forbidden without exact explicit live/startup flags."}
     Assert-LEB052DLabIdle $lease
     if(@(Listen).Count){throw "D-only port $Port already used."}
     $env:KENSHI_PATH=$item.Game;$env:MEITOU_DATA_DIR=$item.Profile;$env:MEITOU_LOG_NAME='town-custody052.log'
     foreach($k in $case.Keys){[Environment]::SetEnvironmentVariable("LEB052_TOWN_CUSTODY_$k",$case[$k])}
     $script:out=Join-Path $item.Run 'stdout.txt';$err=Join-Path $item.Run 'stderr.txt'
     $script:responses=Join-Path $item.Run 'control.jsonl'
-    $arg=@('--no-gpu','--action-log','off','--control-port',"$Port",'--mods-cfg',('"{0}"' -f $item.Config),'--new-game','"Empire Citizen"','--quit-after','1250')
+    $arg=@('--no-gpu','--action-log','off','--control-port',"$Port",'--mods-cfg',('"{0}"' -f $item.Config),'--new-game',$startName,'--quit-after','1250')
     $script:owned=Start-Process -FilePath $item.Exe -WorkingDirectory $item.Profile -ArgumentList $arg -WindowStyle Hidden -RedirectStandardOutput $script:out -RedirectStandardError $err -PassThru
     $script:owned.PriorityClass=[Diagnostics.ProcessPriorityClass]::Idle
     $allowed=[long]$script:owned.ProcessorAffinity;$mask=[long]0
@@ -96,6 +99,7 @@ function Start-Stage($item){
 }
 function Ask([ValidatePattern('^(speed [01]|step (?:150|300)|observe --radius 1800|tp 52075 -9675|camera focus 52075 -9675|navnear 52075 -9675 200|town Eyesocket|quit)$')][string]$cmd){
     if(!$LaunchApproved -or $PrepareOnly -or !$lease -or !$script:tcp){throw 'No approved owned live protocol.'}
+    if($NativeStart -and $cmd -match '^(tp|camera) '){throw 'NativeStart forbids post-start relocation.'}
     if($cmd -match "^(camera|navnear|town|speed 1)" -and !$CameraOnly){throw "Camera diagnostic command outside dedicated read-only mode."}
     if($CameraOnly -and $cmd -like "camera focus *"){
         if($script:focused){throw "Only one camera focus allowed."}
@@ -183,20 +187,23 @@ try{
     $before=Observe-One
     $bound=Match 'TOWN_CUSTODY052 VIEWER (?<json>\{.+\})$'
     if(!$bound -or ("c:"+($bound.Matches[0].Groups['json'].Value|ConvertFrom-Json).viewer) -cne $before.Id){throw 'Native exact selected starter not witnessed.'}
-    $null=Ask 'tp 52075 -9675'
+    if(!$NativeStart){$null=Ask 'tp 52075 -9675'}
     $wall=[DateTime]::UtcNow.AddMinutes($WallMinutes);$landing=$null
     for($i=0;$i -lt 15;$i++){
         $null=Ask 'step 150';$check=Observe-One;$bind=Match 'TOWN_CUSTODY052 VIEWER (?<json>\{.+\})$'
         if($check.Id -cne $before.Id){throw 'Player actor changed during sole placement.'}
+        $locationOk=if($NativeStart){
+            [Math]::Pow($check.X-51537.953,2)+[Math]::Pow($check.Z+10402.466,2) -le 640000
+        }else{[Math]::Abs($check.X-52075) -le 4 -and [Math]::Abs($check.Z+9675) -le 4}
         if($bind){
             $view=$bind.Matches[0].Groups['json'].Value|ConvertFrom-Json
             if($view.Tick -ge $before.Tick -and $view.surface -eq $true -and $view.inCombat -eq $false -and
                ("c:"+$view.viewer) -ceq $check.Id -and [Math]::Abs($view.x-$check.X) -le 3 -and [Math]::Abs($view.z-$check.Z) -le 3 -and
-               [Math]::Abs($check.X-52075) -le 4 -and [Math]::Abs($check.Z+9675) -le 4){$landing=$check;break}
+               $locationOk){$landing=$check;break}
         }
         if([DateTime]::UtcNow -ge $wall){break}
     }
-    if(!$landing){throw 'Sole placement not confirmed on outdoor native terrain surface; no retry.'}
+    if(!$landing){throw 'Selected startup not confirmed on outdoor native terrain surface near exact startup site; no retry.'}
     $lastTick=$landing.Tick;$initial=$landing.Tick;$terminal=$null
     while(([DateTime]::UtcNow -lt $wall) -and ($lastTick-$initial+300 -le $MaxTicks)){
         $terminal=Match 'TOWN_CUSTODY052 (?:DELIVERED|STOP) '
@@ -208,7 +215,7 @@ try{
     }
     $terminal=Match 'TOWN_CUSTODY052 (?:DELIVERED|STOP) '
     $census=@(Select-String -LiteralPath $script:out -Pattern 'TOWN_CUSTODY052 CENSUS '|ForEach-Object Line)
-    @{scenario='native-92-to-93 Eyesocket read-only';onePlayerPlacement=$true;placementIsNotTransport=$true;
+    @{scenario='native-92-to-93 Eyesocket read-only';onePlayerPlacement=(!$NativeStart);authoredNativeStart=[bool]$NativeStart;placementIsNotTransport=$true;
       landingTick=$initial;lastTick=$lastTick;census=$census;terminal=if($terminal){$terminal.Line}else{'bounded observation ended without custody proof'};
       nativeWindowBuy=$false;npcOrdersIssued=0;createdStock=$false}|
         ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $stage.Run 'OBSERVATION.json') -Encoding utf8NoBOM
