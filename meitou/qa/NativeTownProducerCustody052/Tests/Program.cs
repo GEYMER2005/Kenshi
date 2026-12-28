@@ -25,3 +25,12 @@ Check(Run(a,b with {CleanVariant=false}).Verdict,Verdict.Blocked,"variant ambigu
 Check(Run(a,b,c,d with {Output=1}).Verdict,Verdict.Blocked,"parallel processing confound");
 Check(Run(a with {Carrier=1}).Verdict,Verdict.Waiting,"pre-carried is not provenance");
 Console.WriteLine($"PASS {n} detached native custody sequence checks; no game, stock or authority mutations.");
+
+var fit=new Prequalifier.Candidate("adult","target","donor","water",true,true,true,true,1);
+void P(int wanted,params Prequalifier.Candidate[] rows)
+{
+    if(Prequalifier.Select(rows).Length!=wanted)throw new System.Exception("Prequalifier acceptance mismatch");
+}
+P(1,fit);P(0,fit with {Authority=false});P(0,fit with {Civilian=false});P(0,fit with {LiveDemand=false});
+P(0,fit with {Geometry=false});P(0,fit with {Stock=0});P(0,fit,fit with {Donor="another"});P(0,fit,fit with {Actor="another"});
+System.Console.WriteLine("PASS 8 pure prequalification cases; no delivery claims.");

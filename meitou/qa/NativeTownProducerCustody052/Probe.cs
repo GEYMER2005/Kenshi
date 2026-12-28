@@ -89,9 +89,11 @@ public sealed class NativeTownProducerCustody052 : IMod
     }
     public void Initialize(ModContext ctx)
     {
+        var prequalify=Env("PREQUALIFY")=="1";
+        var source=Env("SOURCE")??"";var target=Env("TARGET")??"";
         if(Env("OPT")!="OBSERVE-NATIVE-92-93-ONLY"||Env("TOWN") is not {} town||!Key(town)||
-           Env("OWNER") is not {} owner||!Key(owner)||Env("SOURCE") is not {} source||!Key(source)||
-           Env("TARGET") is not {} target||!Key(target)||source==target||
+           Env("OWNER") is not {} owner||!Key(owner)||
+           (!prequalify&&(!Key(source)||!Key(target)||source==target))||(prequalify&&Env("CAMERA_ONLY")=="1")||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} rawProfile||!Path.IsPathFullyQualified(rawProfile)||
            Environment.GetEnvironmentVariable("KENSHI_PATH") is not {} rawGame||!Path.IsPathFullyQualified(rawGame))return;
         try
@@ -104,7 +106,7 @@ public sealed class NativeTownProducerCustody052 : IMod
                !string.Equals(game,Path.Combine(run,"game"),PathCompare)||
                !string.Equals(Path.GetFullPath(ctx.Folder),Path.Combine(game,"mods","LEBTownProducerCustody052QA"),PathCompare)||
                !new[]{run,profile,game,Path.Combine(game,"mods"),ctx.Folder}.All(Plain)||!VerifiedAssets(game,run))return;
-            ctx.AddSystem("leb052-native-town-producer-custody-read-only",_=>new Watch(ctx.Log,town,owner,source,target,Env("CAMERA_ONLY")=="1"),SystemAnchor.End);
+            ctx.AddSystem("leb052-native-town-producer-custody-read-only",_=>new Watch(ctx.Log,town,owner,source,target,Env("CAMERA_ONLY")=="1",prequalify),SystemAnchor.End);
         }
         catch(Exception ex) when(ex is IOException or ArgumentException or UnauthorizedAccessException)
         {ctx.LogError("TOWN_CUSTODY052 refused isolate: "+ex.GetType().Name);}
@@ -121,7 +123,7 @@ public sealed class NativeTownProducerCustody052 : IMod
     static string Digest(ItemInstance x)=>Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
         new{x.Record,x.Type,x.Level,x.Quality,x.ItemFunction,x.MaterialId,x.CompanyId,x.ColourId,x.Charges,x.MaxCharges,
             x.Crafter,x.CrafterClan,x.CrafterPlayers,x.StackLimit,x.Tags,x.ModTag,x.Uniform})));
-    sealed class Watch(Action<string> log,string townKey,string ownerKey,string donorKey,string targetKey,bool cameraOnly):ITickSystem,IWorldReady,ITradeObserver
+    sealed class Watch(Action<string> log,string townKey,string ownerKey,string donorKey,string targetKey,bool cameraOnly,bool prequalify):ITickSystem,IWorldReady,ITradeObserver
     {
         State state=new(Verdict.Waiting);
         bool active,done,externalTrade;
@@ -213,6 +215,61 @@ public sealed class NativeTownProducerCustody052 : IMod
                p.Sites.Where(t=>t.InstanceId==townKey).Take(2).ToArray() is not [var town])
             {Missing(w,"exact-town-not-loaded");return;}
             int owner=p.FactionOfSite(town.Index);
+            if(prequalify)
+            {
+                if(w.Tick<nextCensus)return;
+                nextCensus=w.Tick+1500;
+                if(owner<0||owner==w.Player.Faction||p.FactionId(owner)!=ownerKey)return;
+                var all=town.Buildings.Where(b=>!b.IsShop&&!w.Fixtures.IsDestroyed(b)&&
+                    p.LevelOwnerOf(b,owner)==owner&&MeshReady(w,b.Position))
+                    .GroupBy(b=>b.Key,StringComparer.Ordinal).Where(g=>g.Count()==1)
+                    .Select(g=>g.Single()).Take(129).ToArray();
+                var residents=w.Squads.All.Where(g=>g.Town==town.Index&&g.Faction==owner&&g.Shop is null&&g.Ai?.Contract is null)
+                    .SelectMany(g=>g.Members).Distinct().Take(257).ToArray();
+                if(all.Length>128||residents.Length>256){Note("PREQUALIFY_LIMIT",new{w.Tick,readOnly=true});return;}
+                var choices=new List<Prequalifier.Candidate>();
+                var cohortTable=w.Characters;
+                bool Surface(Vector3 q)=>MeshReady(w,q)&&w.Walkability.InteriorNear(q,4) is null&&
+                    w.Walkability.IsOnSurface(q.X,q.Z,q.Y);
+                bool Route(Vector3 a,Vector3 b)
+                {
+                    if(!Surface(a)||!Surface(b)||Vector3.Distance(a,b)>2000)return false;
+                    var path=w.Walkability.FindPath(a,b);
+                    return path.Found&&!path.Unreachable&&!path.IsProvisional&&path.Points.Count>0&&Vector3.Distance(path.Points[^1],b)<=3;
+                }
+                foreach(var who in residents)
+                {
+                    if(!cohortTable.IsAlive(who)||!cohortTable.TryResolveNext(who,out var workerSlot)||
+                       cohortTable.Cold(workerSlot) is not {IsPlayer:false,Age:>=0.9f,Faction:var faction,SlaveState:0,SlaveOwner:<0,
+                           IsImprisoned:false,InCombat:false,Fleeing:false,Medical:{Dead:false,Incapacitated:false},
+                           Ai:{WorkOperate:{} post} mind} npc||
+                       faction!=owner||npc.NpcClass.ToString()!="Civilian"||npc.OrderQueue.Count!=0||
+                       npc.Guarding||npc.Operating==false||
+                       (mind.WorkPost?.Key!=post.Key&&mind.WorkBuilding?.Key!=post.Key))continue;
+                    if(w.Squads.Find(npc.SquadId) is not {Shop:null} team||team.Town!=town.Index||team.Faction!=owner||
+                        team.Ai?.Contract is not null||!team.Members.Contains(who))continue;
+                    var key=post.Key;
+                    if(all.Where(x=>x.Key==key).Take(2).ToArray() is not [var work]||
+                       ProductionSystem.TownWorkOf(w,work) is not {} demandMachine)continue;
+                    var workerPosition=cohortTable.Next[workerSlot].Position;
+                    if(Vector3.Distance(workerPosition,work.Position)>45||!Surface(workerPosition))continue;
+                    var demand=demandMachine.FillOrder.Select(x=>x.Item).ToHashSet(StringComparer.Ordinal);
+                    foreach(var b in all)
+                    {
+                        if(b.Key==key||ProductionSystem.TownWorkOf(w,b) is not {Output:{Count:>0} outbox} src||
+                           src.Data.Id==demandMachine.Data.Id||src.Data.Function is not (1 or 2 or 4 or 5 or 10 or 13 or 26)||
+                           !demand.Contains(outbox.Recipe.Item))continue;
+                        if(choices.Count>=64){Note("PREQUALIFY_LIMIT",new{w.Tick,readOnly=true});return;}
+                        choices.Add(new(who.ToString(),key,b.Key,outbox.Recipe.Item,true,true,true,
+                            Route(work.Position,b.Position)&&Route(b.Position,work.Position),outbox.Count));
+                    }
+                }
+                var eligible=Prequalifier.Select(choices);
+                Note("PREQUALIFY",new{w.Tick,town=townKey,owner=ownerKey,loadedSites=all.Length,
+                    liveRoster=residents.Length,observedMatches=choices.Count,unambiguous=eligible.Take(12),
+                    readOnly=true,pickup=false,arrival=false,delivery=false});
+                return;
+            }
             if(owner<0||owner==w.Player.Faction||p.FactionId(owner)!=ownerKey||
                town.Buildings.Where(x=>x.Key==donorKey).Take(2).ToArray() is not [var donor]||
                town.Buildings.Where(x=>x.Key==targetKey).Take(2).ToArray() is not [var target]||

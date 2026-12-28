@@ -39,3 +39,19 @@ Offline runner mock retained actual argument gates and D immutable package/exe h
     ./meitou/qa/NativeTownProducerCustody052/Run-Isolated.ps1 -Package 'D:/Kenshi-LEB-Test/TownCustody052-Package-20261228-064242103/LEBTownProducerCustody052QA' -PrepareOnly -CameraOnly
 
 For separately authorized live testing after the shared D slot is free, replace PrepareOnly with LaunchApproved and keep CameraOnly; never add PlaceObserver. The command gate rejects placement and any NPC order. One camera focus to the geometry candidate only, ordinary speed 1 with ~1.5 s wall-paced polling for no more than 90 s, then speed 0. Track the unchanged same sole native player at the vanilla start. Observer STREAM reports zone 43.29 requested, active, loaded, awaits mesh, strict exterior floored polygon near query, exact town and owner, authored site record and present machines separately. Independently validate a loaded kept polygon via navnear and exact town id via native town lookup when available. No navmesh or 2D snap is not evidence that the site is unwalkable; positive STREAM geometry is not a valid player landing, NPC spawn, native farming or custody. No runtime was launched during authoring.
+
+### Optional generic live candidate inventory
+
+In a separately authorized already loaded isolated D city, set
+LEB052_TOWN_CUSTODY_PREQUALIFY=1 with the usual OPT, TOWN and OWNER.
+SOURCE/TARGET are omitted in this mode; CAMERA_ONLY is mutually exclusive.
+No present authored city is assumed prequalified. PREQUALIFY observations
+never seed, assign, order or mutate. A candidate needs the one same-town
+native free adult Civilian physically operating at its native WorkOperate
+and matching WorkPost/WorkBuilding, exact same owner, nonshop, real FillOrder,
+positive matching native donor with supported function, and exterior active
+floored endpoints with complete native paths both directions. Existing exact
+custody guards are bypassed only to report this independent discovery census;
+all pickup/arrival/delivery flags are always false. A future witnessed unique
+pair must be passed to a separate ordinary exact custody run. Ambiguous
+carrier/donor identities emit no selection, and caps fail closed.
