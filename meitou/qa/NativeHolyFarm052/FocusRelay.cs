@@ -14,6 +14,7 @@ public sealed partial class NativeHolyFarm052
         // 0 waiting, 1 farm eligible, 2 farm queued, 3 native request sent,
         // 4 return queued, 5 done/failed. Mutated atomically from console/simulation threads.
         int phase;
+        internal bool FarmReady=>Volatile.Read(ref phase)==1;
         internal void CanRequestFarm(bool valid)
         {
             if(valid)Interlocked.CompareExchange(ref phase,1,0);
@@ -47,25 +48,29 @@ public sealed partial class NativeHolyFarm052
         Vector3? stillPrevious;
         int stillSamples;
         bool sentNativeFocus;
+        long nativeDispatchTick;
 
-        void DispatchFocusRequest(World w,TownBuilding field,Vector3 player,bool absent)
+        bool DispatchFocusRequest(World w,TownBuilding field,Vector3 player,bool absent,bool weatherEligible)
         {
-            if(focusRelay is not {} lease)return;
+            if(focusRelay is not {} lease)return false;
             if(stillPrevious is {} previous&&Vector3.DistanceSquared(previous,player)<=9)
                 stillSamples++;
             else stillSamples=0;
             stillPrevious=player;
-            bool valid=absent&&stillSamples>=2&&w.Players.Seats[0].Held is null&&
-                w.Tick-absenceStarted<=RequestTicks&&boundMachine is not null&&ReferenceEquals(boundField,field);
+            bool valid=absent&&weatherEligible&&stillSamples>=2&&w.Players.Seats[0].Held is null&&
+                w.Tick-absenceStarted<=(waitForRain?WetWaitTicks:RequestTicks)&&boundMachine is not null&&ReferenceEquals(boundField,field);
             lease.CanRequestFarm(valid);
-            if(!lease.TakeFarm())return;
-            if(!valid){lease.Refuse();End("operator focus request lacked an exact absent stationary baseline",w.Tick);return;}
+            if(!lease.TakeFarm())return lease.FarmReady;
+            if(!valid){lease.Refuse();End("operator focus request lacked an exact absent stationary baseline or qualifying native weather",w.Tick);return false;}
             // The authored field height provides a finite native position; keep this
             // exact field/zone, no arbitrary coordinates accepted from console.
             w.Defer(new FocusCommand(field.Position){Seat=0,Tick=w.Tick+1});
             relayPlayer=player;
             sentNativeFocus=true;
-            Row("NATIVE_FOCUS_QUEUED",new{tick=w.Tick,dispatch=w.Tick+1,source=Key,target=Pt(field.Position),player=Pt(player)});
+            nativeDispatchTick=w.Tick;
+            Row("NATIVE_FOCUS_QUEUED",new{tick=w.Tick,dispatch=w.Tick+1,source=Key,target=Pt(field.Position),player=Pt(player),
+                absentBaseline=absenceStarted,waitForRain,wet=w.Weather?.At(field.Position.X,field.Position.Z)?.Wetness});
+            return true;
         }
 
         void DispatchFocusReturn(World w)

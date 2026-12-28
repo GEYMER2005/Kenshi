@@ -12,7 +12,7 @@ using Meitou.Simulation.Production;
 
 public sealed partial class NativeHolyFarm052
 {
-    sealed partial class Offscreen(Action<string> log,bool remote,FocusRelay? focusRelay):ITickSystem,IWorldReady
+    sealed partial class Offscreen(Action<string> log,bool remote,FocusRelay? focusRelay,bool waitForRain):ITickSystem,IWorldReady
     {
         const string Key="24.25:2745-Newwworld-INGAME", Native="townwork:"+Key;
         const int Cadence=30, Gap=90, FullWindow=16000;

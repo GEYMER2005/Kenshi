@@ -7,6 +7,7 @@ param(
     [string]$ParallelLabRoot,
     [switch]$RemoteFocus,
     [switch]$NativeFocusQueue,
+    [switch]$WaitForNativeRain,
     [switch]$PrepareOnly,
     [switch]$LaunchApproved
 )
@@ -22,6 +23,7 @@ if($RemoteFocus -and (!$ParallelLabRoot -or $ParallelLabRoot.TrimEnd('\') -ine '
     throw 'Remote focus requires the exact independent D lab.'
 }
 if($NativeFocusQueue -and !$RemoteFocus){throw 'Use -NativeFocusQueue only with -RemoteFocus.'}
+if($WaitForNativeRain -and !$NativeFocusQueue){throw 'Use -WaitForNativeRain only with -RemoteFocus -NativeFocusQueue.'}
 $prefix=if($RemoteFocus){'HOLY_FARM052_REMOTE_'}else{'HOLY_FARM052_OFFSCREEN_'}
 $stageName=if($RemoteFocus){'remote-focus'}else{'offscreen'}
 $lab=$null
@@ -147,6 +149,7 @@ function Start-Stage([string]$stage){
     $script:responses=Join-Path $run "$stage.control.jsonl"
     $env:MEITOU_LOG_NAME="farm-offscreen-$stage.log"
     $env:LEB052_HOLY_FARM_MODE=$stageName
+    $env:LEB052_HOLY_FARM_WAIT_RAIN=if($WaitForNativeRain){'1'}else{''}
     $env:LEB052_HOLY_FARM_NATIVE_FOCUS=if($NativeFocusQueue){'1'}else{''}
     $arg=@('--no-gpu','--action-log','off','--control-port',"$Port",
         '--mods-cfg',('"{0}"' -f $cfg),'--quit-after',$(if($lab){'1500'}else{'450'}))
@@ -212,7 +215,7 @@ function Close-Clean([string]$stage){
     $script:tcp.Dispose();$script:tcp=$null;$script:proc=$null
 }
 $oldEnv=@{}
-$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS'
+$envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN'
 foreach($key in $envKeys){$oldEnv[$key]=[Environment]::GetEnvironmentVariable($key)}
 $script:seq=0;$script:proc=$null;$script:tcp=$null
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeHolyFarmOffscreen052')
@@ -274,7 +277,17 @@ try {
                        [Math]::Abs([double]$fixed[2]-[double]$old[2]) -le 3){$still++}else{$still=0}
                     $old=$fixed
                 }
-                if($still -ge 2 -and !(Log "${prefix}END ")){
+                $canFocus=$still -ge 2 -and !(Log "${prefix}END ")
+                if($canFocus -and $WaitForNativeRain){
+                    function NativeWetReady {
+                        $latest=Select-String -LiteralPath $script:out -Pattern "${prefix}WET_(?:READY|EXPIRED|TIMEOUT) " |
+                            Select-Object -Last 1
+                        return $null -ne $latest -and $latest.Line -match "${prefix}WET_READY "
+                    }
+                    for($n=0;$n -lt 121 -and !(Log "${prefix}END ") -and !(NativeWetReady);$n++){Advance 600}
+                    $canFocus=(NativeWetReady) -and !(Log "${prefix}END ")
+                }
+                if($canFocus){
                     if($NativeFocusQueue){
                         $focusAck=Require 'leb-holy-farm-sector farm'
                         if([string]$focusAck.data.text -notmatch 'ACCEPTED: isolated native farm focus'){
@@ -307,7 +320,7 @@ try {
     $remoteResults=if($RemoteFocus){@(Select-String -LiteralPath $script:out -Pattern ("${prefix}RESULT "+'(?<j>\{.+\})$')|ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json})}else{@()}
     $result=[ordered]@{scope=$scope;exactActiveHarvestArmed=$armed;
                        nativeWaypointsReached=$reached;fullAbsenceBaseline=[bool](Log "${prefix}BASELINE ");terminal=$ends;saveWritten=$false}
-    if($RemoteFocus){$result.remoteActiveAndRelease=$remoteResults;$result.fullyUnloadedProduction=$false;$result.nativeFocusQueue=[bool]$NativeFocusQueue}
+    if($RemoteFocus){$result.remoteActiveAndRelease=$remoteResults;$result.fullyUnloadedProduction=$false;$result.nativeFocusQueue=[bool]$NativeFocusQueue;$result.nativeRainWait=[bool]$WaitForNativeRain;$result.wetReadyObserved=[bool](Log "${prefix}WET_READY ")}
     [IO.File]::WriteAllText((Join-Path $run 'OBSERVATION.json'),($result|ConvertTo-Json -Depth 6),$utf)
     $result|ConvertTo-Json -Depth 6
 } finally {

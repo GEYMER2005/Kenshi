@@ -245,3 +245,29 @@ acceptance alone prove neither activation, harvest nor release. The
 simulation input handler still has to publish actual focus, request active
 coverage, materialize native work and emit existing strict evidence.
 Runtime testing is pending.
+
+#### Optional native rain gate
+
+Add `-WaitForNativeRain` to **both** `-RemoteFocus -NativeFocusQueue` in the
+D-only runner. This variant keeps the already distant sole player stationary
+and the exact source continuously inactive, unloaded and unrequested. It
+awaits a native weather value at the exact field (not at the player) of at
+least `0.4` over two observer samples, the value documented in the previous
+actual staffed wheat harvest. This is a conservative measured trigger, not
+a claim that 0.4 is the engine minimum or that rain guarantees labor.
+
+The natural weather wait is bounded to 72,000 world ticks measured from the
+first fully absent sample. Null/dry readings never arm it. A stale rain
+marker is withdrawn and native wetness is rechecked at the single explicit
+focus dispatch. If no qualifying sample arrives, `WET_TIMEOUT` records a
+bounded negative and no activation or return is needed. With a qualified
+dispatch, the original one-shot focus/return, stationary actor, active
+coverage, physical harvest and budget gates remain in force. An active but
+dry, immature, unstaffed or non-increasing crop is still a negative result.
+
+Look for `WAIT_WET`, `WET_READY` (or `WET_EXPIRED`/`WET_TIMEOUT`), then
+`NATIVE_FOCUS_QUEUED` with the actual wetness and absence tick, followed by
+ordinary `ACTIVE`, `HARVEST`, and `RESULT` only if witnessed. This phase
+does not change weather, time-of-day, staff, crop, inputs or the clock rate;
+the operator advances normal simulation ticks where the original runner
+already did so. It does not claim production in a fully-unloaded sector.

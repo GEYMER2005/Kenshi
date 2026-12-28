@@ -11,6 +11,11 @@ public sealed partial class NativeHolyFarm052
     sealed partial class Offscreen
     {
         const int RemoteActiveTicks=24000, RequestTicks=6200, ReturnTicks=8600, ExtraZones=32, ExtraLiveSlots=256;
+        const int WetWaitTicks=72000;
+        const float ObservedWetThreshold=0.4f;
+        int consecutiveWet;
+        bool wetReady;
+        Vector3? wetWaitStationary;
         long focusTick, remoteActive, returnRequested;
         int originalZones, originalLoaded, originalRequested, originalSlots;
         Vector3 stationary;
@@ -24,12 +29,15 @@ public sealed partial class NativeHolyFarm052
             int zones=w.ActiveZones!.Count,loadedZones=w.LoadedZones!.Count,requestedZones=w.RequestedZones!.Count;
             int slots=w.Characters.HighWater;
             bool absent=!active&&!loaded&&!requested&&distance>Near;
+            var wet=w.Weather?.At(field.Position.X,field.Position.Z)?.Wetness;
+            bool qualifyingRain=wet is float wx&&float.IsFinite(wx)&&wx>=ObservedWetThreshold;
             bool onFarm=focus is {} f&&Finite(f)&&Distance(f,field.Position)<=400;
             bool onPlayer=focus is {} g&&Finite(g)&&Distance(g,player)<=400;
             void Observe(string name,string? reason=null)=>Row(name,new {tick=w.Tick,field=Key,machine=machine.Site,reason,
                 active,loaded,requested,zones,loadedZones,requestedZones,slots,player=Pt(player),distance,
                 focus=focus.HasValue?Pt(focus.Value):null,wheat=now.Wheat,harvested=now.Harvested,farmPhase,
-                wet=w.Weather?.At(field.Position.X,field.Position.Z)?.Wetness,
+                wet,waitForRain,wetThreshold=waitForRain?ObservedWetThreshold:(float?)null,
+                wetWaitTicks=waitForRain?WetWaitTicks:0,
                 actors=now.Strict.Select(a=>new{actor=a.Actor.ToString(),a.Record,a.Squad,a.Platoon}),
                 machine.Operators,machine.LastOperators,machine.OutputBlocked,machine.HasPower,
                 baselineZones=originalZones,baselineLoaded=originalLoaded,baselineRequested=originalRequested,
@@ -44,13 +52,36 @@ public sealed partial class NativeHolyFarm052
             }
             if(focusTick==0)
             {
-                if(focusRelay is not null)DispatchFocusRequest(w,field,player,absent);
+                if(waitForRain)
+                {
+                    if(!absent&&!sentNativeFocus)
+                    {End("native absence interrupted while awaiting natural wetness",w.Tick);return;}
+                    if(wetWaitStationary is {} anchor&&(Distance(player,anchor)>40||MathF.Abs(player.Y-anchor.Y)>25))
+                    {End("observer moved during fully-absent natural weather wait",w.Tick);return;}
+                    if(!sentNativeFocus)
+                    {
+                        if(w.Tick-absenceStarted>WetWaitTicks)
+                        {Observe("WET_TIMEOUT","no qualifying real rain within the bounded absence");End("native wetness wait expired",w.Tick);return;}
+                        consecutiveWet=qualifyingRain?Math.Min(consecutiveWet+1,2):0;
+                    }
+                }
+                if(focusRelay is not null)
+                {
+                    bool relayEligible=DispatchFocusRequest(w,field,player,absent,
+                        !waitForRain||(qualifyingRain&&consecutiveWet>=2));
+                    if(waitForRain&&!sentNativeFocus&&stillSamples>=2&&wetWaitStationary is null)
+                        wetWaitStationary=player;
+                    if(waitForRain&&relayEligible&&!wetReady){wetReady=true;Observe("WET_READY","same site naturally wet across consecutive absent frames");}
+                    else if(waitForRain&&!qualifyingRain&&wetReady&&!sentNativeFocus)
+                    {wetReady=false;Observe("WET_EXPIRED","wetness fell below witness threshold before focus dispatch");}
+                }
                 if(closed)return;
                 if(!onFarm)
                 {
                     if(!absent){End("source entered coverage before verified remote native focus",w.Tick);return;}
-                    if(w.Tick>=nextLog){nextLog=w.Tick+300;Observe("WAIT_FOCUS");}
-                    if(w.Tick-absenceStarted>RequestTicks)End("no native remote focus command seen after absence",w.Tick);
+                    if(w.Tick>=nextLog){nextLog=w.Tick+300;Observe(waitForRain&&!sentNativeFocus?"WAIT_WET":"WAIT_FOCUS");}
+                    if(waitForRain?sentNativeFocus&&w.Tick-nativeDispatchTick>RequestTicks:w.Tick-absenceStarted>RequestTicks)
+                        End("native remote focus was never confirmed within request budget",w.Tick);
                     return;
                 }
                 if(focusRelay is not null&&!sentNativeFocus){End("native focus changed without exact relay dispatch",w.Tick);return;}

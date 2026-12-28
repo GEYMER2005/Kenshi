@@ -79,7 +79,9 @@ public sealed partial class NativeHolyFarm052 : IMod
                     ctx.AddConsoleCommand("leb-holy-farm-sector","leb-holy-farm-sector <farm|return>",
                         "Exact isolated QA native focus command; phase-gated, not an arbitrary camera target.",relay.Request);
                 }
-                ctx.AddSystem("leb-native-holy-farm-offscreen-052",_=>new Offscreen(ctx.Log,mode=="remote-focus",relay),SystemAnchor.End);
+                bool waitForRain=mode=="remote-focus"&&Environment.GetEnvironmentVariable("LEB052_HOLY_FARM_WAIT_RAIN")=="1";
+                if(waitForRain&&relay is null)return;
+                ctx.AddSystem("leb-native-holy-farm-offscreen-052",_=>new Offscreen(ctx.Log,mode=="remote-focus",relay,waitForRain),SystemAnchor.End);
                 return;
             }
             ctx.AddSystem("leb-native-holy-farm-observe-052",_=>new Probe(ctx.Log,mode,slot),SystemAnchor.End);
