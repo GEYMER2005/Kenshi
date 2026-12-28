@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
 using Meitou.Data.World;
+using Meitou.Data.Fcs;
 using Meitou.Simulation;
 using Meitou.Simulation.Items;
 using Meitou.Simulation.Population;
@@ -49,9 +50,21 @@ internal sealed class WildSale(Action<string> log) : ITickSystem,IWorldReady,ITr
     }
 
     static bool Finite(Vector3 v)=>float.IsFinite(v.X)&&float.IsFinite(v.Y)&&float.IsFinite(v.Z);
+    // The pinned ItemInfo constructor floors non-chargeable ITEM records to 1.
+    // Accept only this record's exact native full 1/1 sentinel, never partial/multi-charge goods.
+    static bool PlainCharge(ItemInstance x)=>x.Record==Cloth&&x.Type==FcsRecordType.Item&&x.ItemFunction==0&&
+        !x.IsFood&&x.Charges==1&&x.MaxCharges==1&&x.ChargeFraction is null;
     static bool Plain(ItemInstance x)=>!x.Unique&&!x.Death&&!x.IsLocked&&!x.LockedOn&&x.Lock is null&&x.Contents is null&&
-        x.Mark.Equals(StolenMark.None)&&x.Width>0&&x.Height>0&&float.IsFinite(x.Quality)&&
-        x.Charges==0&&x.MaxCharges==0&&x.LimbDamage==0&&x.LimbWear==0&&x.LimbStun==0;
+        x.Mark.Equals(StolenMark.None)&&x.Width>0&&x.Height>0&&float.IsFinite(x.Quality)&&PlainCharge(x)&&
+        x.LimbDamage==0&&x.LimbWear==0&&x.LimbStun==0;
+    static object Flags(ItemInstance x)=>new{x.Unique,x.Death,x.IsLocked,x.LockedOn,hasLock=x.Lock is not null,
+        isContainer=x.Contents is not null,unmarked=x.Mark.Equals(StolenMark.None),x.StolenFrom,
+        markOwner=x.Mark.Owner.ToString(),markSquad=x.Mark.Squad,x.Width,x.Height,
+        finiteQuality=float.IsFinite(x.Quality),type=x.Type.ToString(),x.ItemFunction,x.IsFood,
+        charges=x.Charges.ToString("R",System.Globalization.CultureInfo.InvariantCulture),
+        maxCharges=x.MaxCharges.ToString("R",System.Globalization.CultureInfo.InvariantCulture),
+        hasChargeBar=x.ChargeFraction is not null,plainCharge=PlainCharge(x),
+        noLimbDamage=x.LimbDamage==0,noLimbWear=x.LimbWear==0,noLimbStun=x.LimbStun==0};
     static string Identity(ItemInstance x)=>JsonSerializer.Serialize(new{x.Record,x.Type,x.MaterialId,x.CompanyId,x.ColourId,
         x.Tags,x.ModTag,x.Level,x.Quality,x.Crafter,x.CrafterClan,x.CrafterPlayers,x.Uniform,x.ItemFunction,
         x.Width,x.Height,x.StackLimit,x.Charges,x.MaxCharges});
@@ -65,6 +78,9 @@ internal sealed class WildSale(Action<string> log) : ITickSystem,IWorldReady,ITr
         if(w.Settings.Server is not null||w.Players.Seats.Count!=1||w.PerPlayerVendorCats||
            w.SystemOf<PopulationSystem>() is not {} pop||w.SystemOf<TradeSystem>() is not {} trade)
         {End("unsafe-world");return;}
+        if(pop.Data.Db.Find(Cloth) is not {} nativeRecord||
+           ItemInfo.From(nativeRecord) is not { Type:FcsRecordType.Item,Function:0,Charges:1,IsFood:false,ScalesCharges:false })
+        {End("native-cloth-record-is-not-an-ordinary-single-sentinel-item");return;}
         var seat=w.Players.Seats[0];
         var selected=seat.Selection.Take(2).ToArray();
         if(selected is not [var customer]||!w.Characters.IsAlive(customer)||
@@ -129,8 +145,8 @@ internal sealed class WildSale(Action<string> log) : ITickSystem,IWorldReady,ITr
         physicalDiagnostics=new{packGrids=packs.Length,sellerRows=rows.Length,
             sellerUnits=snapshot.Sum(x=>x.units),buyerRows=buyerRows.Length,buyerUnits=buyerRows.Sum(x=>x.Quantity),
             pack=snapshot.Select(x=>new{packer=x.id.ToString(),x.units,
-                rows=rows.Where(r=>ReferenceEquals(r.pack,x.pack)).Select(r=>new{r.item.Quantity,variant=Digest(r.item),plain=Plain(r.item)})}),
-            buyer=buyerRows.Select(i=>new{i.Quantity,variant=Digest(i),plain=Plain(i)})};
+                rows=rows.Where(r=>ReferenceEquals(r.pack,x.pack)).Select(r=>new{r.item.Quantity,variant=Digest(r.item),plain=Plain(r.item),flags=Flags(r.item)})}),
+            buyer=buyerRows.Select(i=>new{i.Quantity,variant=Digest(i),plain=Plain(i),flags=Flags(i)})};
         bool validRows=rows.Select(x=>x.item).Distinct(ReferenceEqualityComparer.Instance).Count()==rows.Length&&
             !rows.Any(x=>buyerRows.Any(i=>ReferenceEquals(x.item,i)))&&
             rows.All(x=>Plain(x.item)&&x.item.Quantity>0&&(variant is null||Identity(x.item)==variant))&&
