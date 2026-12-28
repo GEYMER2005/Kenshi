@@ -80,8 +80,9 @@ function CharacterKey([string]$id) {
     if($id -cmatch '^(?:c:)?([0-9]+\.[0-9]+)$'){return 'c:'+$Matches[1]}
     return $null
 }
-function FindFixture([bool]$control) {
+function FindFixture([bool]$control, [object]$expectedCold = $null) {
     $routes=if($control){$searchFrom}else{@($target.Route)}
+    $minQty=if($expectedCold){[int]$expectedCold.Qty}else{2}
     foreach($route in $routes){
         if($route){
             $null=Require "tp $route"
@@ -117,7 +118,7 @@ function FindFixture([bool]$control) {
                 $null=Require 'step 300'
                 $view=Send 'trade'
                 if(!$view.ok -or (CharacterKey $view.data.trader) -cne $traderId){continue}
-                $stock=@($view.data.stock | Where-Object { !$_.stolen -and $_.qty -ge 2 -and $_.unitPrice -ge 4 -and $_.name -and $_.record })
+                $stock=@($view.data.stock | Where-Object { !$_.stolen -and $_.qty -ge $minQty -and $_.unitPrice -ge 4 -and $_.name -and $_.record })
                 if(!$control){$stock=@($stock | Where-Object record -CEq $target.Item)}
                 $stock=$stock | Sort-Object @{Expression={if($_.record -ceq $preferredItem){0}else{1}}},record
                 foreach($item in $stock){
@@ -126,7 +127,13 @@ function FindFixture([bool]$control) {
                     if($sameName.Count -ne 1){continue}
                     if($control -and $ExcludeItem -ccontains $item.record){continue}
                     $candidate=Quote $item.record
-                    if($candidate -and $candidate.Price -ge 4 -and $candidate.Total -eq ($candidate.Qty*$candidate.Price) -and
+                    # Warm discovery requires uniform base stock. Cold selection instead binds the
+                    # exact saved row, including independently rounded aggregate and quantity.
+                    $correctQuote=$candidate -and $(if($expectedCold){
+                        $candidate.Price -eq $expectedCold.Price -and $candidate.Qty -eq $expectedCold.Qty -and
+                        $candidate.Total -eq $expectedCold.Total
+                    }else{$candidate.Total -eq ($candidate.Qty*$candidate.Price)})
+                    if($candidate -and $candidate.Price -ge 4 -and $correctQuote -and
                         (CharacterKey $candidate.TraderId) -ceq $traderId){
                         return [pscustomobject]@{
                             Quote=$candidate; Town=$witness.town; Building=$witness.building;
@@ -273,7 +280,7 @@ try {
                 $writer=[IO.StreamWriter]::new($io);$writer.AutoFlush=$true;$reader=[IO.StreamReader]::new($io)
                 $null=Require 'speed 0'
                 # City/building/item are unchanged; the native actor handle need not be the same.
-                $coldFixture=FindFixture $false
+                $coldFixture=FindFixture $false $after
                 $coldQuote=$coldFixture.Quote
                 if(!$coldQuote -or $coldQuote.Price -ne $after.Price -or $coldQuote.Qty -ne $after.Qty -or $coldQuote.Total -ne $after.Total -or
                     [long](Require 'observe --radius 15000').money -ne $purse1){
