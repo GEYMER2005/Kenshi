@@ -11,6 +11,7 @@
     <DefineConstants Condition="'$(BridgeSlice)' == 'Warehouse'">$(DefineConstants);LEB_MACHINE;LEB_SUPPLY;LEB_HAUL;LEB_WAREHOUSE</DefineConstants>
     <DefineConstants Condition="'$(BridgeSlice)' == 'Autonomy'">$(DefineConstants);LEB_MACHINE;LEB_SUPPLY;LEB_HAUL;LEB_WAREHOUSE;LEB_AUTONOMY</DefineConstants>
     <DefineConstants Condition="'$(BridgeSlice)' == 'Autonomy' and '$(AutonomyPriceAcceptanceProbe)' == 'true'">$(DefineConstants);CITY_PRICE_QA</DefineConstants>
+    <DefineConstants Condition="&apos;$(BridgeSlice)&apos; == &apos;Autonomy&apos; and &apos;$(CivicPaidFlourQa)&apos; == &apos;true&apos;">$(DefineConstants);CIVIC_PAID_FLOUR_QA</DefineConstants>
     <ImplicitUsings Condition="'$(BridgeSlice)' == 'Autonomy'">enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>

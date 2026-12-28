@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory)][string]$ObserverManifest,
     [Parameter(Mandatory)][string]$ObserverDll,
     [ValidateRange(35000,49000)][int]$Port=38458,
-    [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$UseVerifiedSeed,[switch]$NearCohortSeed,[switch]$CohortOnly,[switch]$CohortNativeDay,[switch]$SecurityScreen,[switch]$PaidNativeDayControl,[ValidateRange(1,2)][int]$CohortReports=1
+    [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$UseVerifiedSeed,[switch]$NearCohortSeed,[switch]$CohortOnly,[switch]$CohortNativeDay,[switch]$SecurityScreen,[switch]$PaidNativeDayControl,[switch]$PaidNativeDayActive,[ValidateRange(1,2)][int]$CohortReports=1
 )
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
@@ -22,6 +22,7 @@ if($PortalDiagnostic -and (!$PortalPackage -or $CohortOnly -or $CohortNativeDay 
 if(!$PortalDiagnostic -and $PortalPackage){throw "PortalPackage requires PortalDiagnostic."}
 if($SecurityScreen -and (!$CohortNativeDay -or !$CohortOnly)){throw "SecurityScreen requires the read-only native-day cohort."}
 if($PaidNativeDayControl -and ($CohortOnly -or $NearCohortSeed -or $UseVerifiedSeed -or $PortalDiagnostic)){throw "PaidNativeDayControl takes only the exact established near seed; no other mode."}
+if($PaidNativeDayActive -and ($PaidNativeDayControl -or $PortalDiagnostic -or $CohortOnly -or $NearCohortSeed -or $UseVerifiedSeed)){throw "PaidNativeDayActive is one exact separate active comparison."}
 function Plain([string]$path){
     $f=Get-Item -LiteralPath $path -Force
     if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Reparse point not permitted: $path"}
@@ -94,6 +95,15 @@ if($CohortOnly){
     $autonomy=LabPath $AutonomyPackage
     if((Split-Path -Leaf $inputRoot) -cne 'LEBFlourInput052QA' -or (Split-Path -Leaf $autonomy) -cne 'LivingEconomyBridge'){
         throw 'Exact input and Autonomy packages required.'
+    }
+    if($PaidNativeDayActive){
+        GameHash $dll '3FC1E3C99DD48286401A15CBC0515BA7C33B908C39E16DAEA0349B394B332DBA'
+        GameHash $manifest '1FB143DA60FA1F7EA220BE8377E9B0189BC0D9F7B3CA191418C076A1675F929B'
+        GameHash (Join-Path $inputRoot 'LivingEconomyBridge.NativeFlourInput052.QA.dll') '9AEBAA94D7B7EA9A026CDF27B0D1E49E2E7421EC8EA0D6167B08B084545EB81B'
+        GameHash (Join-Path $autonomy 'LivingEconomyBridge.Release052.dll') 'C3D43526C5B9656832632A4BB4D98409B5C63DB71A375F68A0FC491FD9B80461'
+        $controlProof=LabPath (Join-Path $lab 'Flour052-Report-20261228-055724197\CONTROL-ONLY.json')
+        $controlProofHash='D0DD5D8F475AF2790625CC9E5B352167D3529E1573750B8765092499E2EB8897'
+        GameHash $controlProof $controlProofHash
     }
     if($PaidNativeDayControl){
         GameHash $dll 'BCE875A102B5D09D43D7655FDEFC3E1B8A7EC2032999055CA39DA72FE7D534BB'
@@ -228,7 +238,7 @@ function Start-Stage($stage){
     $env:KENSHI_PATH=$stage.Game;$env:MEITOU_DATA_DIR=$stage.Profile;$env:MEITOU_LOG_NAME="flour-$($stage.Name).log"
     $env:LEB052_FLOUR_CENSUS_ONLY=if($SecurityScreen){"exact-security-day"}elseif($CohortNativeDay){"exact-native-day"}elseif($CohortOnly){"exact-cold-cohort"}else{$null}
     $env:LEB052_FLOUR_INPUT_NEAR_COHORT=if($NearCohortSeed -and $stage.Name -ceq "seed"){"exact-sho-outdoor-54021"}else{$null}
-    $env:LEB052_FLOUR_PAID_DAY=if($PaidNativeDayControl){"exact-near-disabled"}else{$null}
+    $env:LEB052_FLOUR_PAID_DAY=if($PaidNativeDayActive){"exact-near-active"}elseif($PaidNativeDayControl){"exact-near-disabled"}else{$null}
     $env:LEB052_FLOUR_INPUT_OPT='QA-FLOUR-PAID-WHEAT10'
     $env:LEB052_FLOUR_INPUT_PHASE=if($stage.Name -ceq 'seed'){'seed'}else{'warm'}
     $env:LEB052_FLOUR_OBSERVE=if($stage.Name -ceq 'seed'){$null}else{$stage.Name}
@@ -385,8 +395,8 @@ try{
     GameHash (Join-Path $sourceGame 'data\gamedata.base') $fp.steamGameData
     GameHash (Join-Path $sourceClient 'MeitouClient.exe') $fp.testClient
     Tree (Join-Path $sourceGame 'data');Tree (Join-Path $sourceGame 'locale');Tree $sourceClient
-    if($PaidNativeDayControl -or $CohortOnly -or $PortalDiagnostic -or ($UseVerifiedSeed -and !$PrepareOnly)){
-        $archive=if($CohortNativeDay -or $PortalDiagnostic -or $PaidNativeDayControl){'Flour052-Run-20261228-051230656-seed'}else{'Flour052-Run-20261228-041244409-seed'}
+    if($PaidNativeDayActive -or $PaidNativeDayControl -or $CohortOnly -or $PortalDiagnostic -or ($UseVerifiedSeed -and !$PrepareOnly)){
+        $archive=if($CohortNativeDay -or $PortalDiagnostic -or $PaidNativeDayControl -or $PaidNativeDayActive){'Flour052-Run-20261228-051230656-seed'}else{'Flour052-Run-20261228-041244409-seed'}
         $run=Join-Path $lab $archive
         $seed=[pscustomobject]@{Slot=(Join-Path $run 'profile\save\Bridge-QA-FlourInput052')}
         $null=LabPath $seed.Slot
@@ -402,7 +412,7 @@ try{
         $pm=Select-String -LiteralPath $log -Pattern ('FLOUR_INPUT052_SEED_END pass=True town=155-rebirth-INGAME owner=\d+ fed=([A-Za-z0-9.:-]+) empty=([A-Za-z0-9.:-]+) fedX=([-+0-9.Ee]+) fedY=([-+0-9.Ee]+) fedZ=([-+0-9.Ee]+) .* input=0/0 output=0/0 jobs=0/0 debugEmptyGeometryOnly=True noEnergy=True') |Select-Object -Last 1
         if(!$pm){throw 'Exact known virgin seed placement witness absent.'}
         $native=Tree $seed.Slot -Hashes
-        $expectedQuick=if($CohortNativeDay -or $PortalDiagnostic -or $PaidNativeDayControl){'2DB8202482059E4C2CD780F0B25AB11007869F3BA9108A9078BD40E79C99FB91'}else{'80CCE460FE3034BDDB0AD454051E72FA2CA94F0061F0551E5EB21CF6585B7ACF'}
+        $expectedQuick=if($CohortNativeDay -or $PortalDiagnostic -or $PaidNativeDayControl -or $PaidNativeDayActive){'2DB8202482059E4C2CD780F0B25AB11007869F3BA9108A9078BD40E79C99FB91'}else{'80CCE460FE3034BDDB0AD454051E72FA2CA94F0061F0551E5EB21CF6585B7ACF'}
         if($native.Quick -cne $expectedQuick){
             throw 'The verified geometric seed quick.save differs.'
         }
@@ -413,7 +423,7 @@ try{
         })
         [Array]::Sort($tree,[StringComparer]::Ordinal)
         $aggregate=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf.GetBytes([string]::Join([string][char]10,$tree))))
-        $expectedTree=if($CohortNativeDay -or $PortalDiagnostic -or $PaidNativeDayControl){'FE2A2909418413DA1902729C5763A2BB17C58219E5A2609097C10FA09F8F7C3C'}else{'C29CAC03F774F655F322A36A5D86378CD2494DC30AF4DBDC20C68746F3468645'}
+        $expectedTree=if($CohortNativeDay -or $PortalDiagnostic -or $PaidNativeDayControl -or $PaidNativeDayActive){'FE2A2909418413DA1902729C5763A2BB17C58219E5A2609097C10FA09F8F7C3C'}else{'C29CAC03F774F655F322A36A5D86378CD2494DC30AF4DBDC20C68746F3468645'}
         if($aggregate -cne $expectedTree){throw 'Verified whole native geometric seed files differ.'}
         $seedBase=$native
     }else{
@@ -483,14 +493,25 @@ try{
     }else{
         $env:LEB052_CIVIC_PORTAL_OPT=$null
     }
-    $stageNames=if($PortalDiagnostic -or $PaidNativeDayControl){@('control')}else{@('control','active')}
+    $stageNames=if($PaidNativeDayActive){@('active')}elseif($PortalDiagnostic -or $PaidNativeDayControl){@('control')}else{@('control','active')}
     foreach($name in $stageNames){
         $case=Stage $name;$cases+=@($case)
         CopyTree $seed.Slot $case.Slot
         if(!(Same $seedBase (Tree $case.Slot -Hashes))){throw 'Full native control/active seed copies differ.'}
         $data=if($name -ceq 'active'){@{Enabled=$true;SaveFolder=$case.Slot;Towns=@('155-rebirth-INGAME');Sites=@($fed)}}else{@{Enabled=$false;SaveFolder=$case.Slot;Towns=@('155-rebirth-INGAME');Sites=@($fed)}}
+        if($PaidNativeDayActive){
+            if($name -cne 'active' -or $fed -cne '1-zone43.11-INGAME' -or $empty -cne '2-zone43.11-INGAME'){
+                throw 'Paid active comparison scope differs from exact disabled control.'
+            }
+            $data.PaidFlourActiveQa=$true
+            $dest=Join-Path (Split-Path -Parent $case.Civic) 'flour-control-proof.json'
+            if(Test-Path -LiteralPath $dest){throw 'Required fresh control witness destination exists.'}
+            Copy-Item -LiteralPath $controlProof -Destination $dest
+            GameHash $dest $controlProofHash
+        }
         [IO.File]::WriteAllText($case.Civic,($data|ConvertTo-Json -Compress),$utf)
         if($PrepareOnly){
+            if($PaidNativeDayActive){"PREPARED exact active QA; no receipt/launch: $($case.Run)";return}
             if($PaidNativeDayControl){"PREPARED paid-day disabled copy; no executable launched: $($case.Run)";return}
             if(!$PortalDiagnostic){throw "Unexpected prepare-only paid branch; no client started."}
             "PREPARED exact virgin disabled portal control with four mods: $($case.Run)"
@@ -530,9 +551,22 @@ try{
         }
         $price=[int]($tripPrices|Measure-Object -Sum).Sum
         if($name -ceq 'control'){$controlPrice=$price}
+        elseif($PaidNativeDayActive){if($price -ne 400 -or @($tripPrices|Where-Object {$_ -ne 80}).Count){throw "Fresh paid prices differ from exact screened control."}}
         elseif($price -ne $controlPrice){throw 'Actual paid totals differ between paired same-seed branches.'}
         $inputHit=Wait-Mark "FLOUR_INPUT052_END pass=True town=155-rebirth-INGAME actor=1533661-rebirth\.mod fed=$escaped empty=$twin sku=1913-gamedata\.base paid=$price carrier=10->0 siloInput=0->10 twinInput=0 claimsBefore=0 outputBefore=0 nativePuts=10 trips=5 guardsIntact=True noDebugSupply=True noWorkerAssignment=True" 18
-        $inputObserved=Wait-Mark 'FLOUR_OBS052_INPUT .*raw=10/0 claims=0/0' 3
+        $inputObserved=Wait-Mark 'FLOUR_OBS052_INPUT tick=(\d+) raw=10/0 claims=0/0' 3
+        if($PaidNativeDayActive){
+            if(Log 'FLOUR_OBS052_ASSIGN|FLOUR_OBS052_OUTPUT|civic production QA: native job assigned|paid flour receipt accepted'){
+                throw 'Active assignment or receipt preceded independently verified paid ten.'
+            }
+            $tk=[long]$inputObserved.Matches[0].Groups[1].Value
+            if($tk -lt 1 -or $tk -gt 20000){throw 'Observer input frame outside paid comparison bound.'}
+            $ack=Join-Path (Split-Path -Parent $case.Civic) 'flour-active-paid.ack'
+            if((Test-Path -LiteralPath $ack) -or (Test-Path -LiteralPath "$ack.new")){throw 'The one paid release marker already exists.'}
+            [IO.File]::WriteAllLines("$ack.new",[string[]]@('LEB052-QA-FLOUR-PAID-V1',$seedBase.Quick,$controlProofHash,$fed,$empty,'400',$tk.ToString($inv)),$utf)
+            [IO.File]::Move("$ack.new",$ack)
+            $receiptGate=Wait-Mark "paid flour receipt accepted; fed=$escaped; cost=400; input=10; observerTick=$tk; tick=\d+" 4 120
+        }
         if($PortalDiagnostic){
             $safeActor=[regex]::Escape($portalActor)
             $same=Log "FLOUR_OBS052_CANDIDATE tick=\d+ id=$safeActor record=54021-rebirth.mod squad=19 checkpoint=first-ten row=StayInHome .* interior=43.11:10-Newwworld-INGAME reasons=Height, Interior writes=False"
@@ -549,7 +583,7 @@ try{
             "PORTAL DIAGNOSTIC ONLY: $report";$portalTerminal.Line
             return
         }
-        $holdSteps=if($PaidNativeDayControl){300}else{170}
+        $holdSteps=if($PaidNativeDayActive){420}elseif($PaidNativeDayControl){300}else{170}
         $terminal=Wait-Mark "FLOUR_OBS052_END pass=True mode=$name .*fed=$escaped empty=$twin" $holdSteps 300
         if($PaidNativeDayControl){
             $day=Log 'FLOUR_OBS052_DAY_END observed=True .*elapsedHours=24\.[0-9]+ sampledCadenceWindows=[1-9][0-9]* writes=False'
@@ -572,6 +606,19 @@ try{
             if($jobs.Count -ne 1 -or !$claim -or $jobs[0].Matches[0].Groups[1].Value -cne $claim.Matches[0].Groups[1].Value -or
                !(Log "FLOUR_OBS052_OUTPUT .*fed=$escaped .* flour=1 sku=1932-gamedata\.base controlFlour=0")){
                 throw 'No exact one-time assignment by the real active engine matched to actual native flour.'
+            }
+            if($PaidNativeDayActive){
+                $worker=[regex]::Escape($claim.Matches[0].Groups[1].Value)
+                $screened=Log "screened paid civilian; station=$escaped; worker=$worker; class=Civilian; tick=\d+; gameHours=[0-9.]+"
+                if(!$screened){throw 'No matching authored, screened actual native civilian claim.'}
+                Clean-Exit
+                if(!(Same $seedBase (Tree $case.Slot -Hashes))){throw 'Paid active copy altered its loaded slot.'}
+                @{phase='active-paid-day';controlProofSha256=$controlProofHash;virginSha=$seedBase.Quick;fed=$fed;empty=$empty;
+                    qaPaid=$price;tripPrices=@($tripPrices);handoff=$inputHit.Line;input=$inputObserved.Line;receiptGate=$receiptGate.Line;
+                    actualNativeClaim=$jobs[0].Line;screenedWorker=$screened.Line;observerClaim=$claim.Line;terminal=$terminal.Line;
+                    actualFlour=1;twinFlour=0;coldReuse=$false;autonomousProcurement=$false;controlLog=$script:out}|
+                    ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $report 'ACTIVE-PAID-DAY.json') -Encoding utf8NoBOM
+                "VERIFIED WARM PAID FLOUR COMPARISON: $report";return
             }
         }elseif($jobs.Count -or (Log 'FLOUR_OBS052_ASSIGN|FLOUR_OBS052_OUTPUT')){
             throw 'Unexpected work or output in the disabled control.'

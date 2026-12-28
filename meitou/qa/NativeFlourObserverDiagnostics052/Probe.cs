@@ -32,9 +32,10 @@ public sealed class NativeFlourObserver052 : IMod
         var censusMode=Environment.GetEnvironmentVariable("LEB052_FLOUR_CENSUS_ONLY");
         bool censusDay=censusMode=="exact-native-day"||censusMode=="exact-security-day";
         bool paidDay=Environment.GetEnvironmentVariable("LEB052_FLOUR_PAID_DAY")=="exact-near-disabled";
-        bool screen=censusMode=="exact-security-day"||paidDay;
+        bool paidActive=Environment.GetEnvironmentVariable("LEB052_FLOUR_PAID_DAY")=="exact-near-active";
+        bool screen=censusMode=="exact-security-day"||paidDay||paidActive;
         bool censusOnly=censusMode=="exact-cold-cohort"||censusDay;
-        if(mode is not ("control" or "active")||((censusOnly||paidDay)&&mode!="control")||(censusOnly&&paidDay)||
+        if(mode is not ("control" or "active")||((censusOnly||paidDay)&&mode!="control")||(censusOnly&&(paidDay||paidActive))||(paidActive&&mode!="active")||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} raw||!Path.IsPathFullyQualified(raw)||
            Environment.GetEnvironmentVariable("LEB052_FLOUR_INPUT_FED") is not {} fed||!Id(fed)||
            Environment.GetEnvironmentVariable("LEB052_FLOUR_INPUT_EMPTY") is not {} empty||!Id(empty)||fed==empty)return;
@@ -49,13 +50,13 @@ public sealed class NativeFlourObserver052 : IMod
                !Path.GetFileName(parent).StartsWith("Flour052-Run-",StringComparison.Ordinal)||
                !Plain(Lab)||!Plain(parent)||!Plain(profile)||!Plain(saveRoot)||!Plain(save)||
                !File.Exists(quick)||(File.GetAttributes(quick)&FileAttributes.ReparsePoint)!=0)return;
-            ctx.AddSystem("leb-native-flour-observer-052",_=>new Probe(ctx.Log,mode,save,fed,empty,censusOnly,censusDay,screen,paidDay),SystemAnchor.End);
+            ctx.AddSystem("leb-native-flour-observer-052",_=>new Probe(ctx.Log,mode,save,fed,empty,censusOnly,censusDay,screen,paidDay,paidActive),SystemAnchor.End);
         }
         catch(Exception e)when(e is IOException or ArgumentException or UnauthorizedAccessException)
         {ctx.Log("FLOUR_OBS052_REFUSED exact independent QA profile unavailable");}
     }
 
-    sealed class Probe(Action<string> log,string mode,string save,string fedId,string emptyId,bool censusOnly,bool censusDay,bool screen,bool paidDay):ITickSystem,IWorldReady
+    sealed class Probe(Action<string> log,string mode,string save,string fedId,string emptyId,bool censusOnly,bool censusDay,bool screen,bool paidDay,bool paidActive):ITickSystem,IWorldReady
     {
         bool enabled, terminal;
         long deadline,next,nextSample,emptyTick,fedTick,jobTick,outputTick,workSamples,eligibleSamples;
@@ -317,7 +318,7 @@ public sealed class NativeFlourObserver052 : IMod
                 if(liveWorkerSlot<0||c.Cold(liveWorkerSlot) is not {IsPlayer:false,Medical:{Dead:false,Incapacitated:false}} npc||
                    !c.IsAlive(c.IdOf(liveWorkerSlot))||npc.Faction!=owner||npc.IsImprisoned||
                    w.Squads.Find(npc.SquadId) is not {Shop:null} squad||squad.Faction!=owner||
-                   squad.Ai?.Contract is not null||!squad.Members.Contains(c.IdOf(liveWorkerSlot)))
+                   squad.Ai?.Contract is not null||!squad.Members.Contains(c.IdOf(liveWorkerSlot))||(paidActive&&!CivilianDuty(npc,squad)))
                 {End("exact eligible native assignment not resolved live",w.Tick);return;}
                 var candidate=c.IdOf(liveWorkerSlot);
                 if(jobTick==0)
@@ -350,7 +351,7 @@ public sealed class NativeFlourObserver052 : IMod
                 nextSample=w.Tick+900;
                 log(FormattableString.Invariant($"FLOUR_OBS052_SAMPLE tick={w.Tick} wheat={raw:R} flour={product.Count} claims={armJobs} workSamples={workSamples}"));
             }
-            if((jobTick==0&&w.Tick-fedTick>=15000)||(jobTick!=0&&w.Tick-jobTick>=50000))
+            if((jobTick==0&&(paidActive?w.GameHours>59.15:w.Tick-fedTick>=15000))||(jobTick!=0&&w.Tick-jobTick>=50000))
                 End("native assignment/output timed out",w.Tick);
         }
     }

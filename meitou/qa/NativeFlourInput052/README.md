@@ -185,3 +185,22 @@ candidate/snapshot evidence. Pre-existing census hours are targeting evidence,
 not a promise NPC identity/availability is deterministic across cold copies.
 No auto-promotion, persistent-input claim, portal-route substitution, retry or
 NPC changes.
+
+### Screened warm active comparison (manual opt-in, QA build only)
+
+Build Autonomy with `-p:CivicPaidFlourQa=true`, never distribute that package.
+Run `-PaidNativeDayActive` only with the separately prepared FlourCivicActiveQa
+and ActiveQa observer packages and exact External input package. It hashes
+the finished prior control result and original virgin near seed, separately
+buys the same ten real wheat for five times 80, and requires the independent
+ten/no-work frame before emitting one atomic, local QA receipt. The runtime
+separately validates the exact D lab, station, unworked twin, current physical
+batch, receipt timing and official native civilian class and non-security AI
+duty. No cross-case character identity equality is assumed. The package reads
+no player paths or records outside this exact D lab.
+Native Civic can bind at most one actual job here in the bounded day; absence
+of a qualified claimant or completed native work is a failure, not proof.
+Acceptance requires the independent actual worker/operating/output sequence
+and exact matched Civic assignment, one flour/twin zero, with clean quit and
+unmodified cold donor. This is warm processing of QA-player-purchased input,
+not autonomous procurement, cold retention or general release acceptance.
