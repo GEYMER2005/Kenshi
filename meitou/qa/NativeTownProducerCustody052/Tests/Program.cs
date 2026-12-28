@@ -33,4 +33,5 @@ void P(int wanted,params Prequalifier.Candidate[] rows)
 }
 P(1,fit);P(0,fit with {Authority=false});P(0,fit with {Civilian=false});P(0,fit with {LiveDemand=false});
 P(0,fit with {Geometry=false});P(0,fit with {Stock=0});P(0,fit,fit with {Donor="another"});P(0,fit,fit with {Actor="another"});
-System.Console.WriteLine("PASS 8 pure prequalification cases; no delivery claims.");
+P(0,fit with {Sku=" "});P(0,fit with {Actor="bad\nidentity"});P(0,fit with {Donor=fit.Target});
+System.Console.WriteLine("PASS 11 pure prequalification cases; no delivery claims.");

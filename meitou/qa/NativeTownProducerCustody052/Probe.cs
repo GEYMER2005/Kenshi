@@ -93,7 +93,7 @@ public sealed class NativeTownProducerCustody052 : IMod
         var source=Env("SOURCE")??"";var target=Env("TARGET")??"";
         if(Env("OPT")!="OBSERVE-NATIVE-92-93-ONLY"||Env("TOWN") is not {} town||!Key(town)||
            Env("OWNER") is not {} owner||!Key(owner)||
-           (!prequalify&&(!Key(source)||!Key(target)||source==target))||(prequalify&&Env("CAMERA_ONLY")=="1")||
+           (!prequalify&&(!Key(source)||!Key(target)||source==target))||(prequalify&&(Env("CAMERA_ONLY")=="1"||Env("SOURCE") is not null||Env("TARGET") is not null))||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} rawProfile||!Path.IsPathFullyQualified(rawProfile)||
            Environment.GetEnvironmentVariable("KENSHI_PATH") is not {} rawGame||!Path.IsPathFullyQualified(rawGame))return;
         try
