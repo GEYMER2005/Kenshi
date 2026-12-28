@@ -14,6 +14,7 @@ param(
     [switch]$PrimeNativeRoadCache,
     [switch]$SouthAuthoredRoad,
     [switch]$ObserveNativeArm,
+    [switch]$WallPacedNativeStartup,
     [switch]$PrepareOnly,
     [switch]$LaunchApproved
 )
@@ -43,6 +44,7 @@ if($SouthAuthoredRoad -and (!$RemoteFocus -or $DiagnoseKnownRoadStall -or $Retry
     throw 'Use -SouthAuthoredRoad with -RemoteFocus, optionally the complete native-focus/rain pair, and no north-road variants.'
 }
 if($ObserveNativeArm -and !$SouthAuthoredRoad){throw 'Use -ObserveNativeArm only with isolated -SouthAuthoredRoad.'}
+if($WallPacedNativeStartup -and !$ObserveNativeArm){throw 'Use -WallPacedNativeStartup only with -ObserveNativeArm -SouthAuthoredRoad.'}
 $prefix=if($RemoteFocus){'HOLY_FARM052_REMOTE_'}else{'HOLY_FARM052_OFFSCREEN_'}
 $stageName=if($RemoteFocus){'remote-focus'}else{'offscreen'}
 $lab=$null
@@ -112,7 +114,7 @@ Get-ChildItem -LiteralPath $client|Where-Object {
 $exe=Join-Path $isolatedClient 'MeitouClient.exe'
 if(!(Test-Path -LiteralPath $exe -PathType Leaf)){throw 'Missing isolated client copy.'}
 $cache=Join-Path $homeQA 'qa052\profile\terrain'
-if(Test-Path -LiteralPath $cache -PathType Container){
+if(!$WallPacedNativeStartup -and (Test-Path -LiteralPath $cache -PathType Container)){
     $dest=Join-Path $profile 'terrain'
     New-Item -ItemType Directory -Path $dest|Out-Null
     Get-ChildItem -LiteralPath $cache -File -Filter 'heightmap-repair-*.bin'|Copy-Item -Destination $dest
@@ -227,9 +229,10 @@ function Start-Stage([string]$stage){
     $script:reader=[IO.StreamReader]::new($socket)
     $null=Require 'speed 0'
 }
-function Ask([ValidatePattern('^(speed [01]|step (?:300|600)|quit|tp -36360 -30060|tp -33610\.28 -26713\.60|camera focus -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|observe --radius 100|observe --radius 1800|leb-holy-farm-sector (?:farm|return)|leb-holy-road-focus (?:prewarm|return))$')][string]$cmd){
+function Ask([ValidatePattern('^(speed [01]|step (?:30|300|600)|quit|tp -36360 -30060|tp -33610\.28 -26713\.60|camera focus -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|order move -?[0-9]+(?:\.[0-9]+)? -?[0-9]+(?:\.[0-9]+)?|observe --radius 100|observe --radius 1800|leb-holy-farm-sector (?:farm|return)|leb-holy-road-focus (?:prewarm|return))$')][string]$cmd){
     if(($cmd -ceq 'tp -33610.28 -26713.60' -and !$script:isPrime) -or
-       ($cmd -ceq 'speed 1' -and !$script:isPrime -and !$script:southNativeWait)){
+       ($cmd -ceq 'speed 1' -and !$script:isPrime -and !$script:southNativeWait -and !$script:startupNativeWait) -or
+       ($cmd -ceq 'step 30' -and (!$WallPacedNativeStartup -or !$script:startupReadback))){
         throw 'Natural speed/prime placement command is only allowed in the separate nav prime or bounded southern readiness process.'
     }
     $id="farm-"+(++$script:seq)
@@ -257,7 +260,7 @@ function Close-Clean([string]$stage){
 $oldEnv=@{}
 $envKeys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_HOLY_FARM_MODE','LEB052_HOLY_FARM_EXPECTED_WHEAT','LEB052_HOLY_FARM_LAB_ROOT','LEB052_HOLY_FARM_NATIVE_FOCUS','LEB052_HOLY_FARM_WAIT_RAIN','LEB052_HOLY_FARM_NAV_DIAG','LEB052_HOLY_FARM_ROAD_PREWARM','LEB052_HOLY_FARM_NAV_PRIME','LEB052_HOLY_FARM_SOUTH_ROAD','LEB052_HOLY_FARM_OBSERVE_ARM'
 foreach($key in $envKeys){$oldEnv[$key]=[Environment]::GetEnvironmentVariable($key)}
-$script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false;$script:southNativeWait=$false
+$script:seq=0;$script:proc=$null;$script:tcp=$null;$script:isPrime=$false;$script:southNativeWait=$false;$script:startupNativeWait=$false;$script:startupReadback=$false
 $gate=[Threading.Mutex]::new($false,'Local\LivingEconomyBridgeHolyFarmOffscreen052')
 $locked=$false
 try {
@@ -342,7 +345,79 @@ try {
     }
     $initialPlayer=$initial.squad[0]
     if($at.Count -ne 3 -or [Math]::Abs([double]$at[0]+36360) -gt 300 -or [Math]::Abs([double]$at[2]+30060) -gt 300){throw 'Initial QA spectator placement not observed'}
-    for($n=0;$n -lt 166 -and !(Log "${prefix}(?:ARM|END) ");$n++){Advance 600}
+    $startup=$null
+    if($WallPacedNativeStartup){
+        function FirstStartupReady {
+            $pattern='HOLY_FARM052_REMOTE_ACTIVE_ARM_OBSERVATION (?<j>\{.+\})$'
+            Select-String -LiteralPath $script:out -Pattern $pattern |
+                ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json} |
+                Where-Object {$_.field -ceq '24.25:2745-Newwworld-INGAME' -and
+                    $_.active -eq $true -and $_.loaded -eq $true -and $_.requested -eq $true -and
+                    $_.ready -eq $true -and $_.distance -le 300} | Select-Object -First 1
+        }
+        function StartupSnapshot {
+            $snapshot=(Require 'observe --radius 100').data
+            $actor=$snapshot.squad | Select-Object -First 1
+            if($snapshot.squad.Count -ne 1 -or $actor.id -cne $initialPlayer.id -or
+                !$actor.selected -or $actor.state -cne 'alive' -or $actor.inCombat -or
+                $actor.position.Count -ne 3 -or $initialPlayer.position.Count -ne 3 -or
+                @(($actor.position+$initialPlayer.position)|Where-Object {![double]::IsFinite([double]$_)}).Count -ne 0 -or
+                [Math]::Abs([double]$actor.position[0]-[double]$initialPlayer.position[0]) -gt 3 -or
+                [Math]::Abs([double]$actor.position[2]-[double]$initialPlayer.position[2]) -gt 3){
+                throw 'Startup readiness requires the unchanged sole native player at the measured exterior anchor.'
+            }
+            return $snapshot
+        }
+        $start=StartupSnapshot
+        $ready=FirstStartupReady
+        $pausedWall=[Diagnostics.Stopwatch]::StartNew()
+        if(!$ready){
+            while($pausedWall.Elapsed.TotalSeconds -lt 45 -and !$script:proc.HasExited){
+                Start-Sleep -Milliseconds 500
+            }
+        }
+        $pausedWall.Stop()
+        $still=StartupSnapshot
+        if($still.tick -ne $start.tick){throw 'Native simulation clock advanced during the observational pause.'}
+        $ready=FirstStartupReady
+        $kind=if($ready){'already-ready-before-wall-pause'}else{'not-ready'}
+        $readback=$still
+        if(!$ready -and !(Log "${prefix}END ")){
+            # Tick-system callbacks do not run while paused. Spend at most one cadence
+            # to observe whether the wall time alone made the pending stream publishable.
+            $script:startupReadback=$true
+            try{Advance 30}finally{$script:startupReadback=$false}
+            $readback=StartupSnapshot
+            $ready=FirstStartupReady
+            if($ready){$kind='ready-on-bounded-probe-after-clock-held-wall-wait'}
+        }
+        $normalWall=[Diagnostics.Stopwatch]::StartNew()
+        if(!$ready -and !(Log "${prefix}END ")){
+            $script:startupNativeWait=$true
+            try{
+                $null=Require 'speed 1'
+                while($normalWall.Elapsed.TotalSeconds -lt 120 -and !$script:proc.HasExited){
+                    $ready=FirstStartupReady
+                    if($ready -or (Log "${prefix}END ")){break}
+                    Start-Sleep -Milliseconds 500
+                }
+            }finally{
+                $script:startupNativeWait=$false
+                if(!$script:proc.HasExited){$null=Require 'speed 0'}
+            }
+            $ready=FirstStartupReady
+            if($ready){$kind='ready-during-bounded-normal-speed-window'}
+        }
+        $normalWall.Stop()
+        $after=StartupSnapshot
+        $startup=[ordered]@{diagnosis=$kind;pausedWallSeconds=$pausedWall.Elapsed.TotalSeconds;
+            setupTick=$start.tick;pausedEndTick=$still.tick;probeEndTick=$readback.tick;
+            normalWallSeconds=$normalWall.Elapsed.TotalSeconds;normalEndTick=$after.tick;
+            ready=$ready;continuedToHarvestObservation=($null -ne $ready);writes=$false}
+    }
+    if(!$WallPacedNativeStartup -or $startup.continuedToHarvestObservation){
+        for($n=0;$n -lt 166 -and !(Log "${prefix}(?:ARM|END) ");$n++){Advance 600}
+    }
     $armed=Log "${prefix}ARM "
     $reached=0
     $southEnded=$false
@@ -654,6 +729,7 @@ try {
     $remoteResults=if($RemoteFocus){@(Select-String -LiteralPath $script:out -Pattern ("${prefix}RESULT "+'(?<j>\{.+\})$')|ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json})}else{@()}
     $result=[ordered]@{scope=$scope;exactActiveHarvestArmed=$armed;
                        nativeWaypointsReached=$reached;fullAbsenceBaseline=[bool](Log "${prefix}BASELINE ");terminal=$ends;saveWritten=$false}
+    if($WallPacedNativeStartup){$result.wallPacedStartup=$startup}
     if($ObserveNativeArm){
         $armWeatherBoot=Get-Content -LiteralPath $script:out -TotalCount 50 | Where-Object {$_ -match '^weather\s+scheduler, seed '}
         $armSample=Select-String -LiteralPath $script:out -Pattern ('HOLY_FARM052_REMOTE_ACTIVE_ARM_OBSERVATION (?<j>\{.+\})$') |
@@ -693,7 +769,8 @@ try {
         $result.roadSectorPrewarm=@(Select-String -LiteralPath $script:out -Pattern ('HOLY_FARM052_ROAD_NAV_PREWARM_RESULT (?<j>\{.+\})$')|ForEach-Object {$_.Matches[0].Groups['j'].Value|ConvertFrom-Json})
     }
     $result.stage=if($routeDiagnosticStopped -and $PrewarmRoadSector){'adjacent-road-prewarm-planning-only'}
-        elseif($routeDiagnosticStopped){'native-road-planning-only-before-bottleneck'}elseif(!$armed){'active-arm-not-witnessed'}elseif($SouthAuthoredRoad -and !$southEnded){'south-road-blocked-before-native-absence'}
+        elseif($routeDiagnosticStopped){'native-road-planning-only-before-bottleneck'}
+        elseif($WallPacedNativeStartup -and !$startup.continuedToHarvestObservation){'startup-native-readiness-timeout-before-harvest'}elseif(!$armed){'active-arm-not-witnessed'}elseif($SouthAuthoredRoad -and !$southEnded){'south-road-blocked-before-native-absence'}
         elseif($routeFailed){'route-blocked-before-native-absence'}
         elseif(!$result.fullAbsenceBaseline){'native-absence-not-witnessed'}
         elseif($SouthAuthoredRoad -and $southEnded -and !$WaitForNativeRain){'south-native-absence-complete'}

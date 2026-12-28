@@ -473,3 +473,20 @@ last sample (not a continuous simulation claim). The threshold is diagnostic,
 not proof of irrigation or a new barrier to authentic harvest from retained
 water. Departure still requires the old strict same-worker/same-machine
 physical harvest pair; telemetry never makes a waypoint eligible.
+
+Add `-WallPacedNativeStartup` to that command for the D-only streaming
+discriminator. It does not import C's terrain cache or any save. After the
+usual explicit exterior spectator setup and its two 300-tick steps, it waits
+at most 45 real seconds with simulation speed zero and verifies the native
+clock and sole selected actor did not move. The witness runs on native world
+ticks, so absence of a log during a pause cannot disprove background readiness.
+A single 30-tick native readback probe follows if necessary; a first ready
+sample there is evidence of readiness by that probe, **not** of activation
+with zero ticks. If still pending, allow at most 120 real seconds at native
+speed 1, poll for the exact machine/tri-ready field, and restore speed zero
+in the inner cleanup. No additional focus or placement is sent in either
+window. If no readiness was witnessed, finish with
+`startup-native-readiness-timeout-before-harvest` before any rapid arm search,
+road order or wet focus. If ready, the unchanged strict harvest gate and arm
+budget still apply. Read `OBSERVATION.json.wallPacedStartup` for start,
+paused-end, probe-end and normal-end ticks plus measured wall times.
