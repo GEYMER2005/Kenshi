@@ -25,6 +25,8 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     private readonly DryQaDiagnosticWindow _diagnostic=new();
     private readonly Action<string>? _log;
     private string? _lastState;
+    private readonly DryQaChooserTrace _chooserTrace=new();
+    private int _chooserNotes;
     private string ModeName=>_mode switch {Mode.Active=>"active", Mode.Diagnose=>"diagnose", _=>"control"};
     private DryQaReceiptBarrier _receiptBarrier = new();
     internal ProductionSystem.DryUnitReceipt? TerminalReceipt => _receiptBarrier.Receipt;
@@ -89,6 +91,9 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         if(_lastState!=state)
         {
             _lastState=state;
+            if(result.Step==ProductionSystem.DryCarryStep.Candidate&&_chooserNotes++<16||
+               result.Step is ProductionSystem.DryCarryStep.Blocked or ProductionSystem.DryCarryStep.CustodyUncertain or ProductionSystem.DryCarryStep.Delivered)
+                NoteChooser(world,stateActor,result);
             Note("STATE",new{world.Tick,mode=ModeName,step=result.Step.ToString(),reason=result.Reason,
                 actor=stateActor.ToString(),holdingGoal=holds,walkFrames=_planner.WalkFrames});
         }
@@ -228,26 +233,47 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     }
 
     internal bool FaultBlocksRemainder(World world)=>_fault&&ReferenceEquals(_world,world);
-    public float Desire(in ModGoalAsk ask) =>
-        _mode==Mode.Active&&Volatile.Read(ref _offer) is {} token&&ask.Type==ProductionSystem.DryCarryGoal&&
-        ask.Id==token.Actor&&ask.Role==AiRole.Leader&&!ask.PlayerSide&&!ask.IsAnimal&&!ask.InCombat&&
-        ask.Carrying.IsNone&&ask.Tick>=token.Published&&ask.Tick-token.Published<=1?1f:0f;
+    private void NoteChooser(World w,CharacterId actor,ProductionSystem.DryCarryReport report)
+    {
+        CharacterCold? cold=null;
+        object? point=null;
+        if(!actor.IsNone&&w.Characters.TryResolveNext(actor,out int slot))
+        {
+            cold=w.Characters.Cold(slot);
+            var p=w.Characters.Next[slot].Position;
+            if(float.IsFinite(p.X)&&float.IsFinite(p.Y)&&float.IsFinite(p.Z))point=new{p.X,p.Y,p.Z};
+        }
+        Note("CHOOSER",new{w.Tick,mode=ModeName,actor=actor.ToString(),step=report.Step.ToString(),reason=report.Reason,
+            counts=_chooserTrace.Snapshot(),goal=cold?.Ai?.Goal is {} g?(int?)g.Task.Type:null,
+            priority=cold?.Ai?.Goal?.Task.Priority.ToString(),behaviour=cold?.Ai?.Behaviour.ToString(),
+            nativeRow=cold?.Ai?.Step.ToString(),position=point,stale=_planner.StaleTrace});
+    }
+
+    public float Desire(in ModGoalAsk ask)
+    {
+        if(_mode!=Mode.Active||Volatile.Read(ref _offer) is not {} token||ask.Type!=ProductionSystem.DryCarryGoal||
+           ask.Id!=token.Actor)return 0;
+        bool positive=ask.Role==AiRole.Leader&&!ask.PlayerSide&&!ask.IsAnimal&&!ask.InCombat&&
+            ask.Carrying.IsNone&&ask.Tick>=token.Published&&ask.Tick-token.Published<=1;
+        _chooserTrace.Ask(positive);
+        return positive?1f:0f;
+    }
 
     public bool Start(World world,in ModGoalStart ask)
     {
         StartCalls++;
-        if(!_ready||_ended||!ReferenceEquals(world,_world)||!OwnedClaim(world)||
-            ask.Type!=ProductionSystem.DryCarryGoal||
-            Volatile.Read(ref _offer) is not {} offer||ask.Id!=offer.Actor||
-            !_planner.CanStartGoal(world,ask.Id,ask.Slot)||
-            world.Characters.Cold(ask.Slot) is not {} c||!TaskStart.Eligible(world,c,WaitRow)||
-            world.Characters.Next[ask.Slot].Task!=(byte)CharacterTask.Idle)
-            return false;
+        if(!_ready||_ended||!ReferenceEquals(world,_world)||!OwnedClaim(world))
+            return _chooserTrace.Start(0);
+        if(ask.Type!=ProductionSystem.DryCarryGoal||Volatile.Read(ref _offer) is not {} offer||ask.Id!=offer.Actor)
+            return _chooserTrace.Start(1);
+        if(!_planner.CanStartGoal(world,ask.Id,ask.Slot))return _chooserTrace.Start(2);
+        if(world.Characters.Cold(ask.Slot) is not {} c||!TaskStart.Eligible(world,c,WaitRow))
+            return _chooserTrace.Start(3);
+        if(world.Characters.Next[ask.Slot].Task!=(byte)CharacterTask.Idle)
+            return _chooserTrace.Start(4);
         // Advertise a native act-out, do not set Duty by hand. Only the engine records the successful hold.
-        // This wait row owns no inventory or movement, and yields to existing orders normally.
-        return StartOwnedWait(world,ask.Slot);
+        return _chooserTrace.Start(StartOwnedWait(world,ask.Slot)?6:5);
     }
-
     internal static bool StartOwnedWait(World world,int slot) =>
         TaskStart.Start(world,slot,new TaskRequest(CharacterTask.Idle,WaitRow,TaskSource.Goal))==StartResult.Started;
 
@@ -276,6 +302,34 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         if(_disposed)return;
         _disposed=true;Interlocked.Exchange(ref _offer,null);
         _planner.Dispose();
+    }
+}
+
+internal sealed class DryQaChooserTrace
+{
+    private int _asked,_positive;
+    private readonly int[] _start=new int[7];
+    internal void Ask(bool positive)
+    {
+        Interlocked.Increment(ref _asked);
+        if(positive)Interlocked.Increment(ref _positive);
+    }
+    internal bool Start(int reason)
+    {
+        Interlocked.Increment(ref _start[reason]);
+        return reason==6;
+    }
+    internal (int Asked,int Positive,int[] Starts) Read()
+    {
+        var starts=new int[_start.Length];
+        for(int i=0;i<starts.Length;i++)starts[i]=Volatile.Read(ref _start[i]);
+        return (Volatile.Read(ref _asked),Volatile.Read(ref _positive),starts);
+    }
+    internal object Snapshot()
+    {
+        var (asked,positive,s)=Read();
+        return new{asked,positive,startCalls=s.Sum(),notOwned=s[0],notOffered=s[1],candidateRejected=s[2],
+            waitIneligible=s[3],notIdle=s[4],nativeRefused=s[5],started=s[6]};
     }
 }
 

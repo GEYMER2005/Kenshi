@@ -315,6 +315,13 @@ Assert(DryCarryPlanner.ValidWorkApproach(approachOrigin,approachMarker,new(150,0
     !DryCarryPlanner.ValidWorkApproach(new(200,0,0),approachMarker,approachMarker,true,true)&&
     !DryCarryPlanner.ValidWorkApproach(approachOrigin,approachMarker,new(float.NaN,0,0),true,true),
     "Native marker approach still requires finite exact surface, prospective contact, <=8 snap and 100..280 spacing.");
+var chooserTrace=new DryQaChooserTrace();
+Parallel.For(0,840,i=>{chooserTrace.Ask(i%2==0);chooserTrace.Start(i%7);});
+var chooserCut=chooserTrace.Read();
+Assert(chooserCut.Asked==840&&chooserCut.Positive==420&&chooserCut.Starts.All(n=>n==120),
+    "Chooser trace must preserve disjoint attempts and accepted desire counts across partitions.");
+Assert(!chooserTrace.Start(5)&&chooserTrace.Start(6),
+    "Tracing native Start must not change its result.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal

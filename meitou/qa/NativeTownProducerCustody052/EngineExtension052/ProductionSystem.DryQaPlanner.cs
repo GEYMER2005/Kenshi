@@ -34,6 +34,7 @@ public sealed partial class ProductionSystem
         private NavmeshWalkability? _navigation;
         private NavWorld? _mesh;
         private int _doors;
+        internal object? StaleTrace { get; private set; }
         private PathService? _forward,_return;
         private long _forwardId,_returnId;
         private PathResult? _forwardResult,_returnResult;
@@ -105,7 +106,17 @@ public sealed partial class ProductionSystem
             }
             if(!FreshNavigation(w)||(_step is DryCarryStep.PendingPath or DryCarryStep.Candidate or DryCarryStep.Picked&&
                (w.Tick<_requested||w.Tick-_requested>300||Vector3.Distance(position,_origin)>1)))
+            {
+                StaleTrace=new{wrapper=ReferenceEquals(w.Walkability,_walkability),
+                    nav=_navigation is {} n&&ReferenceEquals(NativeNav(w.Walkability),n),
+                    mesh=_navigation is {} m&&ReferenceEquals(m.World,_mesh),
+                    doors=_navigation?.Doors.Version==_doors,doorVersion=_navigation?.Doors.Version,
+                    expectedDoorVersion=_doors,elapsed=w.Tick-_requested,
+                    timeInvalid=w.Tick<_requested||w.Tick-_requested>300,
+                    originDistance=Range(position,_origin),originMoved=Vector3.Distance(position,_origin)>1,
+                    certifiedOrigin=Point(_origin),position=Point(position)};
                 return Stop("path-stamp-time-or-origin-drift");
+            }
 
             if(_step==DryCarryStep.PendingPath)
             {
