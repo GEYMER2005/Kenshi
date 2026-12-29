@@ -3,7 +3,8 @@
 # console observations alone cannot be substituted for native queue/floor state.
 function Confirm-DryTwo052SpectatorContinuity {
     param([object[]]$Frames,[string]$ConsoleActor,[long]$InitialTick,[long]$FinalTick,
-          [double[]]$InitialPosition,[double[]]$FinalPosition)
+          [double[]]$InitialPosition,[double[]]$FinalPosition,[switch]$RunnerCommandScopeVerified)
+    if(!$RunnerCommandScopeVerified){throw 'Unverified owned runner command scope.'}
     if($ConsoleActor -cnotmatch '\Ac:(?:0|[1-9][0-9]{0,9})\.(?:0|[1-9][0-9]{0,9})\z' -or
        $Frames.Count -lt 4 -or $InitialPosition.Count -ne 3 -or $FinalPosition.Count -ne 3){throw 'Missing exact receipt endpoints.'}
     $actor=$ConsoleActor.Substring(2)
@@ -28,14 +29,14 @@ function Confirm-DryTwo052SpectatorContinuity {
                       'nativeMoveOrder','nativeFollowOrder','floorAttested'){
             if($f.$key -isnot [bool]){throw "Missing exact native flag $key."}
         }
-        foreach($key in 'tick','nativeOrderCount','playerCommandsIssued'){
+        foreach($key in 'tick','nativeOrderCount','nativePendingWorldCommands'){
             if($f.$key -isnot [int] -and $f.$key -isnot [long]){throw "Missing exact native integer $key."}
         }
-        if($f.actor -cne $actor -or $f.zone -cne '44.11' -or
+        if($f.actor -cne $actor -or $f.record -cne '1533661-rebirth.mod' -or $f.writes -ne $false -or $f.zone -cne '44.11' -or
            $f.player -ne $true -or $f.soleSelected -ne $true -or $f.alive -ne $true -or
            $f.inCombat -ne $false -or $f.awake -ne $true -or $f.outdoors -ne $true -or
            $f.nativeIdle -ne $true -or $f.nativeOrderCount -ne 0 -or $f.nativeMoveOrder -ne $false -or
-           $f.nativeFollowOrder -ne $false -or $f.playerCommandsIssued -ne 0 -or $f.floorAttested -ne $true){
+           $f.nativeFollowOrder -ne $false -or $f.nativePendingWorldCommands -ne 0 -or $f.floorAttested -ne $true){
             throw 'Lost exact native identity, availability, outdoor floor or no-order predicate.'
         }
         if($previous){
@@ -62,4 +63,12 @@ function Confirm-DryTwo052SpectatorContinuity {
     [pscustomobject]@{pass=$true;actor=$ConsoleActor;settledTick=$settledTick;settledAnchor=$anchor;
         firstNativeTick=$first.tick;lastNativeTick=$previous.tick;sampleCount=$Frames.Count;
         separatelyObserved=$true;mechanismOfDisplacement='not-inferred'}
+}
+
+function Read-DryTwo052SpectatorFrames([string[]]$Lines) {
+    foreach($line in $Lines){
+        if($line -cmatch 'DRY2_SPECTATOR052 FRAME (?<json>\{.*\})\s*$'){
+            $Matches.json|ConvertFrom-Json
+        }elseif($line -cmatch 'DRY2_SPECTATOR052 '){throw 'Malformed or native INVALID spectator marker.'}
+    }
 }

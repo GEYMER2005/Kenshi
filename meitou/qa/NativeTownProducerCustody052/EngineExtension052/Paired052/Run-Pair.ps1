@@ -1,10 +1,11 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Packet,
       [Parameter(Mandatory)][ValidatePattern('^[0-9A-F]{64}$')][string]$ReviewedPacketPins,
-      [switch]$VerifyOnly,[switch]$LaunchApproved,[switch]$DiagnoseOnly,[switch]$TwoLot)
+      [switch]$VerifyOnly,[switch]$LaunchApproved,[switch]$DiagnoseOnly,[switch]$TwoLot,[switch]$SpectatorReceipt)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 if($VerifyOnly -eq $LaunchApproved){throw 'Select one of VerifyOnly or LaunchApproved.'}
+if($SpectatorReceipt -and !$TwoLot){throw 'Native spectator receipt is only a separate TwoLot mode.'}
 if($TwoLot -and $DiagnoseOnly){throw 'TwoLot is a separate paired evidence mode.'}
 $lab='D:\Kenshi-LEB-Test';$sourceGame=Join-Path $lab 'game';$sourceClient=Join-Path $lab 'client\0.52.0'
 $fixture='LEBDryWorkshop052QA';$start='LEBDryWorkshopStart052QA';$hostMod='LEBDryWorkshopHost052QA'
@@ -13,6 +14,7 @@ $enc=[Text.UTF8Encoding]::new($false)
 . (Join-Path $PSScriptRoot 'Evidence.ps1')
 if($TwoLot){
     . (Join-Path $PSScriptRoot 'TwoLotEvidence.ps1')
+    if($SpectatorReceipt){. (Join-Path $PSScriptRoot 'SpectatorContinuity.ps1')}
     . (Join-Path $PSScriptRoot 'TwoLotArmLoop.ps1')
     foreach($required in 'Confirm-DryTwo052Evidence','Invoke-DryTwo052ArmLoop'){
         if(!(Get-Command -Name $required -CommandType Function -ErrorAction SilentlyContinue)){
@@ -36,10 +38,10 @@ function Entries([string]$where,[string[]]$expected){
         throw "Unexpected QA packet entries in $where"
     }
 }
-function Validate-DryTwo052Seal($seal,[string]$nativeBaseline){
+function Validate-DryTwo052Seal($seal,[string]$nativeBaseline,[string]$expectedProtocol='DRY2_052/1'){
     $keys=@('host','observer','simulation','protocol','nativeTickCap','controlHorizonTick','wallSeconds')
     if($seal.Count -ne $keys.Count -or @($seal.Keys|Where-Object {$_ -cnotin $keys}).Count -or
-       $seal.protocol -cne 'DRY2_052/1' -or
+       $seal.protocol -cne $expectedProtocol -or
        $seal.nativeTickCap -isnot [long] -or $seal.nativeTickCap -lt 18001 -or $seal.nativeTickCap -gt 36001 -or
        $seal.controlHorizonTick -isnot [long] -or $seal.controlHorizonTick -ne ($seal.nativeTickCap-1) -or
        $seal.wallSeconds -isnot [long] -or $seal.wallSeconds -lt 1080 -or $seal.wallSeconds -gt 1440 -or
@@ -70,7 +72,7 @@ $exact=@{
  "$hostMod\LebDryWorkshopHost052.dll"=$pin.host
  "$start\LebDryWorkshopObserve052.dll"=$pin.observer
 }
-if($TwoLot){Validate-DryTwo052Seal $pin $baseline}
+if($TwoLot){Validate-DryTwo052Seal $pin $baseline $(if($SpectatorReceipt){'DRY2_052/2'}else{'DRY2_052/1'})}
 elseif(@($pin.Keys|Where-Object {$_ -cnotin @('host','observer','simulation')}).Count -or $pin.Count -ne 3 -or $pin.simulation -ceq $baseline){
     throw 'Wrong explicit pair pins.'
 }
@@ -138,6 +140,7 @@ function Start-Arm($arm){
     Assert-LEB052DLabIdle $lease
     if(@(Listen).Count){throw "D-only port $port already used."}
     $env:KENSHI_PATH=$arm.Game;$env:MEITOU_DATA_DIR=$arm.Profile;$env:MEITOU_LOG_NAME='dry-workshop-paired052.log'
+    if($SpectatorReceipt){$env:LEB052_DRY2_SPECTATOR_RECEIPT='1'}else{$env:LEB052_DRY2_SPECTATOR_RECEIPT=''}
     if($TwoLot){$env:LEB052_DRY_TWO_HORIZON=[string]$pin.controlHorizonTick}
     $env:LEB052_DRY_MODE=$arm.Mode;$env:LEB052_DRY_WORKSHOP='OBSERVE-PAIRED-DRY-CARRY'
     $script:log=Join-Path $arm.Run 'stdout.txt';$err=Join-Path $arm.Run 'stderr.txt'
@@ -189,20 +192,29 @@ function Run-Arm([string]$mode){
                $finalActor[0].id -cne $spectators[0].id -or @($finalActor[0].position).Count -ne 3){
                 throw 'Original exact selected native spectator not retained.'
             }
-            for($i=0;$i -lt 3;$i++){
+            if(!$SpectatorReceipt){for($i=0;$i -lt 3;$i++){
                 if(![double]::IsFinite([double]$pos[$i]) -or ![double]::IsFinite([double]$finalActor[0].position[$i]) -or
                    [Math]::Abs([double]$finalActor[0].position[$i]-[double]$pos[$i]) -gt 5){
                     throw 'Native spectator left its isolated anchor.'
                 }
+            }
             }
             $null=Ask 'quit'
             if(!$script:owned.WaitForExit(60000) -or $script:owned.ExitCode -ne 0){throw 'Owned client did not quit cleanly.'}
             $save=Join-Path $a.Profile 'save'
             if((Test-Path -LiteralPath $save) -and @(Get-ChildItem -LiteralPath $save -Force).Count){throw 'Unexpected two-lot save.'}
             if(!$loop.pass){throw "Native $mode explicitly stopped without success at tick $($loop.terminal.Data.Tick)."}
-            $proof=Confirm-DryTwo052Evidence -Lines (Get-Content -LiteralPath $script:log) -Arm $mode `
+            $all=Get-Content -LiteralPath $script:log
+            $receipt=$null
+            if($SpectatorReceipt){
+                $frames=@(Read-DryTwo052SpectatorFrames $all)
+                $receipt=Confirm-DryTwo052SpectatorContinuity -Frames $frames -ConsoleActor $spectators[0].id `
+                    -InitialTick $pre.tick -FinalTick $final.tick -InitialPosition $pos -FinalPosition $finalActor[0].position -RunnerCommandScopeVerified
+            }
+            $proof=Confirm-DryTwo052Evidence -Lines $all -Arm $mode `
                 -NativeFinalTick $final.tick -ControlHorizonTick $pin.controlHorizonTick -CleanExit -NoSaves
-            $proof|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $a.Run 'PAIR-TWO-ARM.json') -Encoding utf8NoBOM
+            if($SpectatorReceipt){$proof|Add-Member -NotePropertyName spectatorReceipt -NotePropertyValue $receipt}
+            $proof|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $a.Run 'PAIR-TWO-ARM.json') -Encoding utf8NoBOM
             return [pscustomobject]@{Run=$a.Run;Proof=$proof}
         }
         $tick=[long]$pre.tick;$stopAt=$tick+18000;$wall=[DateTime]::UtcNow.AddMinutes(18)
@@ -248,7 +260,7 @@ function Run-Arm([string]$mode){
     }
 }
 $lease=$null;$script:owned=$null
-$keys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_DRY_MODE','LEB052_DRY_WORKSHOP','LEB052_DRY_TWO_HORIZON'
+$keys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_DRY_MODE','LEB052_DRY_WORKSHOP','LEB052_DRY_TWO_HORIZON','LEB052_DRY2_SPECTATOR_RECEIPT'
 $prev=@{};foreach($k in $keys){$prev[$k]=[Environment]::GetEnvironmentVariable($k)}
 try{
     $lease=Enter-LEB052DLabSlot $lab

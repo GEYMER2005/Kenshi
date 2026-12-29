@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Dotnet,
       [Parameter(Mandatory)][string]$Simulation,
-      [Parameter(Mandatory)][ValidatePattern('^[0-9A-F]{64}$')][string]$SimulationSha)
+      [Parameter(Mandatory)][ValidatePattern('^[0-9A-F]{64}$')][string]$SimulationSha,[switch]$SpectatorReceipt)
 $ErrorActionPreference='Stop'
 $root='D:\Kenshi-LEB-Test'
 $sdk=Join-Path $root 'client\0.52.0'
@@ -53,6 +53,12 @@ $after=Once $before '    const string NativeDll="3F9F2A8A737EC02F7EE706B91A36BFB
 $after=Once $after '"OBSERVE-QUARRY-ONLY"' '"OBSERVE-PAIRED-DRY-CARRY"'
 $after=Once $after '@"^DryWorkshop052-Run-[0-9]{8}-[0-9]{9}$"' '@"^DryWorkshop052-Paired-[0-9]{8}-[0-9]{9}-(control|active|diagnose|control-two|active-two)$"'
 $after=Once $after '!VerifiedAssets(game,run)||' '!ExactArm(Path.GetFileName(run),game)||!VerifiedAssets(game,run)||'
+if($SpectatorReceipt){
+    $original='ctx.AddSystem("leb-dry-workshop-052-observe-only",_=>new Watch(ctx.Log),SystemAnchor.End);'
+    $extra='if(Environment.GetEnvironmentVariable("LEB052_DRY2_SPECTATOR_RECEIPT")=="1"&&Environment.GetEnvironmentVariable("LEB052_DRY_MODE") is ("active-two" or "control-two")) ctx.AddSystem("leb-dry-two-native-spectator",_=>new SpectatorReceipt(ctx.Log),SystemAnchor.End);'
+    $after=Once $after $original ($original+[Environment]::NewLine+'            '+$extra)
+    $project=Once $project '<Compile Include="Observer.cs"/>' '<Compile Include="Observer.cs"/><Compile Include="SpectatorReceipt.cs"/>'
+}
 $cut='    sealed class Watch('
 if($before.Substring($before.IndexOf($cut,[StringComparison]::Ordinal)) -cne $after.Substring($after.IndexOf($cut,[StringComparison]::Ordinal))){
     throw 'Independent native quarry witness logic was modified.'
@@ -62,6 +68,7 @@ if(Test-Path -LiteralPath $out){throw 'Not a clean D build destination.'}
 $null=New-Item -ItemType Directory -Path $out
 [IO.File]::WriteAllText((Join-Path $out 'Observer.cs'),$after,$enc)
 [IO.File]::WriteAllText((Join-Path $out 'Observer.csproj'),$project,$enc)
+if($SpectatorReceipt){Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'SpectatorReceipt.cs') -Destination (Join-Path $out 'SpectatorReceipt.cs')}
 & $Dotnet build (Join-Path $out 'Observer.csproj') -c Release "-p:SdkDir=$sdk"
 if($LASTEXITCODE){throw 'Paired read-only observer compile failed.'}
 $observer=Join-Path $out 'bin\Release\net11.0\LebDryWorkshopObserve052.dll'

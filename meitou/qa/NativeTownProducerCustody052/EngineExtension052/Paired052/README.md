@@ -94,3 +94,20 @@ The small spawn envelope is independent of the existing 200-unit native
 start placement guard; it is not permission to move. Before runtime, supply
 and review the real native observer's exact field semantics. Synthetic-only
 tests cannot validate historical launch acceptance.
+
+Optional `-TwoLot -SpectatorReceipt` uses a separately sealed
+`DRY2_052/2` packet. `Build-Observer.ps1 -SpectatorReceipt` mounts no game
+and builds a new independent native observer after the existing path and SHA
+checks. The existing quarry Watch remains byte-identical. The added system
+emits immutable coordinate/identity/idle/actual order queue/floor samples
+every 30 native ticks only for the exact player record and opt-in
+`active-two/control-two` modes. It checks read-only world pending commands
+at each sample; that is not a historical player-command counter. The separate
+owned runner allows only pause, step, read-only observe and quit, which is
+the independent no-issued-player-orders scope. The native absence of orders,
+floor and sampled local settlement must still qualify; console Idle is
+insufficient. Lack of native sample coverage, native queue or floor mismatch
+and late unexplained drift fail closed, not retroactively cleared by /2.
+`Make-PairPacket.ps1 ... -TwoLot -SpectatorReceipt -ControlHorizonTick 36000
+-WallSeconds 1440` writes only a new pinned D packet and runs VerifyOnly.
+The /1 packet and ordinary one-lot behavior retain the old final anchor rule.
