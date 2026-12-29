@@ -1,0 +1,114 @@
+TOWN Eyesocket 964-gamedata.base 1084-gamedata.base
+RESIDENT 54546-rebirth.mod slaver bar count 1/2 shop=True slaves= prisoners=
+ CHARACTER Leader 1187-gamedata.base Barman class=3 slave=0
+ CHARACTER Squad 5249-gamedata.base Slaver Guard class=2 slave=0
+ ROLE Squad 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),38:StandAtGuardNodeHomebuilding(0-100;1),143:ProtectOwnSquad(0-100;1),210:InvestigateAlarmsAlliesOnly(0-24;0,099999994),222:ManATurretOnBuilding(0-24;1),58:JobMedic(0-24;1),34:AttackTroubleMakers(0-24;1)
+ ROLE Squad2 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),38:StandAtGuardNodeHomebuilding(0-100;1),143:ProtectOwnSquad(0-100;1),210:InvestigateAlarmsAlliesOnly(0-24;0,099999994),222:ManATurretOnBuilding(0-24;1),58:JobMedic(0-24;1),34:AttackTroubleMakers(0-24;1)
+ ROLE Leader 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),20:StandAtShopkeeperNode(0-100;1),143:ProtectOwnSquad(0-100;1),86:OpenUpShopDoors(0-100;1),58:JobMedic(0-24;1)
+RESIDENT 54547-rebirth.mod stolen slave clothing shop count 3/0 shop=True slaves= prisoners=
+ CHARACTER Leader 3386-gamedata.base Slaver class=7 slave=0
+ ROLE Squad 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),38:StandAtGuardNodeHomebuilding(0-100;0,19999999),143:ProtectOwnSquad(0-100;1),208:GetOutOfBedIfItsEmergency(0-24;1),210:InvestigateAlarmsAlliesOnly(0-24;0,099999994),239:GoHomeAndGoToBedSecure(0-6;1),155:LockAllMyDoors(0-6;1),58:JobMedic(0-24;1),34:AttackTroubleMakers(0-24;1)
+ ROLE Squad2 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),38:StandAtGuardNodeHomebuilding(0-100;0,19999999),143:ProtectOwnSquad(0-100;1),208:GetOutOfBedIfItsEmergency(0-24;1),210:InvestigateAlarmsAlliesOnly(0-24;0,099999994),239:GoHomeAndGoToBedSecure(0-6;1),155:LockAllMyDoors(0-6;1),58:JobMedic(0-24;1),34:AttackTroubleMakers(0-24;1)
+ ROLE Leader 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),20:StandAtShopkeeperNode(6-24;0,79999995),143:ProtectOwnSquad(0-100;1),155:LockAllMyDoors(0-6;1),86:OpenUpShopDoors(6-23;1),208:GetOutOfBedIfItsEmergency(0-24;1),239:GoHomeAndGoToBedSecure(23-6;1),58:JobMedic(0-24;1)
+ ROLE Slave 190:AutoLabouringMinesPretend(0-24;1)
+RESIDENT 5502-gamedata.base Slaver Shop count 3/1 shop=True slaves=5338-gamedata.base prisoners=
+ CHARACTER Leader 54572-rebirth.mod Slaver Boss class=7 slave=0
+ CHARACTER Squad 5249-gamedata.base Slaver Guard class=2 slave=0
+ ROLE Squad 15:ProtectAllies(0-100;1),58:JobMedic(0-100;1),144:TerritorialAggressionButDontLeaveHome(0-100;1),153:GoHomeAndGoToBed(10-19;1),183:SlaveWatching(0-24;1),184:PutLootInStorage(0-24;1),167:CaptureNewSlaves(0-24;1),38:StandAtGuardNodeHomebuilding(0-24;1),195:LockAllTheCages(19-21;1),112:FindCageAndPutIn(0-24;2),208:GetOutOfBedIfItsEmergency(0-24;1),137:DeadGuysGoInThePot(0-24;2,5)
+ ROLE Squad2 15:ProtectAllies(0-100;1),58:JobMedic(0-100;1),144:TerritorialAggressionButDontLeaveHome(0-100;1),153:GoHomeAndGoToBed(10-19;1),183:SlaveWatching(0-24;1),184:PutLootInStorage(0-24;1),167:CaptureNewSlaves(0-24;1),38:StandAtGuardNodeHomebuilding(0-24;1),195:LockAllTheCages(19-21;1),112:FindCageAndPutIn(0-24;2),208:GetOutOfBedIfItsEmergency(0-24;1),137:DeadGuysGoInThePot(0-24;2,5)
+ ROLE Leader 15:ProtectAllies(0-100;1),38:StandAtGuardNodeHomebuilding(0-24;0,099999994),58:JobMedic(0-100;1),144:TerritorialAggressionButDontLeaveHome(0-100;1),183:SlaveWatching(0-24;1),184:PutLootInStorage(0-24;1),112:FindCageAndPutIn(0-24;2),167:CaptureNewSlaves(0-24;1),153:GoHomeAndGoToBed(23-5;1),195:LockAllTheCages(22-24;1),20:StandAtShopkeeperNode(0-24;0,5),208:GetOutOfBedIfItsEmergency(0-24;1),137:DeadGuysGoInThePot(0-24;2,5)
+ ROLE Slave 172:SlaveGetInMyMastersCage(0-24;1),14:Idle(0-24;0,11)
+RESIDENT 54571-rebirth.mod Slave platform sales count 1/2 shop=False slaves=5338-gamedata.base prisoners=
+ CHARACTER Leader 54572-rebirth.mod Slaver Boss class=7 slave=0
+ CHARACTER Squad 54544-rebirth.mod Slaver Heavy Guard class=2 slave=0
+ ROLE Squad 208:GetOutOfBedIfItsEmergency(0-24;1),153:GoHomeAndGoToBed(23-8;1),38:StandAtGuardNodeHomebuilding(0-24;1),58:JobMedic(0-24;1),15:ProtectAllies(0-24;1)
+ ROLE Squad2 208:GetOutOfBedIfItsEmergency(0-24;1),153:GoHomeAndGoToBed(23-8;1),38:StandAtGuardNodeHomebuilding(0-24;1),58:JobMedic(0-24;1),15:ProtectAllies(0-24;1)
+ ROLE Leader 208:GetOutOfBedIfItsEmergency(0-24;1),153:GoHomeAndGoToBed(23-8;1),20:StandAtShopkeeperNode(0-24;1),143:ProtectOwnSquad(0-24;1),58:JobMedic(0-24;1)
+ ROLE Slave 172:SlaveGetInMyMastersCage(0-24;1)
+RESIDENT 5217-gamedata.base Work Camp Gate Guard count 3/2 shop=False slaves= prisoners=
+ CHARACTER Squad 54544-rebirth.mod Slaver Heavy Guard class=2 slave=0
+ ROLE Squad 168:CarryWoundedSlaves(0-24;1),167:CaptureNewSlaves(0-24;1,25),184:PutLootInStorage(0-24;1),112:FindCageAndPutIn(0-24;0,5),137:DeadGuysGoInThePot(0-24;1),38:StandAtGuardNodeHomebuilding(0-24;0,75),144:TerritorialAggressionButDontLeaveHome(0-24;0,5),58:JobMedic(0-24;1),15:ProtectAllies(0-24;1),34:AttackTroubleMakers(0-24;1),157:StandAtGuardNodeHometownOutside(0-24;0,25),209:InvestigateAlarms(0-24;0,099999994)
+ ROLE Squad2 168:CarryWoundedSlaves(0-24;1),167:CaptureNewSlaves(0-24;1,25),184:PutLootInStorage(0-24;1),112:FindCageAndPutIn(0-24;0,5),137:DeadGuysGoInThePot(0-24;1),38:StandAtGuardNodeHomebuilding(0-24;0,75),144:TerritorialAggressionButDontLeaveHome(0-24;0,5),58:JobMedic(0-24;1),15:ProtectAllies(0-24;1),34:AttackTroubleMakers(0-24;1),157:StandAtGuardNodeHometownOutside(0-24;0,25),209:InvestigateAlarms(0-24;0,099999994)
+ ROLE Leader 168:CarryWoundedSlaves(0-24;1),167:CaptureNewSlaves(0-24;1,25),184:PutLootInStorage(0-24;1),112:FindCageAndPutIn(0-24;0,5),137:DeadGuysGoInThePot(0-24;1),180:ManTheGate(0-24;1),144:TerritorialAggressionButDontLeaveHome(0-24;1),15:ProtectAllies(0-24;1),34:AttackTroubleMakers(0-24;1)
+ ROLE Slave 172:SlaveGetInMyMastersCage(0-24;1)
+RESIDENT 54541-rebirth.mod Slaver Barracks count 1/2 shop=False slaves= prisoners=
+ CHARACTER Leader 5249-gamedata.base Slaver Guard class=2 slave=0
+ ROLE Squad 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),38:StandAtGuardNodeHomebuilding(0-100;1),143:ProtectOwnSquad(0-100;1),210:InvestigateAlarmsAlliesOnly(0-24;0,099999994),222:ManATurretOnBuilding(0-24;1),58:JobMedic(0-24;1),34:AttackTroubleMakers(0-24;1)
+ ROLE Squad2 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),38:StandAtGuardNodeHomebuilding(0-100;1),143:ProtectOwnSquad(0-100;1),210:InvestigateAlarmsAlliesOnly(0-24;0,099999994),222:ManATurretOnBuilding(0-24;1),58:JobMedic(0-24;1),34:AttackTroubleMakers(0-24;1)
+ ROLE Leader 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),20:StandAtShopkeeperNode(0-100;1),143:ProtectOwnSquad(0-100;1),86:OpenUpShopDoors(0-100;1),58:JobMedic(0-24;1)
+RESIDENT 1533498-__world reactions Slavers.mod noble slave boss/ grand count 1/3 shop=False slaves= prisoners=
+ CHARACTER Leader 1533499-__world reactions Slavers.mod Slave Master Grande class=5 slave=0
+ CHARACTER Squad 51743-Dialogue.mod Empire noble guard hooded class=2 slave=0
+ CHARACTER Squad2 2160-gamedata.base Samurai Heavy class=2 slave=0
+ ROLE Squad 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),45:Bodyguard(0-24;1),141:FollowSquadleader(8-23;1),208:GetOutOfBedIfItsEmergency(23-8;1),239:GoHomeAndGoToBedSecure(23-8;1),143:ProtectOwnSquad(0-24;1),58:JobMedic(0-24;1),144:TerritorialAggressionButDontLeaveHome(0-24;1)
+ ROLE Squad2 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),38:StandAtGuardNodeHomebuilding(0-24;1),16:AttackEnemies(0-24;1),58:JobMedic(0-24;1)
+ ROLE Leader 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),208:GetOutOfBedIfItsEmergency(0-24;1),239:GoHomeAndGoToBedSecure(23-8;1),43:StayInHome(14-23;1),143:ProtectOwnSquad(0-24;1)
+BAR 56039-Dialogue.mod Headshot count 1/100 shop=False slaves= prisoners=
+ CHARACTER Squad 53598-Dialogue.mod Headshot class=9 slave=0
+ ROLE Squad 143:ProtectOwnSquad(0-24;1),36:PatrolTown(0-24;0,03),214:RelaxInTownPackage(0-24;1),58:JobMedic(0-24;1),118:Shopping(0-24;0,5)
+ ROLE Squad2 143:ProtectOwnSquad(0-24;1),36:PatrolTown(0-24;0,03),214:RelaxInTownPackage(0-24;1),58:JobMedic(0-24;1),118:Shopping(0-24;0,5)
+ ROLE Leader 143:ProtectOwnSquad(0-24;1),36:PatrolTown(0-24;0,03),214:RelaxInTownPackage(0-24;1),58:JobMedic(0-24;1),118:Shopping(0-24;0,5)
+ ROLE Slave 171:FollowSlavemaster(0-24;1)
+BAR 55043-Dialogue.mod Recruits list Slaver town count 4/60 shop=False slaves= prisoners=
+ CHARACTER Squad 55089-Dialogue.mod Slave Hunter Patron class=9 slave=0
+ CHARACTER ChooseFrom 41237-Dialogue.mod Sword for hire 10 (Empire) class=9 slave=0
+ CHARACTER ChooseFrom 41370-Dialogue.mod hire engineer wall man class=9 slave=0
+ CHARACTER ChooseFrom 1370-gamedata.base Sword for hire class=9 slave=0
+ CHARACTER ChooseFrom 1777-gamedata.base hire engineer class=9 slave=0
+ CHARACTER ChooseFrom 1775-gamedata.base hire medic class=9 slave=0
+ CHARACTER ChooseFrom 52681-Dialogue.mod hire cook class=9 slave=0
+ CHARACTER ChooseFrom 53389-Dialogue.mod hire farmer class=9 slave=0
+ CHARACTER ChooseFrom 53600-Dialogue.mod hire gunner class=9 slave=0
+ CHARACTER ChooseFrom 58089-Dialogue.mod Sword for hire 2 class=9 slave=0
+ ROLE Squad 143:ProtectOwnSquad(0-24;1),36:PatrolTown(0-24;0,03),214:RelaxInTownPackage(0-24;1),58:JobMedic(0-24;1),118:Shopping(0-24;0,5)
+ ROLE Squad2 143:ProtectOwnSquad(0-24;1),36:PatrolTown(0-24;0,03),214:RelaxInTownPackage(0-24;1),58:JobMedic(0-24;1),118:Shopping(0-24;0,5)
+ ROLE Leader 143:ProtectOwnSquad(0-24;1),36:PatrolTown(0-24;0,03),214:RelaxInTownPackage(0-24;1),58:JobMedic(0-24;1),118:Shopping(0-24;0,5)
+ ROLE Slave 171:FollowSlavemaster(0-24;1)
+BAR 51801-Dialogue.mod Ray empire pro-slave count 1/100 shop=True slaves=51799-Dialogue.mod prisoners=
+ CHARACTER Leader 51798-Dialogue.mod Bar fly class=0 slave=0
+ ROLE Squad 143:ProtectOwnSquad(0-24;1),36:PatrolTown(0-24;0,03),214:RelaxInTownPackage(0-24;1),58:JobMedic(0-24;1),118:Shopping(0-24;0,5)
+ ROLE Squad2 143:ProtectOwnSquad(0-24;1),36:PatrolTown(0-24;0,03),214:RelaxInTownPackage(0-24;1),58:JobMedic(0-24;1),118:Shopping(0-24;0,5)
+ ROLE Leader 143:ProtectOwnSquad(0-24;1),36:PatrolTown(0-24;0,03),214:RelaxInTownPackage(0-24;1),58:JobMedic(0-24;1),118:Shopping(0-24;0,5)
+ ROLE Slave 171:FollowSlavemaster(0-24;1)
+BAR 55058-Dialogue.mod Garret count 1/100 shop=False slaves=55059-Dialogue.mod prisoners=
+ CHARACTER Leader 55057-Dialogue.mod Garret class=9 slave=0
+ CHARACTER Squad 465-gamedata.base Citizen class=4 slave=0
+ CHARACTER Squad2 465-gamedata.base Citizen class=4 slave=0
+ ROLE Squad 143:ProtectOwnSquad(0-24;1),36:PatrolTown(0-24;0,03),214:RelaxInTownPackage(0-24;1),58:JobMedic(0-24;1),118:Shopping(0-24;0,5)
+ ROLE Squad2 143:ProtectOwnSquad(0-24;1),36:PatrolTown(0-24;0,03),214:RelaxInTownPackage(0-24;1),58:JobMedic(0-24;1),118:Shopping(0-24;0,5)
+ ROLE Leader 143:ProtectOwnSquad(0-24;1),36:PatrolTown(0-24;0,03),214:RelaxInTownPackage(0-24;1),58:JobMedic(0-24;1),118:Shopping(0-24;0,5)
+ ROLE Slave 171:FollowSlavemaster(0-24;1)
+TOWN Holy Farm 18024-Newwworld.mod 1083-gamedata.base
+RESIDENT 40543-rebirth.mod holy materials storage (small shack) count 2/0 shop=False slaves= prisoners=
+ CHARACTER Leader 18880-rebirth.mod Holy Sentinel class=2 slave=0
+ ROLE Squad 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),38:StandAtGuardNodeHomebuilding(0-24;1),143:ProtectOwnSquad(0-24;1),144:TerritorialAggressionButDontLeaveHome(0-24;1),42:NotBeUnarmed(0-24;1),158:ShooStrangersOutOfMyBuilding(0-24;1),184:PutLootInStorage(0-24;1),177:LootTheDead(0-24;1),112:FindCageAndPutIn(0-24;2),86:OpenUpShopDoors(8-22;1),197:LockAllMyDoorsFromOutside(23-7;1)
+ ROLE Squad2 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),38:StandAtGuardNodeHomebuilding(0-24;1),143:ProtectOwnSquad(0-24;1),144:TerritorialAggressionButDontLeaveHome(0-24;1),42:NotBeUnarmed(0-24;1),158:ShooStrangersOutOfMyBuilding(0-24;1),184:PutLootInStorage(0-24;1),177:LootTheDead(0-24;1),112:FindCageAndPutIn(0-24;2),86:OpenUpShopDoors(8-22;1),197:LockAllMyDoorsFromOutside(23-7;1)
+ ROLE Leader 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),38:StandAtGuardNodeHomebuilding(0-24;1),143:ProtectOwnSquad(0-24;1),144:TerritorialAggressionButDontLeaveHome(0-24;1),42:NotBeUnarmed(0-24;1),158:ShooStrangersOutOfMyBuilding(0-24;1),184:PutLootInStorage(0-24;1),177:LootTheDead(0-24;1),112:FindCageAndPutIn(0-24;2),86:OpenUpShopDoors(8-22;1),197:LockAllMyDoorsFromOutside(23-7;1)
+ ROLE Slave 172:SlaveGetInMyMastersCage(0-24;1)
+RESIDENT 43928-rebirth.mod farm village barracks count 1/2 shop=False slaves= prisoners=
+ CHARACTER Squad 43929-rebirth.mod Holy Farmer class=4 slave=0
+ ROLE Squad 153:GoHomeAndGoToBed(22-10;1),208:GetOutOfBedIfItsEmergency(0-24;1),190:AutoLabouringMinesPretend(0-24;0,5),143:ProtectOwnSquad(0-24;1),189:AutoLabouringMines(0-24;1),43:StayInHome(0-24;0,25),36:PatrolTown(0-24;0,099999994)
+ ROLE Squad2 153:GoHomeAndGoToBed(10-22;1),208:GetOutOfBedIfItsEmergency(0-24;1),190:AutoLabouringMinesPretend(0-24;0,5),143:ProtectOwnSquad(0-24;1),189:AutoLabouringMines(0-24;1),43:StayInHome(0-24;0,25),36:PatrolTown(0-24;0,099999994)
+ ROLE Leader 153:GoHomeAndGoToBed(23-8;1),208:GetOutOfBedIfItsEmergency(0-24;1),190:AutoLabouringMinesPretend(0-24;0,5),143:ProtectOwnSquad(0-24;1),189:AutoLabouringMines(0-24;1),43:StayInHome(0-24;0,25),36:PatrolTown(0-24;0,099999994)
+RESIDENT 43930-rebirth.mod farm village residential count 1/1 shop=False slaves= prisoners=
+ CHARACTER Squad 43929-rebirth.mod Holy Farmer class=4 slave=0
+ ROLE Squad 153:GoHomeAndGoToBed(22-10;1),208:GetOutOfBedIfItsEmergency(0-24;1),190:AutoLabouringMinesPretend(0-24;0,5),143:ProtectOwnSquad(0-24;1),189:AutoLabouringMines(0-24;1),43:StayInHome(0-24;0,25),36:PatrolTown(0-24;0,099999994)
+ ROLE Squad2 153:GoHomeAndGoToBed(10-22;1),208:GetOutOfBedIfItsEmergency(0-24;1),190:AutoLabouringMinesPretend(0-24;0,5),143:ProtectOwnSquad(0-24;1),189:AutoLabouringMines(0-24;1),43:StayInHome(0-24;0,25),36:PatrolTown(0-24;0,099999994)
+ ROLE Leader 153:GoHomeAndGoToBed(23-8;1),208:GetOutOfBedIfItsEmergency(0-24;1),190:AutoLabouringMinesPretend(0-24;0,5),143:ProtectOwnSquad(0-24;1),189:AutoLabouringMines(0-24;1),43:StayInHome(0-24;0,25),36:PatrolTown(0-24;0,099999994)
+RESIDENT 43931-rebirth.mod farm village residential leader count 1/1 shop=True slaves= prisoners=
+ CHARACTER Leader 43934-rebirth.mod Holy Farm Leader class=4 slave=0
+ CHARACTER Squad 43929-rebirth.mod Holy Farmer class=4 slave=0
+ CHARACTER Squad 43933-rebirth.mod Holy Farmer Wife class=4 slave=0
+ ROLE Squad 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),155:LockAllMyDoors(22-6;1),208:GetOutOfBedIfItsEmergency(0-24;1),239:GoHomeAndGoToBedSecure(21-7;1),86:OpenUpShopDoors(7-20;1),43:StayInHome(0-24;1),143:ProtectOwnSquad(0-24;1),144:TerritorialAggressionButDontLeaveHome(0-24;1)
+ ROLE Squad2 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),155:LockAllMyDoors(22-6;1),208:GetOutOfBedIfItsEmergency(0-24;1),239:GoHomeAndGoToBedSecure(21-7;1),86:OpenUpShopDoors(7-20;1),43:StayInHome(0-24;1),143:ProtectOwnSquad(0-24;1),144:TerritorialAggressionButDontLeaveHome(0-24;1)
+ ROLE Leader 223:PickupIntruders(0-24;1),224:TakeIntruderOutside(0-24;1),283:ShooStrangersOutOfMyBuildingIfPrivate(0-24;1),155:LockAllMyDoors(22-6;1),208:GetOutOfBedIfItsEmergency(0-24;1),239:GoHomeAndGoToBedSecure(21-7;1),86:OpenUpShopDoors(7-20;1),20:StandAtShopkeeperNode(0-24;1),143:ProtectOwnSquad(0-24;1)
+RESIDENT 50990-rebirth.mod Farm Storage count 1/0 shop=False slaves= prisoners=
+BAR 43935-rebirth.mod holy farm bulls count 1/100 shop=False slaves= prisoners=
+ ROLE Squad 36:PatrolTown(0-24;1),32:SelfPreservation(0-24;1),175:SleepOnFloor(0-24;1)
+ ROLE Squad2 36:PatrolTown(0-24;1),32:SelfPreservation(0-24;1),175:SleepOnFloor(0-24;1)
+ ROLE Leader 36:PatrolTown(0-24;1),32:SelfPreservation(0-24;1),175:SleepOnFloor(0-24;1)
+BAR 43950-rebirth.mod holy farm dogs count 1/100 shop=False slaves= prisoners=
+ ROLE Squad 36:PatrolTown(0-24;1),32:SelfPreservation(0-24;1),175:SleepOnFloor(0-24;1)
+ ROLE Squad2 36:PatrolTown(0-24;1),32:SelfPreservation(0-24;1),175:SleepOnFloor(0-24;1)
+ ROLE Leader 36:PatrolTown(0-24;1),32:SelfPreservation(0-24;1),175:SleepOnFloor(0-24;1)
+Native decoder issues=0
