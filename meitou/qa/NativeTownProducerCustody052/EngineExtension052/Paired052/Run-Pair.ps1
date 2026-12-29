@@ -63,6 +63,9 @@ Hash (Join-Path $sourceGame 'kenshi_x64.exe') $fp.steamExecutable
 Hash (Join-Path $sourceClient 'MeitouClient.exe') $fp.testClient
 Hash (Join-Path $sourceClient 'Meitou.Simulation.dll') $baseline
 if($VerifyOnly){"VERIFIED exact pair packet; no stage, lease or client: $packet";return}
+if($pin.simulation -ceq '7DAC9F92721C974863A9267E430BFF2E72B9336F6DA1A04C7887139191FBC106'){
+    throw 'The archived smoke build does not carry the late control / walk markers and may never be launched.'
+}
 . (Join-Path $PSScriptRoot '..\..\..\Shared052\DLabSlot.ps1')
 function Stage([string]$arm){
     if($arm -cnotin @('control','active')){throw 'Wrong phase.'}
