@@ -98,13 +98,16 @@ function Stage([string]$arm){
 function Listen {@(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)}
 function Ask([ValidatePattern('^(speed 0|step 1|step 150|observe --radius 1800|quit)$')][string]$cmd){
     $id="paired-"+(++$script:seq);$script:writer.WriteLine("$id $cmd")
-    do {
+    for($i=0;$i -lt 256;$i++){
         $line=$script:reader.ReadLine()
         if([string]::IsNullOrEmpty($line)){throw "No owned native reply: $cmd"}
-        $script:journal.WriteLine($line);$item=$line|ConvertFrom-Json
-    }until($item.id -ceq $id)
-    if(!$item.ok){throw "Owned native command refused: $cmd"}
-    $item.data
+        $script:journal.WriteLine($line);$item=$line|ConvertFrom-Json -AsHashtable
+        if($item.Contains('event') -and !$item.Contains('id') -and $item.event -is [string] -and $item.seq -is [long]){continue}
+        if(!$item.Contains('id') -or $item.id -cne $id){throw 'Unexpected native reply id.'}
+        if(!$item.Contains('ok') -or $item.ok -isnot [bool] -or !$item.ok -or !$item.Contains('data')){throw "Owned native command refused: $cmd"}
+        return $item.data
+    }
+    throw "Too many native events without matching reply: $cmd"
 }
 function Has([string]$p){[bool](Select-String -LiteralPath $script:log -Pattern $p -Quiet)}
 function Start-Arm($arm){
