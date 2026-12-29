@@ -127,6 +127,20 @@ public sealed class Observer:IMod
         catch(Exception ex) when(ex is IOException or ArgumentException or UnauthorizedAccessException)
         {ctx.LogError("WAREHOUSE052 refused isolation: "+ex.GetType().Name);}
     }
+    // Offline canary uses the real stock World.RunTick and the same production scheduling entry;
+    // no native scene, actor, item, registration or game executable is introduced.
+    public static bool VerifyEntranceDispatch()
+    {
+        var markers=new List<string>();
+        var watch=new Watch(markers.Add,false);
+        using var w=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0),[watch]);
+        w.TellReady(false);
+        w.RunTick(publish:false,views:false);
+        return markers.Count(x=>x.StartsWith("WAREHOUSE052 ARMED ",StringComparison.Ordinal))==1&&
+            markers.Count(x=>x.StartsWith("WAREHOUSE052 ENTRANCE ",StringComparison.Ordinal))==1&&
+            markers.Any(x=>x.Contains("\"population\":false",StringComparison.Ordinal))&&
+            markers.All(x=>!x.StartsWith("WAREHOUSE052 REGISTER ",StringComparison.Ordinal))&&w.Machines.Version==0;
+    }
     sealed class Watch(Action<string> log,bool register):ITickSystem,IWorldReady
     {
         bool enabled,done,didRegister;
@@ -140,10 +154,12 @@ public sealed class Observer:IMod
             enabled=!fromSave&&string.IsNullOrEmpty(w.Start.SaveFolder)&&w.Settings.Server is null&&w.Players.Seats.Count==1;
             start=w.Tick;
             if(enabled)Note("ARMED",new{w.Tick,town=Town,owner=Owner,donor=Donor,target=Target,storage=Store,registerOnly=register});
+            else Note("READY_REFUSED",new{w.Tick,fromSave,hasSaveFolder=!string.IsNullOrEmpty(w.Start.SaveFolder),server=w.Settings.Server is not null,seats=w.Players.Seats.Count});
         }
         public void SlowWorld(World w)
         {
             if(!enabled||done)return;
+            Entrance(w);
             if(w.Tick-start>1800){End(w,"no-qualified-native-warehouse");return;}
             if(w.SystemOf<PopulationSystem>()?.Data is not {} p||
                w.SystemOf<ProductionSystem>() is not {} production||w.SystemOf<AiSystem>() is not {} ai||
@@ -240,7 +256,7 @@ public sealed class Observer:IMod
                 var pos=exact?.Position;
                 var z=pos.HasValue?WorldLayout.ZoneOf(pos.Value.X,pos.Value.Z):default;
                 return new{key,count=matches.Length,record=exact?.BuildingId,declaredOwner=exact?.OwnerFactionId,
-                    levelOwner=exact is null||p is null?(int?)null:p.LevelOwnerOf(exact,owner),
+                    levelOwner=exact is null||p is null||owner<0?(int?)null:p.LevelOwnerOf(exact,owner),
                     shop=exact?.IsShop,house=exact?.CanHouse,interior=exact?.HasInterior,
                     destroyed=exact is null?(bool?)null:w.Fixtures.IsDestroyed(exact),
                     active=pos.HasValue&&w.ActiveZones?.Contains(z)==true,loaded=pos.HasValue&&w.LoadedZones?.Contains(z)==true,
