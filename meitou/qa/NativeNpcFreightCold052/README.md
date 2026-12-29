@@ -90,3 +90,13 @@ both share a 240-second monotonic orchestration budget. Each protocol read is
 also independently bounded by its socket timeout. No auto retry. RESTORE
 exposes native Saved/Stored/Loaded registries and mesh flags; an absent native
 record at the acceptance cap is not death or proof of permanent disappearance.
+
+One-time exact same-profile replay: -UseExactNativeCache with -PrepareOnly
+only reads and verifies the 041232014 native input, prior result and logs;
+with -LaunchApproved it uses the shared D lease and creates exactly one
+separate NpcFreightCold052-CacheReplay-041232014 receipt directory. No cache
+or save is copied on this path. Original evidence and both native nav-file
+hashes must match before and after clean completion. Abort instead of
+substituting any profile or retrying. The engine may update its own other
+cache files when actually run. Only live native readiness/query gates can
+produce route-plan acceptance; a verified file/hash never grants it.

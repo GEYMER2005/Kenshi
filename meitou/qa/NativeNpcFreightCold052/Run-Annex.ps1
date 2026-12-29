@@ -1,4 +1,4 @@
-param([switch]$PrepareOnly,[switch]$LaunchApproved,[ValidateRange(35000,49000)][int]$Port=38460)
+param([switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$UseExactNativeCache,[ValidateRange(35000,49000)][int]$Port=38460)
 $ErrorActionPreference='Stop'
 if($PrepareOnly -eq $LaunchApproved){throw 'Use either PrepareOnly or LaunchApproved.'}
 $lab='D:\Kenshi-LEB-Test';$sourceGame=Join-Path $lab 'game';$sourceClient=Join-Path $lab 'client\0.52.0'
@@ -77,11 +77,12 @@ function Start-Stage($stage){
     Assert-LEB052DLabIdle $dLabLease
     if(@(Listen).Count){throw "D QA loopback port $Port already in use."}
     $script:current=$stage
-    $env:KENSHI_PATH=$stage.Game;$env:MEITOU_DATA_DIR=$stage.Profile;$env:MEITOU_LOG_NAME="npc-freight-$($stage.Name).log"
+    $env:KENSHI_PATH=$stage.Game;$env:MEITOU_DATA_DIR=$stage.Profile;$env:MEITOU_LOG_NAME=if($stage.Cached){"npc-freight-annex-cache-receipt.log"}else{"npc-freight-$($stage.Name).log"}
     $env:LEB052_NPC_COLD_OPT='EXACT-QA-NPC-RUM-TWO-READ-ONLY'
     $env:LEB052_NPC_COLD_PHASE=$stage.Name
-    $script:out=Join-Path $stage.Run 'stdout.txt';$err=Join-Path $stage.Run 'stderr.txt'
-    $script:responses=Join-Path $stage.Run 'control.jsonl'
+    $output=if($stage.Receipt){$stage.Receipt}else{$stage.Run}
+    $script:out=Join-Path $output 'stdout.txt';$err=Join-Path $output 'stderr.txt'
+    $script:responses=Join-Path $output 'control.jsonl'
     $args=@('--no-gpu','--action-log','off','--control-port',"$Port",
         '--mods-cfg',('"{0}"' -f $stage.Config),'--quit-after','1800','--load',('"{0}"' -f $stage.Slot))
     $script:owned=Start-Process -FilePath $stage.Exe -WorkingDirectory $stage.Profile -ArgumentList $args -WindowStyle Hidden -RedirectStandardOutput $script:out -RedirectStandardError $err -PassThru
@@ -177,6 +178,50 @@ function Wait-Annex {
     }
     return @{Status=if($ready){'native-route-wall-timeout'}else{'native-readiness-wall-timeout'};Terminal=$terminal}
 }
+function Verify-SameProfile($s){
+    $null=LabPath $s.Run;$null=LabPath $s.Game;$null=LabPath $s.Profile;$null=LabPath $s.Client
+    foreach($asset in 'data','locale'){
+        $link=Get-Item -LiteralPath (Join-Path $s.Game $asset) -Force
+        if($link.LinkType -cne 'Junction' -or
+           (Plain $link.ResolveLinkTarget($false).FullName).FullName -cne (Join-Path $sourceGame $asset)){
+            throw 'Exact original D asset junction required.'
+        }
+    }
+    GameHash (Join-Path $s.Game 'kenshi_x64.exe') $fp.steamExecutable
+    GameHash $s.Exe $fp.testClient
+    if([string]::Join("`n",(Get-Content -LiteralPath $s.Config)) -cne "LEBAuthoredDepot052QA.mod`nLEBNpcFreightCold052QA.mod"){
+        throw 'Same exact original mod selection required.'
+    }
+    Pin-Package (Join-Path $s.Game mods)
+    $children=@(Get-ChildItem -LiteralPath (LabPath (Join-Path $s.Profile save)) -Force)
+    if($children.Count -ne 1 -or $children[0].FullName -cne $s.Slot -or !(Same $seed (Tree $s.Slot -Hashes))){
+        throw 'Exact sole previously verified copied native slot required.'
+    }
+    foreach($f in $cachePins.Keys){GameHash (LabPath (Join-Path $s.Run $f)) $cachePins[$f]}
+    $proof=Get-Content -LiteralPath (Join-Path $s.Run RESULT.json) -Raw|ConvertFrom-Json
+    if($proof.cleanNativeExit -ne $true -or $proof.unchangedArchiveAndClone -ne $true -or
+       $proof.quickSha256 -cne $seed.Quick -or $proof.treeSha256 -cne $aggregate -or
+       $proof.status -cne 'native-negative' -or $proof.terminal -notmatch 'native readiness not reached within paced tick budget'){
+        throw 'Exact negative clean prior result required.'
+    }
+}
+function Exact-NativeCacheStage {
+    $run='D:\Kenshi-LEB-Test\NpcFreightCold052-Run-20261229-041232014-annex'
+    $receipt=Join-Path $lab 'NpcFreightCold052-CacheReplay-041232014'
+    if(Test-Path -LiteralPath $receipt){throw 'Exact cache replay has already been attempted; no retry.'}
+    $profile=Join-Path $run profile;$client=Join-Path $run client
+    $s=[pscustomobject]@{
+        Run=$run;Receipt=$receipt;Cached=$true;Name='annex';Game=(Join-Path $run game)
+        Profile=$profile;Client=$client;Exe=(Join-Path $client MeitouClient.exe);Config=(Join-Path $run annex.mods.cfg)
+        Slot=(Join-Path $profile 'save\Bridge-QA-Freight052')
+    }
+    Verify-SameProfile $s
+    if(!$PrepareOnly){
+        if(!$LaunchApproved -or !$dLabLease){throw 'No authorized D lease for exact cached restart.'}
+        $null=New-Item -ItemType Directory -Path $receipt
+    }
+    $s
+}
 function Pin-Package([string]$root){
     $files=@(Get-ChildItem -LiteralPath $root -Recurse -File -Force)
     if($files.Count -ne $packageHashes.Count){throw 'Unexpected annex package file count'}
@@ -211,6 +256,15 @@ $tree=[string[]]@(Get-ChildItem -LiteralPath $archive -Recurse -File -Force|ForE
 $aggregate=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf.GetBytes([string]::Join([string][char]10,$tree))))
 if($tree.Count -ne 45 -or $seed.Quick -cne '6F8B9E106DA372524DC5C37CB2FAD5A7ACE7D8B64C3B98088944AAFD0B648DB3' -or
    $aggregate -cne '6E15B87B15C9A9A5DF739A797EB2B43B00CC5983204FE1CA1789168ADCB8E736'){throw 'Exact isolated native freight archive changed'}
+$cachePins=@{
+ 'RESULT.json'='81394B1207D6012216B3A5F46AEE80C26C0DCA8FCA448D750E6763B65BE98FD7'
+ 'stdout.txt'='0B742404B2BAA283D98653B73178D3CB6CC79C3F5CC9C255ADE805A2E37E8C48'
+ 'stderr.txt'='2E650ED52390AC2AA9613C2008D47CD1D5ACC1A2726E26A4459108B179E6EF8B'
+ 'control.jsonl'='21D1FCEA05C105D77F4F6637741CD3E7FF354CC63208392215305861875550D9'
+ 'annex.mods.cfg'='C60E2917613BE45A8BA6FA28C2272DBD02A0BB1B52BEDACC0F8595369FB82E1D'
+ 'profile\navmesh\zone.44.11.nav'='81FAE50D7E9351F01363909C33AAA42914E7C9139401CFB7D39CDE1190B53B6E'
+ 'profile\navmesh\zone.43.11.nav'='B47972972FDAC0F35973793EE594CCC04B2FC6A7C19C5DA1F9852134089434D4'
+}
 $old=@{};foreach($k in 'LEB052_NPC_COLD_PHASE','LEB052_NPC_COLD_OPT','KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME'){$old[$k]=[Environment]::GetEnvironmentVariable($k)}
 $dLabLease=$null;$stage=$null;$clean=$false;$status='not-started';$terminal=$null
 try{
@@ -218,10 +272,16 @@ try{
         . (Join-Path (Split-Path -Parent $PSScriptRoot) 'Shared052\DLabSlot.ps1')
         $dLabLease=Enter-LEB052DLabSlot $lab;Assert-LEB052DLabIdle $dLabLease
     }
-    $stage=Stage 'annex' 'Bridge-QA-Freight052'
-    CopyTree $archive $stage.Slot
-    if(!(Same $seed (Tree $stage.Slot -Hashes))){throw 'Annex copy differs from immutable archive'}
-    if($PrepareOnly){"PREPARED exact combined annex copy; no child or shared lease: $($stage.Run)";return}
+    if($UseExactNativeCache){
+        $stage=Exact-NativeCacheStage
+        if($PrepareOnly){"VERIFIED exact same-profile native cache; no profile or receipt writes, child or lease: $($stage.Run)";return}
+    }else{
+        $stage=Stage 'annex' 'Bridge-QA-Freight052'
+        CopyTree $archive $stage.Slot
+        if(!(Same $seed (Tree $stage.Slot -Hashes))){throw 'Annex copy differs from immutable archive'}
+        if($PrepareOnly){"PREPARED exact combined annex copy; no child or shared lease: $($stage.Run)";return}
+    }
+    $receipt=if($stage.Receipt){$stage.Receipt}else{$stage.Run}
     $lim=[long]0
     $allowed=[long][Diagnostics.Process]::GetCurrentProcess().ProcessorAffinity
     for($i=0;$i -lt 63 -and [System.Numerics.BitOperations]::PopCount([ulong]$lim) -lt 2;$i++){
@@ -237,16 +297,17 @@ try{
     Clean-Exit
     $clean=$true
     if(!(Same $seed (Tree $archive -Hashes)) -or !(Same $seed (Tree $stage.Slot -Hashes))){throw 'Native original or clone changed'}
+    if($UseExactNativeCache){Verify-SameProfile $stage}
     $last=Log 'NPC_ANNEX052_GATE '
     @{status=$status;terminal=if($terminal){$terminal.Line}else{$null};lastGate=if($last){$last.Line}else{$null};
       cleanNativeExit=$clean;quickSha256=$seed.Quick;treeSha256=$aggregate;
-      unchangedArchiveAndClone=$true;readOnly=$true;walked=$false;custodyAuthorized=$false}|
-        ConvertTo-Json|Set-Content -LiteralPath (Join-Path $stage.Run 'RESULT.json') -Encoding utf8NoBOM
+      unchangedArchiveAndClone=$true;cachedRestart=[bool]$UseExactNativeCache;readOnly=$true;walked=$false;custodyAuthorized=$false}|
+        ConvertTo-Json|Set-Content -LiteralPath (Join-Path $receipt 'RESULT.json') -Encoding utf8NoBOM
     "ANNEX $status clean=$clean quick=$($seed.Quick) $($stage.Run)"
 }catch{
     if(!$PrepareOnly -and $stage){
         @{status=$status;error=$_.Exception.Message;cleanNativeExit=$clean;quickSha256=$seed.Quick;treeSha256=$aggregate;readOnly=$true}|
-            ConvertTo-Json|Set-Content -LiteralPath (Join-Path $stage.Run 'RESULT.json') -Encoding utf8NoBOM
+            ConvertTo-Json|Set-Content -LiteralPath (Join-Path $receipt 'RESULT.json') -Encoding utf8NoBOM
     }
     throw
 }finally{

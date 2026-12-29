@@ -19,6 +19,9 @@ function Log([string]$p){if($script:mode -eq 'badmod' -and $p -match 'enabled, 2
 function Start-Process {
     param($FilePath,$WorkingDirectory,$ArgumentList,$WindowStyle,$RedirectStandardOutput,$RedirectStandardError,[switch]$PassThru)
     $script:starts++;$script:startedNow=$true
+    if($stage.Receipt -and ($RedirectStandardOutput -cne (Join-Path $stage.Receipt 'stdout.txt') -or
+       $RedirectStandardError -cne (Join-Path $stage.Receipt 'stderr.txt') -or
+       $WorkingDirectory -cne $stage.Profile -or $env:MEITOU_LOG_NAME -cne 'npc-freight-annex-cache-receipt.log')){throw 'Cached branch could overwrite original logs'}
     if($FilePath -cne 'NEVER.exe' -or ($ArgumentList -contains '--new-game') -or
        $ArgumentList[[Array]::IndexOf($ArgumentList,'--load')+1] -cne '"D:\dummy\save"' -or
        $env:LEB052_NPC_COLD_PHASE -cne $stage.Name -or
@@ -78,3 +81,32 @@ foreach($bad in @($manifest.Replace(':11',':"11"'),$manifest.Replace('"apiVersio
     if(!$refused){throw 'Runner accepted wrong preflight API contract'}
 }
 'PASS: exact real package API 11 preflight and numeric-string/absent/wrong-entry controls'
+
+$stage|Add-Member -NotePropertyName Receipt -NotePropertyValue 'D:\dummy-cache-receipt'
+$stage|Add-Member -NotePropertyName Cached -NotePropertyValue $true
+$script:startedNow=$false;$script:mode='good'
+Start-Stage $stage
+if($script:connected -ne 2 -or $script:responses -cne 'D:\dummy-cache-receipt\control.jsonl'){throw 'Exact same-profile replay receipt isolation failed'}
+$exact=$a.Find({param($n)$n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Exact-NativeCacheStage'},$true)
+. ([scriptblock]::Create($exact.Extent.Text))
+$lab='D:\dummy-lab';$script:receiptExists=$false;$script:mkdir=0;$script:proofs=0
+function Test-Path {return $script:receiptExists}
+function Verify-SameProfile($s){
+    $script:proofs++
+    if($s.Run -cne 'D:\Kenshi-LEB-Test\NpcFreightCold052-Run-20261229-041232014-annex' -or
+       $s.Slot -cne (Join-Path $s.Profile 'save\Bridge-QA-Freight052')){throw 'wrong exact cache fixture'}
+}
+function New-Item {
+    param($ItemType,$Path)
+    if($Path -cne 'D:\dummy-lab\NpcFreightCold052-CacheReplay-041232014' -or $ItemType -cne 'Directory'){throw 'wrong mocked receipt creation'}
+    $script:mkdir++;$script:receiptExists=$true
+}
+$PrepareOnly=$true;$null=Exact-NativeCacheStage
+if($script:mkdir -ne 0 -or $script:proofs -ne 1){throw 'cache prepare wrote receipt or skipped proof'}
+$PrepareOnly=$false
+$dLabLease=$null
+try{$null=Exact-NativeCacheStage;throw 'Accepted missing D lease'}catch{if($_.Exception.Message -notlike 'No authorized D lease*'){throw}}
+$dLabLease='offline-only'; $null=Exact-NativeCacheStage
+if($script:mkdir -ne 1 -or $script:proofs -ne 3){throw 'wrong single live receipt call count'}
+try{$null=Exact-NativeCacheStage;throw 'Accepted repeat attempt'}catch{if($_.Exception.Message -notlike '*already been attempted*'){throw}}
+'PASS: exact cached same-profile dry no writes, absent lease refused, single receipt and original boot logs isolated'
