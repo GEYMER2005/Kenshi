@@ -81,6 +81,14 @@ public sealed class CityPorterLedger
         {row=found;return true;}
         row=null!;return false;
     }
+    // Native engine calls Start before installing the held duty. This gate alone
+    // is not acceptance; caller must fence its slot while awaiting the real hold.
+    public bool CanBeginNativeStart(Offer offer,Actor actor,Discovery.Pair current,long now)
+    {
+        return Advance(now)&&Find(offer,out var row)&&row.State==Phase.Offered&&now>=offer.Issued&&
+            Eligible(actor,row.Permit,now)&&actor.Generation==offer.Generation&&Freeze(current,now) is {} fresh&&
+            Discovery.SameCut(row.Evidence with{Tick=now},fresh);
+    }
     public bool TryAccept(Offer offer,Actor actor,Discovery.Pair current,NativeStart receipt,long now)
     {
         if(!Advance(now)||!Find(offer,out var row)||row.State!=Phase.Offered||now<offer.Issued||
@@ -106,3 +114,4 @@ public sealed class CityPorterLedger
         return rows.Remove(offer.Slot);
     }
 }
+

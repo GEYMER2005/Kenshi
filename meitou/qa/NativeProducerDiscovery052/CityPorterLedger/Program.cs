@@ -33,6 +33,8 @@ Check(l.TryOffer(Cut(2,source:"alternate"),p,A(2,"5.1"),2,8) is null,"alternate 
 Check(l.TryOffer(Cut(2,item:"alternate-sku"),p,A(2,"5.1"),2,8) is null,"alternate recipe same physical slot");
 Check(l.TryOffer(Cut(2,recipient:"other-site"),p,A(2),2,8) is null,"one generation one offer");
 Check(l.TryOffer(Cut(2,recipient:"other-site"),p,A(2,"5.1"),2,8) is {} other&&l.CancelUnaccepted(other,2),"same native model distinct site not aliased");
+Check(l.CanBeginNativeStart(o!,A(3),Cut(3),3)&&l.Snapshot(3)[0].Phase==Phase.Offered,"preflight is not acceptance");
+Check(!l.CanBeginNativeStart(o!,A(3) with{Captive=true},Cut(3),3),"preflight rejects captive");
 Check(!l.TryAccept(o!,A(3),Cut(3,stock:3),Start(o!,3),3),"changed native stock cut");
 Check(!l.TryAccept(o!,A(3),Cut(3,version:10),Start(o!,3),3),"registry revision");
 Check(!l.TryAccept(o!,A(3),Cut(3),Start(o!,3) with{NativeChooserAccepted=false},3),"unaccepted chooser");
@@ -57,3 +59,5 @@ var otherLedger=new CityPorterLedger();
 Check(!otherLedger.TryAccept(z,A(13),Cut(13),Start(z,13),13),"foreign ledger epoch");
 Check(z.Nonce!=q!.Nonce&&z.Nonce!=o!.Nonce,"nonrepeating serial nonce");
 Console.WriteLine($"PASS {checks} offline city porter ledger cases; no game, inventory, tasks or transfer.");
+
+
