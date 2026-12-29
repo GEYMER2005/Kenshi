@@ -13,3 +13,27 @@ Verification so far: real offline packet assembly and VerifyOnly succeeded for t
 ## Passive diagnosis arm
 
 Use an independently reviewed packet whose observer was built with diagnose support, and explicitly select -LaunchApproved -DiagnoseOnly. This runs one fresh read-only arm under the same exclusive D-lab lease, path, process, hash and no-save checks. It does not run control or active. Native step 150 is permitted because no transfer is possible; a diagnostic marker never proves pickup, transport, or refinery output. Synthetic acceptance refuses mixed/action, missing, saved and out-of-bound traces.
+
+## Separate two-lot acceptance prototype (offline)
+
+`TwoLotEvidence.ps1` is not wired into the launch runner or one-lot reader.
+`Confirm-DryTwo052Evidence` takes the raw log, explicit arm, observed final
+native tick, independently established clean quit and no-save flags, and an
+explicit absolute `ControlHorizonTick` for the disabled arm. The surrounding
+paired runner must establish the same test data, exact executable/build and
+seed per arm, and pin a comparable horizon before evaluating each arm.
+A fixture-local actor number need not equal the number in a different
+fresh world; each arm binds it independently to the exact native volunteer.
+
+Protocol additions required by this reader: one existing
+`WORKSHOP052 OPERATOR` exact binding, one `DRY2_052 CONTROL` native stock
+cut at the caller-pinned horizon (disabled only), and one `DRY2_052 OUTPUT`
+with `actor,site,raw,product,countBefore,countAfter,levelBefore,levelAfter,
+outputBefore,outputAfter`. The output tick is exactly one after the selected
+strict WORK sample, and its before-count/level equals that sample. The END
+must be the same tick as OUTPUT and final paused observation one tick later.
+The current prototype expects one selected scope-bound WALK marker per lot and
+one selected adjacent WORK marker, not generic native telemetry. Its
+protocol is fail-closed until these exact rows are emitted by a live producer.
+`Test-TwoLotEvidence.ps1` exercises synthetic positives and strict denials;
+it cannot establish game acceptance or mod readiness.
