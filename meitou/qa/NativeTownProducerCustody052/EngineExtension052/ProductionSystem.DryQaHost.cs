@@ -194,7 +194,8 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
                result.Step is ProductionSystem.DryCarryStep.Blocked or ProductionSystem.DryCarryStep.CustodyUncertain or ProductionSystem.DryCarryStep.Delivered)
                 NoteChooser(world,stateActor,result);
             Note("STATE",new{world.Tick,mode=ModeName,step=result.Step.ToString(),reason=result.Reason,
-                actor=stateActor.ToString(),holdingGoal=holds,walkFrames=_planner.WalkFrames});
+                actor=stateActor.ToString(),holdingGoal=holds,walkFrames=_planner.WalkFrames,
+                recertification=result.Reason.Contains("recertification",StringComparison.Ordinal)?_planner.StaleTrace:null});
         }
         // Return before the one-lot receipt/terminal handler: the two-lot mode has only one ownership path.
         if(Two)

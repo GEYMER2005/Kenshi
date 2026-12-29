@@ -403,6 +403,17 @@ Assert(DryCarryPlanner.RecertificationCutFresh(true,1,1)&&
     !DryCarryPlanner.RecertificationCutFresh(true,0,0)&&
     !DryCarryPlanner.RecertificationCutFresh(true,1,float.NaN),
     "Post-pick recertification must require a stable new snapshot and strict current-origin tolerance.");
+var meshA=new object();var meshB=new object();var meshC=new object();var meshD=new object();
+Assert(DryCarryPlanner.MayRecertifyGeneration(0,meshA,meshA,meshB,true)&&
+    DryCarryPlanner.MayRecertifyGeneration(1,meshA,meshB,meshC,true)&&
+    !DryCarryPlanner.MayRecertifyGeneration(2,meshA,meshC,meshD,true)&&
+    !DryCarryPlanner.MayRecertifyGeneration(1,meshA,meshB,meshA,true)&&
+    !DryCarryPlanner.MayRecertifyGeneration(1,meshA,meshB,meshB,true)&&
+    !DryCarryPlanner.MayRecertifyGeneration(1,meshA,meshA,meshC,true)&&
+    !DryCarryPlanner.MayRecertifyGeneration(0,meshA,meshB,meshC,true)&&
+    !DryCarryPlanner.MayRecertifyGeneration(0,meshA,meshA,null,true)&&
+    !DryCarryPlanner.MayRecertifyGeneration(0,meshA,meshA,meshB,false),
+    "Only two distinct new immutable mesh snapshots may be re-certified without a movement retry.");
 const string warehouseTown="native-test-town",warehouseSource="native-test-producer",warehouseTarget="native-test-nonshop-grid",warehouseProduct="native-product";
 var warehouse=new WarehouseReceiptLedger(labWorld,warehouseTown,9,warehouseSource,warehouseTarget,warehouseProduct);
 var carrierGrid=new Inventory(8,10);var depotGrid=new Inventory(8,10);
