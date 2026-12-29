@@ -1,0 +1,70 @@
+$ErrorActionPreference='Stop'
+$errs=$null
+$a=[System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'Run-Annex.ps1'),[ref]$null,[ref]$errs)
+if($errs){throw 'Runner parse errors'}
+$f=@($a.FindAll({param($n)$n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Start-Stage'},$true))
+if($f.Count -ne 1 -or $f[0].Extent.Text -match 'CohortOnly|PortalDiagnostic|--new-game|function Start-Stage.*function Start-Stage'){throw 'Not one clean load-only function'}
+. ([scriptblock]::Create($f[0].Extent.Text))
+$Port=38459;$lim=[long]3;$LaunchApproved=$true;$PrepareOnly=$false;$dLabLease='offline-only'
+$stage=[pscustomobject]@{Name='annex';Run='D:\dummy';Profile='D:\dummy\profile';Slot='D:\dummy\save';Config='D:\dummy\mods.cfg';Game='D:\dummy\game';Exe='NEVER.exe'}
+$script:starts=0;$script:connected=0;$script:mode='good'
+function Assert-LEB052DLabIdle {if($args[0] -cne 'offline-only'){throw 'Wrong lease'}}
+function Test-Path {return $true}
+function Start-Sleep {throw 'No sleep in offline mock'}
+function Listen {
+    if($script:mode -eq 'occupied'){return [pscustomobject]@{OwningProcess=9000}}
+    if($script:startedNow){return [pscustomobject]@{OwningProcess=if($script:mode -eq 'wrongport'){9000}else{777}}}
+}
+function Log([string]$p){if($script:mode -eq 'badmod' -and $p -match 'enabled, 2 loaded'){return $false};return $true}
+function Start-Process {
+    param($FilePath,$WorkingDirectory,$ArgumentList,$WindowStyle,$RedirectStandardOutput,$RedirectStandardError,[switch]$PassThru)
+    $script:starts++;$script:startedNow=$true
+    if($FilePath -cne 'NEVER.exe' -or ($ArgumentList -contains '--new-game') -or
+       $ArgumentList[[Array]::IndexOf($ArgumentList,'--load')+1] -cne '"D:\dummy\save"' -or
+       $env:LEB052_NPC_COLD_PHASE -cne $stage.Name -or
+       $env:LEB052_NPC_COLD_OPT -cne 'EXACT-QA-NPC-RUM-TWO-READ-ONLY'){throw 'Wrong command, phase or opt'}
+    $proc=[pscustomobject]@{Id=777;HasExited=$false;ProcessorAffinity=[IntPtr]0}
+    if($script:mode -eq 'badlimits'){
+        $proc|Add-Member -MemberType ScriptProperty -Name PriorityClass -Value {[Diagnostics.ProcessPriorityClass]::Normal} -SecondValue {param($value)}
+    }else{
+        $proc|Add-Member -MemberType NoteProperty -Name PriorityClass -Value ([Diagnostics.ProcessPriorityClass]::Normal)
+    }
+    return $proc
+}
+function Connect-Control {$script:connected++}
+function Check([string]$mode,[string]$want){
+    $script:startedNow=$false;$script:mode=$mode
+    try{Start-Stage $stage}catch{if($_.Exception.Message -like "$want*"){return};throw};throw 'Expected refusal'
+}
+$PrepareOnly=$true;Check good 'Native client launch forbidden';$PrepareOnly=$false
+Check occupied 'D QA loopback port'
+Check wrongport 'Unexpected D QA mod count'
+Check badmod 'Unexpected D QA mod count'
+Check badlimits 'D QA process failed Idle'
+if($script:starts -ne 3 -or $script:connected -ne 0){throw 'Started or connected on incorrect branch'}
+foreach($stageName in 'annex'){
+    $stage.Name=$stageName;$script:startedNow=$false;$script:mode='good'
+    Start-Stage $stage
+    if($script:owned.PriorityClass -ne [Diagnostics.ProcessPriorityClass]::Idle -or [long]$script:owned.ProcessorAffinity -ne 3){throw 'Expected CPU/priority readback'}
+}
+if($script:starts -ne 4 -or $script:connected -ne 1){throw 'Exact both-phase boot failed'}
+'PASS: singleton AST; intercepted actual Start-Stage in annex phase, exact load/package/ownership/limits and four fail-closed paths; no process or sockets.'
+
+
+$cmdNode=$a.Find({param($n)$n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Cmd'},$true)
+. ([scriptblock]::Create($cmdNode.Extent.Text))
+$script:tcp='offline';$script:seq=0
+$script:writer=[IO.StringWriter]::new()
+$script:reader=[IO.StringReader]::new((@('{"id":"flour-1","ok":true}','{"id":"flour-2","ok":true}','{"id":"flour-3","ok":true}') -join [Environment]::NewLine))
+$utf=[Text.UTF8Encoding]::new($false)
+$script:responses=Join-Path 'D:\Kenshi-LEB-Test' ('NpcAnnex052-Offline-'+[Guid]::NewGuid()+'.jsonl')
+function Reject([string]$cmd){try{$null=Cmd $cmd}catch{if($_.Exception.Message -like '*parameter*'){return};throw};throw 'unexpected prohibited command accepted'}
+try{
+    foreach($cmd in 'quicksave Bridge-QA-Freight052-PostMotion','order move 1 1','door open','tp 1 1','speed 1','step 999'){Reject $cmd}
+    if($script:writer.ToString()){throw 'Forbidden command reached mocked writer'}
+    foreach($cmd in 'speed 0','step 120','quit'){$null=Cmd $cmd}
+    if((($script:writer.ToString().Trim() -split '\r?\n') -join ';') -cne 'flour-1 speed 0;flour-2 step 120;flour-3 quit'){throw 'wrong exact allowlist writes'}
+    'PASS: actual Cmd allows pause/fixed step/quit only; save/NPC/door/TP and wider ticks denied'
+}finally{
+    if(Test-Path -LiteralPath $script:responses){Remove-Item -LiteralPath $script:responses}
+}
