@@ -53,3 +53,25 @@ delivery or movement.
 
 The QA DLL compiled on installed Meitou 0.52.0; none of these runtime phases,
 GUI clicks, or autonomous movement were accepted when writing the harness.
+
+## D-only read-only wheat prequalification
+
+The only D entry is `LEB052_ORDER_STAGE=prequalify` with
+`LEB052_ORDER_PREQUAL_ROOT=D:\Kenshi-LEB-Test`. Supply canonical
+`MEITOU_DATA_DIR` and `KENSHI_PATH` as the real sibling `profile` and
+`game` directories inside one new direct child
+`Kenshi-OrderCold052-Run-yyyyMMdd-HHmmssfff`, under that exact D root.
+The existing named slot/config and no-reparse checks still apply. Use the
+external exclusive QA slot before launching any client. This mode registers
+no save-data writer, no fence enrollment, and no movement/consent handlers.
+The original C QA pickup/return/replay scope does not admit D.
+
+Enter exactly one plain wheat unit (`1913-gamedata.base`), the authoritative
+same-owner **native Machine** depot, a separately qualified receiving counter,
+and authoritative durable actor IDs. The verified paid source counter
+`43.11:12-Newwworld-INGAME` cannot be the receiving counter in this experiment.
+Open the real native trade view for the exact receiving seller if available.
+`PREQUAL` reports stock and native warehouse-only quote independently from
+actor presence; a positive is not proof of porter contact, paid provenance,
+automatic movement, custody, or permission to write. No D order fixture or
+matching cold depot inventory is manufactured or assumed.

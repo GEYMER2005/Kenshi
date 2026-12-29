@@ -20,7 +20,7 @@ public sealed class NativeOrderCold052 : IMod
     public void Initialize(ModContext ctx)
     {
         var stage=Environment.GetEnvironmentVariable("LEB052_ORDER_STAGE");
-        if (stage is not ("pickup" or "return" or "replay") ||
+        if (stage is not ("pickup" or "return" or "replay" or "prequalify") ||
             Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not { } raw ||
             !Path.IsPathFullyQualified(raw)) return;
         try
@@ -28,9 +28,18 @@ public sealed class NativeOrderCold052 : IMod
             string profile = Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
             string? parent = Path.GetDirectoryName(profile);
             string local = Path.TrimEndingDirectorySeparator(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
-            if (Path.GetFileName(profile) != "profile" || parent is null ||
-                !Path.GetFileName(parent).StartsWith("Kenshi-OrderCold052-Run-",StringComparison.Ordinal) ||
-                !string.Equals(Path.GetDirectoryName(parent),local,StringComparison.OrdinalIgnoreCase)) return;
+            bool prequal=stage=="prequalify";
+            bool Plain(string p)=>Directory.Exists(p)&&(File.GetAttributes(p)&FileAttributes.ReparsePoint)==0;
+            if(prequal)
+            {
+                if(raw!=profile||
+                   DOrderPrequalScope.Check(Environment.GetEnvironmentVariable("LEB052_ORDER_PREQUAL_ROOT"),profile,
+                       Environment.GetEnvironmentVariable("KENSHI_PATH"),Plain) is null)return;
+            }
+            else if(Path.GetFileName(profile)!="profile"||parent is null||
+                    !Path.GetFileName(parent).StartsWith("Kenshi-OrderCold052-Run-",StringComparison.Ordinal)||
+                    !string.Equals(Path.GetDirectoryName(parent),local,StringComparison.OrdinalIgnoreCase))return;
+            if(parent is null)return;
             string saveRoot=Path.Combine(profile,"save"), slot=Path.Combine(saveRoot,SlotName);
             string input = Path.Combine(profile,"order-cold-052.json");
             string nativeSave=Path.Combine(slot,"quick.save");
@@ -45,12 +54,55 @@ public sealed class NativeOrderCold052 : IMod
             if (f is null || f.Units is <1 or >1000 || f.Buyer==0 || f.Seller==0 || f.Porter==0 ||
                 f.Buyer==f.Seller || f.Buyer==f.Porter || f.Seller==f.Porter || f.Counter==f.Depot ||
                 new[]{f.Counter,f.Depot,f.Owner,f.Record}.Any(s=>string.IsNullOrWhiteSpace(s)||s.Length>256||s.Any(char.IsControl))) return;
+            if(prequal)
+            {
+                if(f.Record!="1913-gamedata.base"||f.Counter=="43.11:12-Newwworld-INGAME"||f.Units!=1)return;
+                ctx.AddSystem("leb-order-d-prequal-052",_=>new DPrequal(ctx.Log,slot,f),SystemAnchor.End);
+                return;
+            }
             ctx.AddSystem("leb-order-cold-052",_=>new Check(ctx.Log,slot,stage,f),SystemAnchor.End);
         }
         catch(Exception e) when(e is IOException or ArgumentException or JsonException or UnauthorizedAccessException)
         { ctx.Log("LEB_ORDER_COLD052 config refused: "+e.GetType().Name); }
     }
 
+    sealed class DPrequal(Action<string> log,string slot,Fixture f):ITickSystem,IWorldReady
+    {
+        bool enabled;
+        long next,until;
+        public void Ready(World w,bool fromSave)
+        {
+            enabled=fromSave&&string.Equals(w.Start.SaveFolder,slot,StringComparison.OrdinalIgnoreCase);
+            next=w.Tick;until=w.Tick+3600;
+        }
+        public void SlowWorld(World w)
+        {
+            if(!enabled||w.Tick<next||w.Characters.Phase!=TablePhase.SlowWorld)return;
+            if(w.Settings.Server is not null||w.Players.Seats.Count!=1||w.PerPlayerVendorCats||
+               w.Players.Seats[0].Held is not null||
+               !string.Equals(w.Start.SaveFolder,slot,StringComparison.OrdinalIgnoreCase)){enabled=false;return;}
+            next=w.Tick+300;
+            var authority=new ManagedBusinessStock.Authority("isolated-shop",f.Counter,f.Owner,[f.Depot],[]);
+            var catalog=ManagedBusinessStock.Read(w,authority);
+            var depot=w.Machines.Find(f.Depot);
+            var sample=depot?.Storage?.Items.FirstOrDefault(x=>x.Record==f.Record&&PlainGoodsIdentity.Eligible(x));
+            var quote=sample is null?null:WarehouseOnlyQuote.Read(w,authority,sample,1,1,w.Tick+240,true);
+            bool Live(ulong id,bool player)
+            {
+                var actor=w.LastingIds.Find(new(id));
+                return !actor.IsNone&&w.Characters.IsAlive(actor)&&w.Characters.TryResolveNext(actor,out var i)&&
+                       w.Characters.Cold(i) is {Medical:{Dead:false,Incapacitated:false}} c&&
+                       c.IsPlayer==player&&c.LastingId.Value==id;
+            }
+            var actorIds=Live(f.Buyer,true)&&Live(f.Seller,false)&&Live(f.Porter,false);
+            var exact=quote is not null&&quote.BuyerStable==f.Buyer&&quote.SellerStable==f.Seller;
+            log("LEB_ORDER_COLD052 PREQUAL "+JsonSerializer.Serialize(new{tick=w.Tick,
+                f.Counter,f.Depot,f.Owner,f.Record,actorIds,catalogAttested=catalog.Attested,plainWheat=sample is not null,
+                nativeWarehouseOnlyQuote=exact,stage=actorIds&&exact?"read-only-stock-and-quote":"not-qualified",
+                porterContactProved=false,paidProvenanceProved=false,writes=false}));
+            if(actorIds&&exact||w.Tick>=until)enabled=false;
+        }
+    }
     sealed class Check : ITickSystem, IModSaveData, IWorldReady
     {
         readonly Action<string> log;
