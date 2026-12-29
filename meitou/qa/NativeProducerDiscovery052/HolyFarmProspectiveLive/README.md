@@ -1,0 +1,40 @@
+# Separate Holy Farm decoded marker route-only correction
+
+Grounded in actual native diagnostics 013213848, not threshold guess:
+Well 24.25:2948 node7 of8 raw(-36019.8,564.73596,-30418.996) and native floor
+(-36019.8,569.29266,-30418.996), snap4.5567017, raw+floor native active/loaded/
+requested, no AwaitMesh or interior, both walkable/onSurface, floor stand exact
+and detached native AtWorkplace true. Farm 24.25:2745 precise native decoder
+nodes0, raw==authored center, floor offset0.8746338, likewise both native
+surface/floor/stand valid. Original strict gate intentionally refused. Old
+packages/runners remain untouched.
+
+New data-driven MarkerQualification:
+- Noncentral raw native WorkMarker must resolve to exactly one actual transformed
+  native decoded NODE_USE index/id; raw and snapped floor actual loaded
+  exterior and walkable/onSurface; bounded native FloorNear<=8, TryStand delta<=1,
+  detached native AtWorkplace true, positive native reach.
+- Only typed verified native decoder zero nodes + raw EXACT center equality
+  may use authoritative native default; snap<=1, same strict floor/surface and
+  detached contact. Never permit center where nodes exist, even coincident,
+  missing/ambiguous decoder, unknown node, invalid floor or doorway.
+- Preserve exact existing owner/home/actor generation and physical recipe/stock
+  checks. Exact nav object/mesh and door version; both complete nonprovisional
+  non-dead-end native paths, exact endpoints and strictly exterior walkable native
+  surface along path. No actual NPC move, no permission, pickup or delivery.
+  Prospective AtWorkplace only uses detached CharacterHot copy.
+
+Separate explicit D package HolyFarmProspective052-Package-Api11; DLL
+5C71E9EFF976E78D9C10E06EB9046456A275EFFA6A2D873C00E1B5E76DDA8D22;
+manifest 2E1D561FA4031EDE7B2118B5A4043FFB39503899EAF030BFCCD3B72AF4812B8E;
+same native authored-start asset and empty stub. Numeric API11, four file seals.
+Run-Isolated.ps1 -VerifyOnly checks before client/lease; root-only -LaunchApproved
+uses separate HolyFarmProspective052-Run profile and explicit new env/args,
+D shared mutex, owned port38475, no GPU/Idle <=2 CPUs, bounded fixed
+speed0/step240/native quit only; no save or actor commands.
+Strict success receipt requires actual same-generation decoded well8/noncentral
+node0..7 snap<=8 and farm0/exact-center snap<=1 in same native tick,
+two actual exact complete no-walk route responses and terminal no custody.
+28 pure controls and actual packaged .52 typed native getter checks passed;
+actual mocked boot/port/limits/commands and exact marker/path receipt tests passed;
+real VerifyOnly passed. Actual new route runtime not yet launched/proven.
