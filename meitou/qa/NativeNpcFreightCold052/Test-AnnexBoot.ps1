@@ -70,7 +70,7 @@ try{
 }
 $manifestNode=$a.Find({param($n)$n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Validate-AnnexManifest'},$true)
 . ([scriptblock]::Create($manifestNode.Extent.Text))
-$manifest=Get-Content 'D:\Kenshi-LEB-Test\NpcAnnex052-ReadOnly-Package-Api11\game\mods\LEBNpcFreightCold052QA\meitou.json' -Raw
+$manifest=Get-Content 'D:\Kenshi-LEB-Test\NpcAnnex052-ReadOnly-Package-PacedApi11\game\mods\LEBNpcFreightCold052QA\meitou.json' -Raw
 Validate-AnnexManifest $manifest
 foreach($bad in @($manifest.Replace(':11',':"11"'),$manifest.Replace('"apiVersion":11,',''),$manifest.Replace('LebNpcFreightCold052.Probe','Wrong.Entry'))){
     $refused=$false
@@ -78,3 +78,4 @@ foreach($bad in @($manifest.Replace(':11',':"11"'),$manifest.Replace('"apiVersio
     if(!$refused){throw 'Runner accepted wrong preflight API contract'}
 }
 'PASS: exact real package API 11 preflight and numeric-string/absent/wrong-entry controls'
+

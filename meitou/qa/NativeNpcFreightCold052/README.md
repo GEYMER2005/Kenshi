@@ -58,10 +58,10 @@ route assignment. stdout.txt SHA-256 8917E085409006A499396B9358884C4718E73152A20
 ## Optional combined route-only profile
 
 Physical read-only module pair is staged under
-D:\Kenshi-LEB-Test\NpcAnnex052-ReadOnly-Package-Api11\game\mods. Copy only those two
+D:\Kenshi-LEB-Test\NpcAnnex052-ReadOnly-Package-PacedApi11\game\mods. Copy only those two
 modules with full hash verification into a fresh exact D run ending in -annex
 (same naming prefix as above). The route DLL SHA-256 is
-23F1E3511D36F3DD547272101F5EB7FF14227910624D702A4BC80EBDBF41CDE3.
+4731960564BE82390FAF088D80AD6A1AF2CE5389CDC0C93864BDD7CFA3EDF9A0.
 Set PHASE=annex; keep the same OPT and immutable copied Bridge-QA-Freight052
 archive. Exact shell path must be KENSHI_PATH. Allow only fixed native steps
 and quit; **no Save As in annex mode**. Existing second-cold runner is not
@@ -79,3 +79,14 @@ time/ticks; retain exact terminal state from the run. A PASS would certify
 two native complete path queries and a portal observation, not travelled
 distance, NPC door permission, or custody. AssetTests/Asset.Tests.csproj
 uses the real packaged managed guard on D, no client or SDK process.
+
+Annex readiness is separate from route proof. The outer runner uses 120-tick
+chunks spaced by 2.5 seconds of paused wall time only until exact live custody
+and native meshes are reported ready. This is not a wall wait alone: fixed
+ticks let the simulation consume completed async stream jobs. Readiness is
+bounded to 16 chunks (observer cutoff 1800 ticks); after ready, the separate
+route budget is 39 chunks (observer cutoff 4500 ticks after readiness), and
+both share a 240-second monotonic orchestration budget. Each protocol read is
+also independently bounded by its socket timeout. No auto retry. RESTORE
+exposes native Saved/Stored/Loaded registries and mesh flags; an absent native
+record at the acceptance cap is not death or proof of permanent disappearance.

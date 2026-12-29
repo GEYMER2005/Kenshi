@@ -87,6 +87,7 @@ internal sealed class AnnexCheck(Action<string> log):IDisposable
         return w.ActiveZones?.Contains(zone)==true&&w.LoadedZones?.Contains(zone)==true&&
                w.RequestedZones?.Contains(zone)==true&&!w.Walkability.AwaitsMesh(p.X,p.Z);
     }
+    internal static bool ReadyMesh(World w,Vector3 start)=>Mesh(w,start)&&Mesh(w,Approach)&&Mesh(w,Contact);
     static bool Stand(World w,Vector3 p)=>Mesh(w,p)&&w.Walkability.IsOnSurface(p.X,p.Z,p.Y)&&
         w.Walkability.TryStand(p.X,p.Z,p.Y,out float floor)&&Math.Abs(p.Y-floor)<=1;
     internal bool Observe(World w,CharacterId actor,CharacterCold c,Vector3 actual)

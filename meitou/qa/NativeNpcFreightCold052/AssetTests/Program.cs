@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 const string lab=@"D:\Kenshi-LEB-Test";
 AssemblyLoadContext.Default.Resolving+=(ctx,n)=>{var file=Path.Combine(lab,@"client\0.52.0",n.Name+".dll");return File.Exists(file)?ctx.LoadFromAssemblyPath(file):null;};
-var game=Path.Combine(lab,@"NpcAnnex052-ReadOnly-Package-Api11\game");
+var game=Path.Combine(lab,@"NpcAnnex052-ReadOnly-Package-PacedApi11\game");
 var dll=Path.Combine(game,@"mods\LEBNpcFreightCold052QA\NativeNpcFreightCold052.dll");
 var m=AssemblyLoadContext.Default.LoadFromAssemblyPath(dll).GetType("LebNpcFreightCold052.AnnexCheck")!.GetMethod("Assets",BindingFlags.Static|BindingFlags.NonPublic)!;
 Environment.SetEnvironmentVariable("KENSHI_PATH",game);
@@ -27,3 +27,4 @@ if(!Good(json)||Good(json.Replace(":11",":\"11\""))||Good(json.Replace("\"apiVer
    Good(json.Replace("LebNpcFreightCold052.Probe","LebNpcFreightCold052.Wrong"))||Good("{"))
     throw new Exception("Manifest negative or positive control failed");
 Console.WriteLine("PASS actual packaged managed API contract with legacy, numeric-string, absent and wrong-entry negatives");
+

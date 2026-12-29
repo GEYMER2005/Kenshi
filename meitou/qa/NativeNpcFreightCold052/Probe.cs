@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Meitou.Data.Save;
+using Meitou.Data.World;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Items;
@@ -83,12 +84,12 @@ public sealed class Probe : IMod
     {
         bool enabled;
         AnnexCheck? route;
-        long next,first=-1;
+        long next,first=-1,readyAt=-1;
         Vector3 prior;
         float maxXz;
         int validSamples;
         string? lastBind;
-        long nextCensus;
+        long nextCensus,nextArchiveCensus;
         string? liveDigest;
         public void Ready(World w,bool fromSave)=>enabled=fromSave&&w.Settings.Server is null&&w.Players.Seats.Count==1&&
             string.Equals(w.Start.SaveFolder,slot,StringComparison.OrdinalIgnoreCase);
@@ -97,7 +98,8 @@ public sealed class Probe : IMod
         {
             if(!enabled||w.Tick<next)return;
             next=w.Tick+30;
-            if(w.Tick>4500){Stop(FormattableString.Invariant($"bounded no stationary qualifying motion or continuous loaded custody reason={(first<0?lastBind:maxXz>25?"moved-without-qualified-settle":"no-qualifying-displacement")} first={first} samples={validSamples} maxXz={maxXz:R}"));return;}
+            if(annex&&((readyAt<0&&w.Tick>1800)||(readyAt>=0&&w.Tick-readyAt>4500))){Stop(readyAt<0?"annex native readiness not reached within paced tick budget":"annex route observation exhausted");return;}
+            if(!annex&&w.Tick>4500){Stop(FormattableString.Invariant($"bounded no stationary qualifying motion or continuous loaded custody reason={(first<0?lastBind:maxXz>25?"moved-without-qualified-settle":"no-qualifying-displacement")} first={first} samples={validSamples} maxXz={maxXz:R}"));return;}
             var id=new LastingId(Durable);var handle=w.LastingIds.Find(id);
             bool resolved=w.Characters.TryResolveNext(handle,out int i);
             var candidate=resolved?w.Characters.Cold(i):null;
@@ -122,6 +124,19 @@ public sealed class Probe : IMod
                 var archived=w.Platoons.All.Where(q=>q.State==PlatoonState.Unloaded&&q.Stored is not null)
                     .Count(q=>q.Stored!.Members.Any(m=>m.Cold.LastingId==id));
                 log($"NPC_FREIGHT_COLD052_BIND tick={w.Tick} result={bind} resolved={resolved} candidate={handle} nearSameRecordCapped={nearby.Length} exactStoredUnloaded={archived} readOnly=True");
+            }
+            if(annex&&w.Tick>=nextArchiveCensus)
+            {
+                nextArchiveCensus=w.Tick+600;
+                var all=w.Platoons.All.ToArray();
+                var saved=all.Where(q=>q.Saved?.Members.Any(m=>m.Source is { RecordId:Actor,OwnerFactionId:Owner,Instance.Id:"8--INGAME" })==true).Take(2).ToArray();
+                string exactSource=saved.Length==1?$"{saved[0].Id}:{saved[0].State}":saved.Length==0?"absent":"ambiguous";
+                string Zone(float x,float z)
+                {
+                    var q=WorldLayout.ZoneOf(x,z);
+                    return $"{q}:{w.RequestedZones?.Contains(q)==true}/{w.LoadedZones?.Contains(q)==true}/{w.ActiveZones?.Contains(q)==true}/{w.Walkability.AwaitsMesh(x,z)}";
+                }
+                log($"NPC_ANNEX052_RESTORE tick={w.Tick} exactSerializedLiveRegistry={exactSource} savedPlatoons={all.Count(q=>q.Saved is not null)} storedPlatoons={all.Count(q=>q.Stored is not null)} loadedPlatoons={all.Count(q=>q.State==PlatoonState.Loaded)} playerStartZone={Zone(53831.55f,-94596.984f)} carrierArchiveZone={Zone(anchor.X,anchor.Z)} annexZone={Zone(55383.7f,-94834.414f)} flags=requested/loaded/active/awaitMesh readOnly=True");
             }
             if(bind!="bound"||candidate is not {Inventory:{} bag} c||squad is null)
             {if(first>=0)Stop("loaded carrier lost: "+bind);return;}
@@ -148,6 +163,11 @@ public sealed class Probe : IMod
                 log(FormattableString.Invariant($"NPC_FREIGHT_COLD052_LIVE tick={w.Tick} first={first} samples={validSamples} maxXz={maxXz:R} x={at.X:R} y={at.Y:R} z={at.Z:R} orders={c.OrderQueue.Count} combat={c.InCombat} surface={w.Walkability.IsOnSurface(at.X,at.Z,at.Y)} readOnly=True"));
             if(annex)
             {
+                if(readyAt<0){
+                    if(!AnnexCheck.ReadyMesh(w,at))return;
+                    readyAt=w.Tick;
+                    log($"NPC_ANNEX052_READY tick={w.Tick} nativeMesh=True exactLiveCustody=True readOnly=True");
+                }
                 route??=new AnnexCheck(log);
                 if(route.Observe(w,handle,c,at))enabled=false;
                 return;

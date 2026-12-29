@@ -150,6 +150,33 @@ function Validate-AnnexManifest([string]$json){
         throw 'Exact annex numeric API 11 manifest/entry required.'
     }
 }
+function Start-AnnexClock {[Diagnostics.Stopwatch]::StartNew()}
+function AnnexElapsed($clock){$clock.Elapsed.TotalSeconds}
+function Wait-Annex {
+    $clock=Start-AnnexClock
+    $warmPaces=0;$routeSteps=0;$ready=$false;$terminal=$null
+    while((AnnexElapsed $clock) -lt 240){
+        $terminal=Log 'NPC_ANNEX052_END |NPC_FREIGHT_COLD052_(?:STOP|REFUSED) '
+        if($terminal){
+            $status=if($terminal.Line -match 'NPC_ANNEX052_END pass=True twoExactNativePlans=True walked=False custodyAuthorized=False readOnly=True'){'path-queries-only'}else{'native-negative'}
+            return @{Status=$status;Terminal=$terminal}
+        }
+        if(!$ready -and (Log 'NPC_ANNEX052_READY tick=\d+ nativeMesh=True exactLiveCustody=True readOnly=True')){$ready=$true}
+        if(!$ready){
+            if($warmPaces -ge 16){return @{Status='bounded-native-readiness-not-reached';Terminal=$null}}
+            $warmPaces++
+            # Native streaming/materialization is asynchronous. Let workers progress,
+            # then advance 120 ticks so the world thread can consume completed results.
+            Start-Sleep -Milliseconds 2500
+        }else{
+            if($routeSteps -ge 39){return @{Status='bounded-native-route-no-terminal';Terminal=$null}}
+            $routeSteps++
+        }
+        if((AnnexElapsed $clock) -ge 240){break}
+        Advance 120
+    }
+    return @{Status=if($ready){'native-route-wall-timeout'}else{'native-readiness-wall-timeout'};Terminal=$terminal}
+}
 function Pin-Package([string]$root){
     $files=@(Get-ChildItem -LiteralPath $root -Recurse -File -Force)
     if($files.Count -ne $packageHashes.Count){throw 'Unexpected annex package file count'}
@@ -158,14 +185,14 @@ function Pin-Package([string]$root){
     Validate-AnnexManifest (Get-Content -LiteralPath (Join-Path $root 'LEBNpcFreightCold052QA\meitou.json') -Raw)
 }
 $tag=Get-Date -Format 'yyyyMMdd-HHmmssfff'
-$package=LabPath (Join-Path $lab 'NpcAnnex052-ReadOnly-Package-Api11\game\mods')
+$package=LabPath (Join-Path $lab 'NpcAnnex052-ReadOnly-Package-PacedApi11\game\mods')
 $packageHashes=@{
  'LEBAuthoredDepot052QA\LEBAuthoredDepot052QA.mod'='CCDB2F5CC17874A1DB94CF24F25CF824E8E7FB24264900F538E20FD778233D5F'
  'LEBAuthoredDepot052QA\leveldata\interiors.level'='A5C7B2242B8FED4DB3C61948C4595F255365154BD51DE998ED004FF1135BECD0'
  'LEBAuthoredDepot052QA\leveldata\leveldata.level'='EB6704D6B91D674A8BCDA73821CC60E60AC4606933ABB946BBD705AF45FA3CE6'
  'LEBAuthoredDepot052QA\leveldata\zone.44.11.zone'='055142DB663BF7E268992A9091821A4D5182E3EC506357BF81FB71152CF3ACE2'
  'LEBNpcFreightCold052QA\LEBNpcFreightCold052QA.mod'='E318467CC13AA0E4F0B5DF48D6EFE8D5E581137A45CFC81B827ECCDF6725B20E'
- 'LEBNpcFreightCold052QA\NativeNpcFreightCold052.dll'='23F1E3511D36F3DD547272101F5EB7FF14227910624D702A4BC80EBDBF41CDE3'
+ 'LEBNpcFreightCold052QA\NativeNpcFreightCold052.dll'='4731960564BE82390FAF088D80AD6A1AF2CE5389CDC0C93864BDD7CFA3EDF9A0'
  'LEBNpcFreightCold052QA\meitou.json'='EC41A49956C7D360254FE24FE3C3642521BEF6236EC44215694AF613F2266DB7'
 }
 Pin-Package $package
@@ -204,12 +231,9 @@ try{
     $status='boot-failed'
     Start-Stage $stage
     $status='bounded-no-terminal'
-    $deadline=[DateTime]::UtcNow.AddMinutes(6)
-    for($i=0;$i -le 40 -and [DateTime]::UtcNow -lt $deadline;$i++){
-        $terminal=Log 'NPC_ANNEX052_END |NPC_FREIGHT_COLD052_(?:STOP|REFUSED) '
-        if($terminal){$status=if($terminal.Line -match 'NPC_ANNEX052_END pass=True twoExactNativePlans=True walked=False custodyAuthorized=False readOnly=True'){'path-queries-only'}else{'native-negative'};break}
-        if($i -lt 40){Advance 120}
-    }
+    $result=Wait-Annex
+    $terminal=$result.Terminal
+    $status=$result.Status
     Clean-Exit
     $clean=$true
     if(!(Same $seed (Tree $archive -Hashes)) -or !(Same $seed (Tree $stage.Slot -Hashes))){throw 'Native original or clone changed'}
