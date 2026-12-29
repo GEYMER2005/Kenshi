@@ -1,0 +1,62 @@
+using LebQa.Restock;
+using static LebQa.Restock.Preclear;
+using Act=LebQa.Restock.Preclear.Action;
+int checks=0;
+void Check(bool ok,string name){if(!ok)throw new Exception(name); Console.WriteLine("PASS "+name);checks++;}
+var b=new Business("world","town","owner","home","template","seller-durable","load7");
+Grid[] grids=[new("g1","owner","ref1",true),new("g2","owner","ref2",false)];
+Row[] rows=[new("g1","physical-a","sku","variant",2,false,false,true),
+            new("g2","physical-b","sku","variant",3,false,false,true),
+            new("g1","unrelated-a","other","v",4,false,false,true),
+            new("g2","unrelated-b","other","v",7,false,false,true),
+            new("g1","unique-a","special","v",1,true,false,false)];
+var permit=new Permit(b,1,7,"sku","actual-receipt",true,grids);
+var f=new Frame(b,1,100,100,177,grids,rows,true,true,true,true,true,true,true,true,false,true,true);
+HashSet<string> usable=["g1"];
+Plan Run(Frame obs,Permit? p=null,bool enabled=true,bool clear=true)=>BeforeClear(enabled,p??permit,obs,usable,clear);
+var plan=Run(f);
+Check(plan.Decision==Act.ScopedPeriodic && plan.Preserve.Length==2,"exact two physical tracked rows");
+Check(plan.ClearAll.Length==2&&plan.ClearUsable.Length==0,"clear-all once, no duplicate gone notification");
+var single=Run(f,clear:false);
+Check(single.ClearAll.Length==0&&single.ClearUsable.Single().Ref=="unrelated-a","usable-only clear excludes other grid");
+Check(Run(f,enabled:false).Decision==Act.Vanilla,"default off");
+Check(BeforeClear(true,null,f,usable,true).Decision==Act.Vanilla,"no permit");
+Check(Run(f with{Scope=b with{Home="elsewhere"}}).Decision==Act.Vanilla,"unrelated shop");
+Check(Run(f with{Scope=b with{DurableSeller="replacement"}}).Decision==Act.Quarantine,"replacement same premises");
+Check(Run(f with{Scope=b with{Faction="foreign"}}).Decision==Act.Quarantine,"ownership changed");
+Check(Run(f with{Scope=b with{RuntimeGeneration="new"}}).Decision==Act.Quarantine,"cold rebind required");
+Check(Run(f with{Fills=0,NativeGenesis=true}).Decision==Act.Quarantine,"initial genesis left to native, no managed eligibility");
+Check(Run(f with{Fills=2}).Decision==Act.Quarantine,"unexpected fill count");
+Check(Run(f,permit with{WholePurseAuthorized=false}).Decision==Act.Quarantine,"whole business currency permission required");
+Check(Run(f with{WindowSettled=false}).Decision==Act.Wait,"open or pending transaction");
+Check(Run(f with{InteriorClear=false}).Decision==Act.Wait,"occupied interior");
+Check(Run(f with{Due=101}).Decision==Act.Wait,"not yet due");
+Check(Run(f with{AllGrids=false}).Decision==Act.Quarantine,"partial load");
+Check(Run(f with{LiveSeller=false}).Decision==Act.Quarantine,"retired seller");
+Check(Run(f with{Solo=false}).Decision==Act.Quarantine,"server split purse unsupported");
+Check(Run(f with{Holders=[grids[0],grids[0]]}).Decision==Act.Quarantine,"duplicate grid");
+Check(Run(f with{Rows=[rows[0],rows[0]]}).Decision==Act.Quarantine,"duplicate item reference");
+Check(Run(f with{Rows=[rows[0],rows[1] with{Variant="mismatch"}]}).Decision==Act.Quarantine,"mixed tracked variants");
+Check(Run(f with{Rows=[rows[0] with{Plain=false}]}).Decision==Act.Quarantine,"unsupported physical row");
+Check(Run(f with{Rows=rows.Where(r=>r.Sku!="sku").ToArray()}).Decision==Act.ScopedPeriodic,"sold-out tracked SKU never refilled");
+Candidate[] rolled=[new("n1","sku",8,false,false),new("n2","other",2,false,false),new("cats","money",300,true,false)];
+var admitted=Generated(permit,plan,rolled)!;
+Check(admitted.Length==1&&admitted[0].Ref=="n2","post native filter drops tracked and manufactured money only");
+Check(Generated(permit,plan,[rolled[0] with{Special=true}]) is null,"unexpected special roll");
+var after=f with{Fills=2,Due=200,Rows=[rows[0],rows[1],rows[4],new("g1","n2","other","v",2,false,false,true)]};
+Check(Verify(permit,f,after,plan,admitted),"same exact rows and purse receipt");
+Check(!Verify(permit,f,after with{Purse=178},plan,admitted),"purse reset refused");
+Check(!Verify(permit,f,after with{Rows=[rows[0] with{Ref="copy"},rows[1],rows[4]]},plan,admitted),"copy repair refused");
+Check(!Verify(permit,f,after with{Rows=[rows[0] with{Units=3},rows[1],rows[4]]},plan,admitted),"inflated tracked quantity refused");
+Check(!Verify(permit,f,after with{Rows=[rows[0] with{Grid="g2"},rows[1],rows[4]]},plan,admitted),"tracked relocation refused");
+Check(!Verify(permit,f,after with{Rows=[rows[0],rows[1],rows[4],rows[2]]},plan,admitted),"clear receipt mismatch");
+Check(!Verify(permit,f,after with{Rows=[rows[0],rows[1]]},plan,admitted),"unique row loss");
+Check(!Verify(permit,f,after with{Due=100},plan,admitted),"schedule not advanced");
+Check(!Verify(permit,f,after with{Tick=101},plan,admitted),"nonadjacent receipt");
+var cash=new Row("g2","existing-money","cash-record","v",700,false,true,true);
+var cashFrame=f with{Rows=[..rows,cash]};var cashPlan=Run(cashFrame);
+Check(cashPlan.Preserve.Contains(cash)&&!cashPlan.ClearAll.Contains(cash),"physical cash preserved alongside purse");
+Check(Verify(permit,cashFrame,after with{Rows=[..after.Rows,cash]},cashPlan,admitted),"physical cash receipt");
+Check(!Verify(permit,cashFrame,after,cashPlan,admitted),"physical cash loss refused");
+Check(Run(cashFrame with{CompleteCashCustody=false}).Decision==Act.Quarantine,"unaccounted nested cash");
+Console.WriteLine($"{checks} isolated pure contract checks");
