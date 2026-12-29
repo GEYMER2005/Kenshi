@@ -25,4 +25,8 @@ $new=$new.Replace($dispose,(@('#if MEITOU_DRY_QA','        DisposeDryQaOptionalH
 $tickHead='    public void RunTick(bool publish = true, bool views = true)'+$line+'    {'+$line
 if([regex]::Matches($old,[regex]::Escape($tickHead)).Count -ne 1){throw 'Ambiguous RunTick cut.'}
 $new=$new.Replace($tickHead,($tickHead+(@('#if MEITOU_DRY_QA','        if (DryQaBlocksNextTick()) return;','#endif','')-join $line)))
+foreach($faultCut in '        AfterPhase?.Invoke(this, "commit");','        FinishTick(table, prof, publish, views);'){
+    if([regex]::Matches($old,[regex]::Escape($faultCut)).Count -ne 1){throw 'Ambiguous invalid-receipt tick cut.'}
+    $new=$new.Replace($faultCut,(@('#if MEITOU_DRY_QA','        if (DryQaFaultBlocksRemainder()) return;','#endif',$faultCut)-join $line))
+}
 [IO.File]::WriteAllText($world,$new,[Text.UTF8Encoding]::new($false))

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <TargetFramework>net11.0</TargetFramework><AssemblyName>LebDryWorkshopHost052</AssemblyName>
+  <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+ </PropertyGroup>
+ <ItemGroup>
+  <Compile Include="Loader.cs;$(EnginePinSource)"/>
+  <Reference Include="Meitou.Core" HintPath="$(SdkDir)/Meitou.Core.dll"/>
+  <Reference Include="Meitou.Data" HintPath="$(SdkDir)/Meitou.Data.dll"/>
+  <Reference Include="Meitou.Simulation" HintPath="$(EngineAssembly)"/>
+  <Reference Include="MeitouClient" HintPath="$(SdkDir)/MeitouClient.dll"/>
+ </ItemGroup>
+</Project>

@@ -194,6 +194,26 @@ using(var unbound=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=
         "An engine tick began after the terminal put fence.");
 }
 
+var faultLog=new List<string>();
+var faultHost=new DryQaCarryHost(DryQaCarryHost.Mode.Active,physicalStageApproved:true,log:faultLog.Add);
+SimulationExtensions.Made(faultHost,new(claimOwner,"qa-malformed-post-put",SystemAnchor.End,_=>faultHost));
+var faultAi=new AiSystem(PopulationData.Create(database,[])){Extensions=extensions};
+using(var faultWorld=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0),[faultAi,production,faultHost]))
+{
+    faultWorld.TellReady(false);
+    faultWorld.Characters.Phase=TablePhase.Commit;
+    var bogus=new DryUnitReceipt(DryUnitReason.Committed,new(faultWorld.Tick,0,9,1,0),new(faultWorld.Tick,1,8,0,1),null);
+    Assert(!faultHost.CompleteDeliveryFence(faultWorld,new CharacterId(3,1),bogus)&&
+        faultHost.TerminalReceipt is null&&faultHost.FaultBlocksRemainder(faultWorld)&&faultHost.BlockNextTick(faultWorld)&&
+        faultLog.Count(x=>x.Contains("\"terminal\":\"fault-frozen\"",StringComparison.Ordinal)&&x.Contains("\"pass\":false",StringComparison.Ordinal))==1&&
+        !faultLog.Any(x=>x.Contains("PUT",StringComparison.Ordinal)),
+        "An invalid delivered receipt did not lock both serial remainder and next tick, or falsely claimed PUT.");
+    var frozen=faultWorld.Tick;
+    faultWorld.RunTick(publish:false,views:false);
+    Assert(faultWorld.Tick==frozen&&faultHost.CommitVisits==0&&faultWorld.Machines.Version==0,
+        "An invalid receipt allowed another world mutation.");
+    faultWorld.Characters.Phase=TablePhase.Outside;
+}
 var life=new GoalLifecycleProbe();
 SimulationExtensions.Made(life,new(claimOwner,"qa-goal-lifetime-test",SystemAnchor.End,_=>life));
 var lifeAi=new AiSystem(PopulationData.Create(database,[])){Extensions=extensions};

@@ -1,4 +1,5 @@
 #if MEITOU_DRY_QA
+using System.Text.Json;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Simulation.Ai;
 using Meitou.Simulation.Movement;
@@ -19,7 +20,10 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     private readonly Mode _mode;
     private readonly bool _physicalStageApproved;
     private readonly ProductionSystem.DryCarryPlanner _planner=new();
-    private bool _ready,_ended,_disposed;
+    private bool _ready,_ended,_disposed,_fault;
+    private readonly Action<string>? _log;
+    private string? _lastState;
+    private string ModeName=>_mode==Mode.Active?"active":"control";
     private DryQaReceiptBarrier _receiptBarrier = new();
     internal ProductionSystem.DryUnitReceipt? TerminalReceipt => _receiptBarrier.Receipt;
     internal int CommitVisits { get; private set; }
@@ -30,8 +34,8 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
 
     // Only private offline tests and a future reviewed host within the overlay assembly can create it.
     // The test authorization bit is not exported to code mods or to vanilla console commands.
-    internal DryQaCarryHost(Mode mode=Mode.Disabled,bool physicalStageApproved=false)
-    { _mode=mode; _physicalStageApproved=physicalStageApproved; }
+    internal DryQaCarryHost(Mode mode=Mode.Disabled,bool physicalStageApproved=false,Action<string>? log=null)
+    { _mode=mode; _physicalStageApproved=physicalStageApproved; _log=log; }
 
     internal bool WantsRegistration=>_mode==Mode.Active&&_physicalStageApproved;
     public void Register(ChooserRegistry chooser)
@@ -45,6 +49,10 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         _world=world;
         _ready=WantsRegistration&&!fromSave&&string.IsNullOrEmpty(world.Start.SaveFolder)&&
             world.Settings.Server is null&&world.Players.Seats.Count==1&&OwnedClaim(world);
+        if(!fromSave&&string.IsNullOrEmpty(world.Start.SaveFolder)&&world.Settings.Server is null&&world.Players.Seats.Count==1&&
+           _physicalStageApproved&&(_mode==Mode.Disabled||_ready))
+            Note("ARMED",new{world.Tick,mode=ModeName,town=ProductionSystem.DryQaTown,owner=ProductionSystem.DryQaOwner,
+                donor=ProductionSystem.DryQaDonor,target=ProductionSystem.DryQaTarget});
     }
 
     private bool OwnedClaim(World w)=>SimulationExtensions.FactoryOf(this)?.Owner==GoalOwner&&
@@ -60,15 +68,30 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         if(!_ready||_ended||!ReferenceEquals(_world,world)||world.Characters.Phase!=TablePhase.Commit||
             world.SystemOf<ProductionSystem>() is not {} production||!OwnedClaim(world))return;
         PlannerPulses++;
-        var result=_planner.Pulse(world,production);
-        Last=result;
-        if(result.Step==ProductionSystem.DryCarryStep.Delivered)
+        ProductionSystem.DryCarryReport result;
+        try { result=_planner.Pulse(world,production); }
+        catch(Exception ex) when(ex is not OutOfMemoryException)
         {
-            if(result.Receipt is not {} receipt||!TrySealTerminal(world,receipt))
-            {
-                _ended=true;Volatile.Write(ref _offer,null);
-                throw new InvalidOperationException("Dry delivery returned without a valid same-commit exact receipt.");
-            }
+            FreezeFault(world,"planner-exception:"+ex.GetType().Name);
+            return;
+        }
+        var stateActor=_planner.BoundActor;
+        bool holds=!stateActor.IsNone&&world.Characters.TryResolveNext(stateActor,out int at)&&
+            ModGoals.Holds(world,at,ProductionSystem.DryCarryGoal);
+        if(result.Step==ProductionSystem.DryCarryStep.Delivered&&!CompleteDeliveryFence(world,stateActor,result.Receipt))return;
+        Last=result;
+        string state=result.Step+":"+result.Reason+":"+holds;
+        if(_lastState!=state)
+        {
+            _lastState=state;
+            Note("STATE",new{world.Tick,mode=ModeName,step=result.Step.ToString(),reason=result.Reason,
+                actor=stateActor.ToString(),holdingGoal=holds,walkFrames=_planner.WalkFrames});
+        }
+        if(result.Receipt is {} r)
+        {
+            Note(result.Step==ProductionSystem.DryCarryStep.Delivered?"PUT":"PICKUP",
+                new{world.Tick,mode=ModeName,actor=stateActor.ToString(),source=ProductionSystem.DryQaDonor,target=ProductionSystem.DryQaTarget,
+                    raw=ProductionSystem.DryQaRaw,token="lot-1",before=r.Before,after=r.After});
         }
         if(result.Step is ProductionSystem.DryCarryStep.Delivered or ProductionSystem.DryCarryStep.Blocked or
            ProductionSystem.DryCarryStep.CustodyUncertain)
@@ -78,12 +101,38 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             if(previous is {} old&&world.Characters.TryResolveNext(old.Actor,out int s)&&
                ModGoals.Holds(world,s,ProductionSystem.DryCarryGoal))
                 ModGoals.Done(world,s,ProductionSystem.DryCarryGoal);
+            bool pass=result.Step==ProductionSystem.DryCarryStep.Delivered;
+            Note("END",new{world.Tick,mode=ModeName,pass,outcome=result.Reason,actor=stateActor.ToString(),
+                terminal=pass?"put-sealed":"blocked",save=false,npcOrders=0});
             return;
         }
         var actor=_planner.OfferedActor;
         Volatile.Write(ref _offer,actor.IsNone?null:new(actor,world.Tick));
     }
 
+    private void Note(string code,object value)
+    {
+        if(_log is null)return;
+        try { _log("DRY_CARRY052 "+code+" "+JsonSerializer.Serialize(value)); }
+        catch(Exception ex) when(ex is not OutOfMemoryException) { /* telemetry cannot reopen the fence */ }
+    }
+
+    internal bool CompleteDeliveryFence(World world,CharacterId actor,ProductionSystem.DryUnitReceipt? receipt)
+    {
+        if(!_ready||_ended||!ReferenceEquals(world,_world)||world.Characters.Phase!=TablePhase.Commit)return false;
+        if(!actor.IsNone&&receipt is {} accepted&&TrySealTerminal(world,accepted))return true;
+        FreezeFault(world,"invalid-delivered-receipt");
+        return false;
+    }
+    private void FreezeFault(World world,string reason)
+    {
+        _fault=true;_ended=true;Interlocked.Exchange(ref _offer,null);
+        Last=new(ProductionSystem.DryCarryStep.CustodyUncertain,reason);
+        Note("END",new{world.Tick,mode=ModeName,pass=false,outcome=reason,actor=_planner.BoundActor.ToString(),
+            terminal="fault-frozen",save=false,npcOrders=0});
+    }
+
+    internal bool FaultBlocksRemainder(World world)=>_fault&&ReferenceEquals(_world,world);
     public float Desire(in ModGoalAsk ask) =>
         _mode==Mode.Active&&Volatile.Read(ref _offer) is {} token&&ask.Type==ProductionSystem.DryCarryGoal&&
         ask.Id==token.Actor&&ask.Role==AiRole.Leader&&!ask.PlayerSide&&!ask.IsAnimal&&!ask.InCombat&&
@@ -116,7 +165,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         _ready&&_mode==Mode.Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&
         OwnedClaim(world)&&_receiptBarrier.Seal(world,receipt);
     internal bool BlockNextTick(World world) =>
-        _mode==Mode.Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&_receiptBarrier.BarsNextTick(world);
+        _mode==Mode.Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&(_fault||_receiptBarrier.BarsNextTick(world));
 
     public void End(World world,int slot,CharacterId id,TaskType type,ModGoalEnd why)
     {
@@ -157,6 +206,7 @@ internal sealed class DryQaReceiptBarrier
 public sealed partial class World
 {
     private bool DryQaBlocksNextTick() => SystemOf<DryQaCarryHost>()?.BlockNextTick(this) == true;
+    private bool DryQaFaultBlocksRemainder() => SystemOf<DryQaCarryHost>()?.FaultBlocksRemainder(this) == true;
     private void ApplyDryQaOptionalCommit() => SystemOf<DryQaCarryHost>()?.OnDryQaCommit(this);
     private void DisposeDryQaOptionalHost() => SystemOf<DryQaCarryHost>()?.Dispose();
 }

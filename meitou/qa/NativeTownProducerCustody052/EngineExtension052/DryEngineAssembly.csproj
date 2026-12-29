@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
  <PropertyGroup>
   <AssemblyName>Meitou.Simulation</AssemblyName>
+  <Version>0.52.0</Version><AssemblyVersion>0.52.0.0</AssemblyVersion><FileVersion>0.52.0.0</FileVersion>
   <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   <DefineConstants Condition="&apos;$(DryEnable)&apos; != &apos;false&apos;">$(DefineConstants);MEITOU_DRY_QA;MEITOU_DRY_QA_SOURCE_TESTS</DefineConstants>
   <RestoreSources>$(MSBuildProjectDirectory)/offline-packages</RestoreSources>
@@ -13,6 +14,10 @@
   <Using Include="CoreMathSharp"/>
   <Using Include="Meitou.Data.SimRotation" Alias="SimRotation"/>
   <InternalsVisibleTo Include="Meitou.Tests"/>
+  <InternalsVisibleTo Include="MeitouClient"/>
+  <InternalsVisibleTo Include="meitou-tools"/>
+  <InternalsVisibleTo Include="meitou-benchmarks"/>
+  <InternalsVisibleTo Include="LebDryWorkshopHost052" Condition="&apos;$(DryEnable)&apos; != &apos;false&apos;"/>
   <Reference Include="Meitou.Core" HintPath="$(SdkDir)/Meitou.Core.dll"/>
   <Reference Include="Meitou.Data" HintPath="$(SdkDir)/Meitou.Data.dll"/>
   <Reference Include="CoreMathSharp" HintPath="$(SdkDir)/CoreMathSharp.dll"/>

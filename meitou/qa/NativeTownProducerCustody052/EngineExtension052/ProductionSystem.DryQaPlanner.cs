@@ -38,6 +38,8 @@ public sealed partial class ProductionSystem
         private PathResult? _forwardResult,_returnResult;
         private ItemInstance? _unit;
 
+        internal CharacterId BoundActor => _worker;
+        internal int WalkFrames => _movingFrames;
         internal CharacterId OfferedActor => _step is DryCarryStep.Candidate or DryCarryStep.Picked or DryCarryStep.WalkIssued or DryCarryStep.Travelling
             ? _worker : CharacterId.None;
         internal DryCarryReport Cancel(string why) => Stop(why);
