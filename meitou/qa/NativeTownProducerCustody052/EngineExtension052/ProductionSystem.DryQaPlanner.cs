@@ -78,10 +78,14 @@ public sealed partial class ProductionSystem
                     _empty=true;_worker=who;
                     return new(_step,"observed-virgin-source");
                 }
-                if(!_empty||output.Count!=1||mine.Operators!=1||cold.Ai?.WorkOperate?.Key!=DryQaDonor||
-                   cold.Ai.Step!=TaskType.OperateMachinery||!cold.Operating||!AtTownWork(w,slot,donor,0)||
-                   w.Walkability is not NavmeshWalkability nav)
-                    return new(_step,"await-exact-empty-to-one-native-quarry-worker");
+                // Keep the exact existing gate. Report only changes in reject bits and zero/one/many.
+                var nav=w.Walkability as NavmeshWalkability;
+                int reject=QuarryEvidenceBits(_empty,output.Count,mine.Operators,
+                    cold.Ai?.WorkOperate?.Key==DryQaDonor,cold.Ai?.Step==TaskType.OperateMachinery,
+                    cold.Operating,AtTownWork(w,slot,donor,0),nav is not null);
+                if(reject!=0||nav is null)
+                    return new(_step,FormattableString.Invariant(
+                        $"await-exact-empty-to-one-native-quarry-worker;reject={reject:X2};stockBand={Math.Clamp(output.Count,0,2)};task={(CharacterTask)w.Characters.Next[slot].Task};walk={w.Walkability.GetType().Name}"));
                 if(!DrySurface(w,position)||inventory.Searched(carriedBags:false).Any(i=>i.Record==DryQaRaw)||
                    nav.FloorNear(target.Position.X,target.Position.Z,target.Position.Y,8) is not {} goal||
                    !DrySurface(w,goal)||Vector3.Distance(goal,target.Position)>8||Vector3.Distance(position,goal) is <100 or >280)
@@ -159,6 +163,11 @@ public sealed partial class ProductionSystem
             _step=DryCarryStep.Delivered;_unit=null;
             return new(_step,"native-deposit-receipt-not-refinery-production",delivered);
         }
+
+        // Bit order is a telemetry contract; zero means precisely the prior conjunction.
+        internal static int QuarryEvidenceBits(bool empty,int stock,int operators,bool post,bool row,bool operating,bool contact,bool nav)=>
+            (empty?0:1)|(stock==1?0:2)|(operators==1?0:4)|(post?0:8)|(row?0:16)|
+            (operating?0:32)|(contact?0:64)|(nav?0:128);
 
         internal static bool NativeQuarryReleased(AiMind? mind,int operators)=>
             mind is {Behaviour:AiBehaviour.Duty,WorkActive:false}&&operators==0;

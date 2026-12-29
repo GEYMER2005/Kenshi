@@ -265,6 +265,10 @@ Assert(window.Sample(10,who,0,false,true)==0&&window.Sample(12,who,1,true,true)=
 window=new DryQaControlWindow();
 Assert(window.Sample(10,who,0,false,true)==0&&window.Sample(11,who,1,true,true)==0&&
     window.Sample(12,who,1,false,false)==-1,"Control does not ignore dirty state after production.");
+Assert(DryCarryPlanner.QuarryEvidenceBits(true,1,1,true,true,true,true,true)==0&&
+    DryCarryPlanner.QuarryEvidenceBits(true,1,1,true,true,true,false,false)==0xC0&&
+    DryCarryPlanner.QuarryEvidenceBits(false,2,0,false,false,false,false,false)==0xFF,
+    "Quarry reject telemetry must preserve proof predicates and distinguish contact from nav.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal
