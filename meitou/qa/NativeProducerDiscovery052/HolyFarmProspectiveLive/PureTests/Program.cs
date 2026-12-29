@@ -37,4 +37,14 @@ Check(VolunteerGate.Exact("1.0",from,to,path,7,_=>true),"full native normalized 
 Check(!VolunteerGate.Exact("1.0",from,to,path,8,_=>true),"foreign door version route");
 Check(!VolunteerGate.Exact("1.0",from,to,path with{Provisional=true},7,_=>true),"provisional route");
 Check(!VolunteerGate.Exact("1.0",from,to,path,7,v=>v.X<10||v.X>20),"intermediary invalid surface");
+var oldSlot=new Discovery.Input(new object(),0,"1914-gamedata.base",1,10,0,0,.012002449f,10,true,true);
+var currentSlot=oldSlot with{Level=.012094119f};
+Check(ProspectiveRainSlot(oldSlot,currentSlot,.0001f,.0001f,1f/30,1f/30,30),"observed-scale natural fractional increase keeps geometry only");
+Check(!ProspectiveRainSlot(oldSlot,currentSlot with{Level=.8f},.0001f,.0001f,1f/30,1f/30,30),"giant level jump denied");
+Check(!ProspectiveRainSlot(oldSlot,currentSlot with{Level=.01f},.0001f,.0001f,1f/30,1f/30,30),"regression denied");
+Check(!ProspectiveRainSlot(oldSlot,currentSlot with{Level=float.NaN},.0001f,.0001f,1f/30,1f/30,30),"invalid level denied");
+Check(!ProspectiveRainSlot(oldSlot,currentSlot with{Count=1},.0001f,.0001f,1f/30,1f/30,30),"count changed");
+Check(!ProspectiveRainSlot(oldSlot,currentSlot with{Room=9},.0001f,.0001f,1f/30,1f/30,30),"demand changed");
+Check(!ProspectiveRainSlot(oldSlot,currentSlot with{Identity=new object()},.0001f,.0001f,1f/30,1f/30,30),"slot replaced");
+Check(!ProspectiveRainSlot(oldSlot,currentSlot,.0001f,.0002f,1f/30,1f/30,30),"native water rate changed");
 Console.WriteLine($"PASS {n} data-derived marker/door/route negative controls, no native actor or movement.");

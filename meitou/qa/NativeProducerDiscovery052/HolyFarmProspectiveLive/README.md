@@ -38,3 +38,25 @@ two actual exact complete no-walk route responses and terminal no custody.
 28 pure controls and actual packaged .52 typed native getter checks passed;
 actual mocked boot/port/limits/commands and exact marker/path receipt tests passed;
 real VerifyOnly passed. Actual new route runtime not yet launched/proven.
+
+The initial actual route request on 015318651 passed both exact native marker
+contacts at tick3930, but its original full `Discovery.Input` record equality
+necessarily failed at tick3960 as native partial rain water Level increased
+from 0.012002449 to 0.012094119. This does not establish that the remaining
+native actor/door/mesh/marker predicates all stayed unchanged. The new
+`HOLYPROS_ROUTE052_STALE` terminal sample exposes each exact predicate,
+including native scope stamp, distances and before/after slot quantities.
+
+The prospective path-only comparison now excludes only this naturally
+changing fractional Level from exact slot equality, and only for the exact
+water slot with positive live demand and finite monotone 0..1 Level.
+Native FarmTick adds at most `Wetness * WaterRate * input.Rate *
+TickSeconds * 3` per active tick (installed .52 source). Using normalized
+wetness upper bound 1, the observer permits at most that rate times the
+measured native tick span plus 0.00002 float allowance, at most 1200 ticks
+across the two 600-tick legs. Exact rate, WaterRate, TickSeconds, physical
+Count, Stray, capacity, Room, FillOrder, Takes, identity, actor, marker,
+mesh/door and producer output guards remain fenced. An invalid/regressed/
+oversized fraction or any other changed field still terminates without
+resubmit. This is a trajectory scope guard, not a physical custody receipt:
+no crop watering, item transfer, task assignment or settlement is authorized.

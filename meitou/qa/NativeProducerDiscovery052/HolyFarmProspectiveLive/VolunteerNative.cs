@@ -44,6 +44,7 @@ internal sealed class VolunteerNative(Action<string> log):IDisposable
     object? walk;
     object? nativeWorld;
     int doors;
+    float originWaterRate,originTickSeconds;
     long sent,request;
     int leg;
     Discovery.Pair? previous;
@@ -142,26 +143,56 @@ internal sealed class VolunteerNative(Action<string> log):IDisposable
         var aq=StandMarker(w,p.Db,ai,well,w.Characters.Next[i],at);
         var bq=aq.HasValue?StandMarker(w,p.Db,ai,farm,w.Characters.Next[i],aq.Value.Point):null;
         if(!aq.HasValue||!bq.HasValue)return Wait(w,"decoded-native-marker-or-floor-refused");
+        if(pair.Recipient.Identity is not Meitou.Simulation.Production.Machine crop||crop.Farm is null||crop.Roofed||
+           !float.IsFinite(crop.WaterRate)||crop.WaterRate<=0||!float.IsFinite(w.TickSeconds)||w.TickSeconds<=0)
+            return Wait(w,"native-rain-progress-bound-unavailable");
         var a=(Vector3?)aq.Value.Point;var b=(Vector3?)bq.Value.Point;
         if(paths is null)
         {
             log(FormattableString.Invariant($"HOLYPROS_MARKER052_ACCEPT tick={w.Tick} actor={eligible.member} site={well.Key} kind={aq.Value.Kind} nodes={aq.Value.Nodes} index={aq.Value.Index?.ToString()??"none"} snap={aq.Value.Snap:R} strictSurface=True detachedContact=True"));
             log(FormattableString.Invariant($"HOLYPROS_MARKER052_ACCEPT tick={w.Tick} actor={eligible.member} site={farm.Key} kind={bq.Value.Kind} nodes={bq.Value.Nodes} index={bq.Value.Index?.ToString()??"none"} snap={bq.Value.Snap:R} strictSurface=True detachedContact=True"));
             chosen=eligible.member;origin=at;wellStand=a.Value;farmStand=b.Value;walk=w.Walkability;nativeWorld=nav.World;doors=nav.Doors.Version;
-            previous=pair;sent=w.Tick;
+            previous=pair;sent=w.Tick;originWaterRate=crop.WaterRate;originTickSeconds=w.TickSeconds;
             paths=new PathService(w.Walkability,synchronous:false);
             request=paths.Submit(chosen,PathService.NpcOwner,origin,wellStand,CombatSteering.Radius(cold),WaterCost.Of(cold),cold.RoadPreference);
             log("HOLYPROS_ROUTE052_REQUEST actor="+chosen+" record="+cold.RecordId+" home="+eligible.s.HomeBuilding!.Key+" template="+eligible.s.TemplateId+" qualifying="+options.Length+
                 $" wellMarker={wellStand} farmMarker={farmStand} leg=1 readOnly=True");
             return false;
         }
+        bool sameTopologySlot=previous is not null&&MarkerQualification.ProspectiveRainSlot(previous.Slot,pair.Slot,
+            originWaterRate,crop.WaterRate,originTickSeconds,w.TickSeconds,w.Tick-previous.Tick);
         if(chosen!=eligible.member||Vector3.Distance(origin,at)>1||wellStand!=a.Value||farmStand!=b.Value||
            walk is null||nativeWorld is null||!MarkerQualification.StillNativeStamp(walk,w.Walkability,nativeWorld,nav.World,doors,nav.Doors.Version)||
            previous is null||!ReferenceEquals(previous.Source.Identity,pair.Source.Identity)||
            !ReferenceEquals(previous.Recipient.Identity,pair.Recipient.Identity)||
            !ReferenceEquals(previous.Slot.Identity,pair.Slot.Identity)||previous.Slot.Item!=pair.Slot.Item||
-           previous.Slot!=pair.Slot||previous.Product!=pair.Product||w.Tick-sent>600)
+           !sameTopologySlot||previous.Product!=pair.Product||w.Tick-sent>600)
+        {
+            // Terminal diagnostics only. Retain every original fail-closed
+            // predicate and never resubmit a path after any uncertainty.
+            var slot=previous?.Slot;
+            log("HOLYPROS_ROUTE052_STALE "+System.Text.Json.JsonSerializer.Serialize(new{
+                tick=w.Tick,requestTick=sent,elapsed=w.Tick-sent,leg=leg+1,actor=eligible.member.ToString(),
+                actorSame=chosen==eligible.member,originDistance=Vector3.Distance(origin,at),
+                wellPointSame=wellStand==a.Value,wellPointDistance=Vector3.Distance(wellStand,a.Value),
+                farmPointSame=farmStand==b.Value,farmPointDistance=Vector3.Distance(farmStand,b.Value),
+                walkSame=ReferenceEquals(walk,w.Walkability),meshWorldSame=ReferenceEquals(nativeWorld,nav.World),
+                doorsBefore=doors,doorsNow=nav.Doors.Version,
+                sourceSame=previous is not null&&ReferenceEquals(previous.Source.Identity,pair.Source.Identity),
+                recipientSame=previous is not null&&ReferenceEquals(previous.Recipient.Identity,pair.Recipient.Identity),
+                slotSame=previous is not null&&ReferenceEquals(previous.Slot.Identity,pair.Slot.Identity),
+                slotItemSame=slot.HasValue&&slot.Value.Item==pair.Slot.Item,
+                slotSnapshotSame=slot.HasValue&&slot.Value==pair.Slot,sameTopologySlot,
+                originWaterRate,currentWaterRate=crop.WaterRate,originTickSeconds,currentTickSeconds=w.TickSeconds,
+                snapshotBefore=slot.HasValue?new{slot.Value.Index,slot.Value.Item,slot.Value.Rate,slot.Value.Capacity,
+                    slot.Value.Count,slot.Value.Stray,slot.Value.Level,slot.Value.Room,slot.Value.InFillOrder,slot.Value.Takes}:null,
+                snapshotAfter=new{pair.Slot.Index,pair.Slot.Item,pair.Slot.Rate,pair.Slot.Capacity,
+                    pair.Slot.Count,pair.Slot.Stray,pair.Slot.Level,pair.Slot.Room,pair.Slot.InFillOrder,pair.Slot.Takes},
+                outputSame=previous is not null&&previous.Product==pair.Product,outputBefore=previous?.Product,
+                outputAfter=pair.Product,readOnly=true,resubmit=false}));
             return Wait(w,"native-route-scope-moved-or-stale");
+        }
+
         var answers=paths.Drain();
         if(answers.Count==0)return false;
         if(answers.Count!=1||answers[0].Character!=chosen||answers[0].Id!=request)return Wait(w,"nonexact-path-response");

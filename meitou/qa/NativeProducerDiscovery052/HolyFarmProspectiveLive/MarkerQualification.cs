@@ -37,4 +37,23 @@ internal static class MarkerQualification
     }
     internal static bool StillNativeStamp(object oldWalk,object newWalk,object oldMesh,object newMesh,int oldDoors,int newDoors)=>
         ReferenceEquals(oldWalk,newWalk)&&ReferenceEquals(oldMesh,newMesh)&&oldDoors==newDoors;
+    // Native FarmTick: clamped rain addition wetness * WaterRate * input.Rate *
+    // TickSeconds * 3, with optional DrawWater only subtracting when Count
+    // remains unchanged. This bounded comparison is geometry-only, not a
+    // custody quote or same-cut settlement witness.
+    internal static bool ProspectiveRainSlot(Discovery.Input before,Discovery.Input after,
+        float oldWaterRate,float newWaterRate,float oldTickSeconds,float newTickSeconds,long elapsed)
+    {
+        if(!ReferenceEquals(before.Identity,after.Identity)||before with{Level=after.Level}!=after||
+           before.Item!="1914-gamedata.base"||before.Index!=0||before.Rate<=0||before.Room<1||!before.InFillOrder||!before.Takes||
+           !float.IsFinite(before.Level)||!float.IsFinite(after.Level)||before.Level<0||after.Level<before.Level||after.Level>1||
+           !float.IsFinite(before.Rate)||!float.IsFinite(oldWaterRate)||oldWaterRate<=0||oldWaterRate!=newWaterRate||
+           !float.IsFinite(oldTickSeconds)||oldTickSeconds<=0||oldTickSeconds!=newTickSeconds||elapsed is <0 or >1200)
+           return false;
+        // Wetness is normalized; use its worst-case upper bound 1, not a
+        // sampled weather equality. Tiny fixed allowance covers float rounding
+        // near one over up to 1200 additions, not extra whole units.
+        double max=3d*oldWaterRate*before.Rate*oldTickSeconds*elapsed+0.00002;
+        return (double)after.Level-before.Level<=max;
+    }
 }
