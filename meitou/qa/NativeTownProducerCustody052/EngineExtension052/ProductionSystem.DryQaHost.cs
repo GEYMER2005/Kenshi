@@ -27,7 +27,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     private readonly int _controlTwoHorizon;
     private CharacterId _controlTwoActor=CharacterId.None;
     private long _controlTwoEmpty=-1;
-    private bool _controlTwoMined;
+    private bool _controlTwoMined,_workNoted,_twoTerminal;
     private (int Count,float Level,int Output) _refineryLast=(2,0,0);
     private bool Two=>_mode==Mode.ActiveTwo;
     private bool Active=>_mode is Mode.Active or Mode.ActiveTwo;
@@ -210,9 +210,10 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         }
         if(_two is null||!_two.Work(w,worker,w.Tick,count,level,progress,output,true))
         {FinishTwo(w,"refinery-accounting-refused");return;}
-        if(output==1||w.Tick%300==0||_refineryLast==(2,0,0))
+        if(output==1||w.Tick%300==0||!_workNoted)
             NoteTwo("WORK",new{w.Tick,actor=worker.ToString(),site=ProductionSystem.DryQaTarget,raw=ProductionSystem.DryQaRaw,
                 product="580-gamedata.base",count,level,progress,output,operators=1,nativeRow="OperateMachinery"});
+        _workNoted=true;
         if(output==1)
         {
             NoteTwo("OUTPUT",new{w.Tick,actor=worker.ToString(),site=ProductionSystem.DryQaTarget,raw=ProductionSystem.DryQaRaw,
@@ -226,6 +227,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     private void FinishTwo(World w,string outcome,bool pass=false,int output=0,float residual=0)
     {
         _ended=true;
+        _twoTerminal=pass;
         var offer=Interlocked.Exchange(ref _offer,null);
         if(!_fault&&offer is {} old&&w.Characters.TryResolveNext(old.Actor,out int slot)&&ModGoals.Holds(w,slot,ProductionSystem.DryCarryGoal))
             ModGoals.Done(w,slot,ProductionSystem.DryCarryGoal);
@@ -450,7 +452,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         _ready&&Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&
         OwnedClaim(world)&&_receiptBarrier.Seal(world,receipt);
     internal bool BlockNextTick(World world) =>
-        Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&(_fault||_receiptBarrier.BarsNextTick(world));
+        Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&(_fault||_twoTerminal||_receiptBarrier.BarsNextTick(world));
 
     public void End(World world,int slot,CharacterId id,TaskType type,ModGoalEnd why)
     {
