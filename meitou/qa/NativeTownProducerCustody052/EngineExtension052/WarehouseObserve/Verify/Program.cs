@@ -10,6 +10,10 @@ if(!Observer.EmptyDiskCut(new(true,true,"state",null,0,0))||
    !Observer.EmptyDiskCut(new(true,true,"state","inventory",1,0))||
    Observer.EmptyDiskCut(new(true,true,"state","inventory",1,1))||
    Observer.EmptyDiskCut(new(true,true,"state",null,2,0)))throw new InvalidOperationException("Cold empty disk cut must distinguish absent state/ambiguous/nonempty grid.");
+if(!Observer.BootstrapEmptyAllowed(new(true,true,"18205540-LEBDryWarehouse052QA-INGAME-State",null,0,0))||
+   Observer.BootstrapEmptyAllowed(new(true,true,"18205540-LEBDryWarehouse052QA-INGAME-State","inventory",1,1))||
+   Observer.BootstrapEmptyAllowed(new(true,true,"18205540-LEBDryWarehouse052QA-INGAME-State","inventory",1,0))||
+   Observer.BootstrapEmptyAllowed(new(true,true,"foreign-state",null,0,0)))throw new InvalidOperationException("Explicit known-empty bootstrap scope refused.");
 if(args.Length!=1)throw new ArgumentException("Expected private output only.");
 var path=Path.GetFullPath(args[0]);
 if(!path.StartsWith(@"D:\Kenshi-LEB-Test\DryWarehouse052-Observer-",StringComparison.Ordinal)||
