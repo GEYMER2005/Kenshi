@@ -15,7 +15,7 @@ namespace Meitou.Simulation;
 
 // This guarded source file contains no registration/export or ready-to-load package.
 // Source tests exercise actual World dispatch and unclaimed-goal refusals, not a loaded map goal win.
-internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorldReady,IDisposable
+internal sealed partial class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorldReady,IDisposable
 {
     internal const TaskType WaitRow=(TaskType)37203;
     internal const string GoalOwner="leb-private-dry-carry-052-qa";
@@ -57,13 +57,13 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
 
     // Only private offline tests and a future reviewed host within the overlay assembly can create it.
     // The test authorization bit is not exported to code mods or to vanilla console commands.
-    internal DryQaCarryHost(Mode mode=Mode.Disabled,bool physicalStageApproved=false,Action<string>? log=null,int controlTwoHorizon=0,bool warehouseStage=false)
-    { _mode=mode; _physicalStageApproved=physicalStageApproved; _log=log; _controlTwoHorizon=controlTwoHorizon; _warehouseStage=warehouseStage; if(Two)_planner=new(twoProof:true); }
+    internal DryQaCarryHost(Mode mode=Mode.Disabled,bool physicalStageApproved=false,Action<string>? log=null,int controlTwoHorizon=0,bool warehouseStage=false,bool warehouseRouteStage=false)
+    { _mode=mode; _physicalStageApproved=physicalStageApproved; _log=log; _controlTwoHorizon=controlTwoHorizon; _warehouseStage=warehouseStage; _warehouseRouteStage=warehouseRouteStage; if(Two)_planner=new(twoProof:true); }
 
     internal bool WantsRegistration=>Active&&_physicalStageApproved;
     public void Register(ChooserRegistry chooser)
     {
-        if(WantsRegistration)chooser.Goal(ProductionSystem.DryCarryGoal,this);
+        if(WantsRegistration){chooser.Goal(ProductionSystem.DryCarryGoal,this);RegisterWarehouseRoute(chooser);}
     }
 
     public void Ready(World world,bool fromSave)
@@ -152,7 +152,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         w.SystemOf<AiSystem>()?.Extensions is {} extensions&&
         extensions.GoalTypes.TryGetValue(ProductionSystem.DryCarryGoal,out var goal)&&goal.Owner==GoalOwner&&
         extensions.TaskOwners.GetValueOrDefault(ProductionSystem.DryCarryWalk)==GoalOwner&&
-        extensions.TaskOwners.GetValueOrDefault(WaitRow)==GoalOwner;
+        extensions.TaskOwners.GetValueOrDefault(WaitRow)==GoalOwner&&WarehouseRouteClaims(extensions);
 
     internal void OnDryQaCommit(World world)
     {
@@ -322,6 +322,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         {FinishTwo(w,"refinery-output-without-adjacent-operated-frame");return;}
         if(_two is null||!_two.Work(w,worker,w.Tick,count,level,progress,output,true))
         {FinishTwo(w,"refinery-accounting-refused");return;}
+        ObserveWarehouseOutputCut(w,worker,output);
         if(output==1||w.Tick%300==0||!_workNoted)
             NoteTwo("WORK",new{w.Tick,actor=worker.ToString(),site=ProductionSystem.DryQaTarget,raw=ProductionSystem.DryQaRaw,
                 product="580-gamedata.base",count,level,progress,output,operators=1,nativeRow="OperateMachinery"});
@@ -333,6 +334,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
                 levelAfter=level,outputBefore=_refineryLast.Output,outputAfter=output});
             if(_warehouseStage)NoteTwo("WAREHOUSE_OUTPUT",new{w.Tick,miner=worker.ToString(),porter=_warehousePorter.ToString(),site=ProductionSystem.DryQaDepot,units=0,serializedUnits=0,product=ProductionSystem.DryQaWarehouseFixture?"580-gamedata.base":"",transfers=0});
             FinishTwo(w,"native-refinery-output",true,output,count+level);
+            BeginWarehouseRoute(w,worker);
         }
         _refineryLast=(count,level,output);_refineryLastTick=w.Tick;
     }
@@ -528,6 +530,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
 
     public float Desire(in ModGoalAsk ask)
     {
+        if(ask.Type==WarehouseProductGoal)return WarehouseRouteDesire(ask);
         if(!Active||Volatile.Read(ref _offer) is not {} token||ask.Type!=ProductionSystem.DryCarryGoal||
            ask.Id!=token.Actor)return 0;
         bool positive=ask.Role==AiRole.Leader&&!ask.PlayerSide&&!ask.IsAnimal&&!ask.InCombat&&
@@ -543,6 +546,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
 
     public bool Start(World world,in ModGoalStart ask)
     {
+        if(ask.Type==WarehouseProductGoal)return WarehouseRouteStart(world,ask);
         StartCalls++;
         if(!_ready||_ended||!ReferenceEquals(world,_world)||!OwnedClaim(world))
             return _chooserTrace.Start(0);
@@ -568,10 +572,11 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         _ready&&Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&
         OwnedClaim(world)&&_receiptBarrier.Seal(world,receipt);
     internal bool BlockNextTick(World world) =>
-        Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&(_fault||_twoTerminal||_receiptBarrier.BarsNextTick(world));
+        Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&(_fault||(_twoTerminal&&!WarehouseRoutePending)||_receiptBarrier.BarsNextTick(world));
 
     public void End(World world,int slot,CharacterId id,TaskType type,ModGoalEnd why)
     {
+        if(type==WarehouseProductGoal){WarehouseRouteEnd(world,slot,id,why);return;}
         if(type!=ProductionSystem.DryCarryGoal||!ReferenceEquals(world,_world)||
            Volatile.Read(ref _offer) is not {} own||own.Actor!=id)return;
         EndCalls++;Interlocked.Exchange(ref _offer,null);_ended=true;
@@ -584,7 +589,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     {
         if(_disposed)return;
         _disposed=true;Interlocked.Exchange(ref _offer,null);
-        _planner.Dispose();
+        _planner.Dispose();DisposeWarehouseRoute();
     }
 }
 
@@ -697,6 +702,7 @@ public sealed partial class World
     private void ApplyDryQaOptionalCommit()
     {
         if(SystemOf<DryQaCarryHost>() is not {} host)return;
+        if(host.RunWarehouseRoute(this))return;
         if(!host.AdmitWarehouse(this))return;
         host.ReadDiagnostic(this);
         host.ReadControl(this);

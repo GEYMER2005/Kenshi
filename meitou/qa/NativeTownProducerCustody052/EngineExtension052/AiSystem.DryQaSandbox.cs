@@ -7,7 +7,8 @@ public sealed partial class AiSystem
     // The production helper has no call to this source-test seam.
     internal void DryQaTestUseChosenGoal(World world,int slot,AiMind mind,AiGoal selected,Blackboard board)
     {
-        if(selected.Task.Type!=Production.ProductionSystem.DryCarryGoal||world.Characters.Phase!=TablePhase.Commit)
+        if((selected.Task.Type!=Production.ProductionSystem.DryCarryGoal&&
+            (!DryQaCarryHost.WarehouseRouteCompiled||selected.Task.Type!=DryQaCarryHost.WarehouseProductGoal))||world.Characters.Phase!=TablePhase.Commit)
             throw new InvalidOperationException("QA source-test cannot drive any other actor boundary.");
         Act(world,slot,mind,selected,board);
     }

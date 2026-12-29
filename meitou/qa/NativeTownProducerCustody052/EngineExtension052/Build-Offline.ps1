@@ -1,6 +1,7 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Dotnet,[switch]$WarehouseSibling)
+param([Parameter(Mandatory)][string]$Dotnet,[switch]$WarehouseSibling,[switch]$WarehouseRouteSibling)
 $ErrorActionPreference='Stop'
+if($WarehouseRouteSibling -and !$WarehouseSibling){throw 'Route sibling requires exact warehouse sibling compile.'}
 $lab='D:\Kenshi-LEB-Test'
 $offline=Join-Path $lab 'FoodSaveRead052\MeitouClient-0.52.0'
 $sdk=Join-Path $lab 'client\0.52.0'
@@ -32,6 +33,7 @@ if($LASTEXITCODE -ge 8){throw 'Source copy failed.'}
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'ProductionSystem.DryQaUnit.cs') -Destination (Join-Path $run 'src\Meitou.Simulation\Production')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'ProductionSystem.DryQaPlanner.cs') -Destination (Join-Path $run 'src\Meitou.Simulation\Production')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'ProductionSystem.DryQaHost.cs') -Destination (Join-Path $run 'src\Meitou.Simulation\Production')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'ProductionSystem.DryWarehouseRoute.cs') -Destination (Join-Path $run 'src\Meitou.Simulation\Production')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'AiSystem.DryQaSandbox.cs') -Destination (Join-Path $run 'src\Meitou.Simulation\Ai')
 & (Join-Path $PSScriptRoot 'Apply-WorldHook.ps1') -Copy $run
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'DryEngineAssembly.csproj') -Destination $run
@@ -47,7 +49,7 @@ try {
     try {
         & $Dotnet build .\DryEngineAssembly.csproj -c Release "-p:SdkDir=$sdk" '-p:DryEnable=false' -m:1
         if($LASTEXITCODE){throw 'Default-compiled Simulation failed.'}
-        & $Dotnet run --project .\DryEngineTests -c Release "-p:SdkDir=$sdk" "-p:WarehouseEnable=$($WarehouseSibling.IsPresent.ToString().ToLowerInvariant())"
+        & $Dotnet run --project .\DryEngineTests -c Release "-p:SdkDir=$sdk" "-p:WarehouseEnable=$($WarehouseSibling.IsPresent.ToString().ToLowerInvariant())" "-p:WarehouseRouteEnable=$($WarehouseRouteSibling.IsPresent.ToString().ToLowerInvariant())"
         if($LASTEXITCODE){throw 'Opt-in native transfer tests failed.'}
     } finally {Pop-Location}
 } finally {

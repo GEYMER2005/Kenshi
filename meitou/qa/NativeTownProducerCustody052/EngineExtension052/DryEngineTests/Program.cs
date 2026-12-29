@@ -471,6 +471,51 @@ Assert(preparedPut.Committed&&lotBag.Items.Count==0&&lotStore.Items is [var depo
     preparedPut.After==new WarehouseCut(20,warehousePutCut.Version+1,0,0,1)&&
     !preparedLot.PutPrepared(warehouseRegistry,20,preparedPut.After,nativeProduct).Committed,
     "Exact native fixed-cell move must retain object identity and refuse duplicate deposit.");
+Assert(DryQaCarryHost.WarehouseOutputEligible(true,true,true,true,DryTwoLotLedger.Stage.ObservedOutput,2)&&
+    !DryQaCarryHost.WarehouseOutputEligible(false,true,true,true,DryTwoLotLedger.Stage.ObservedOutput,2)&&
+    !DryQaCarryHost.WarehouseOutputEligible(true,false,true,true,DryTwoLotLedger.Stage.ObservedOutput,2)&&
+    !DryQaCarryHost.WarehouseOutputEligible(true,true,false,true,DryTwoLotLedger.Stage.ObservedOutput,2)&&
+    !DryQaCarryHost.WarehouseOutputEligible(true,true,true,false,DryTwoLotLedger.Stage.ObservedOutput,2)&&
+    !DryQaCarryHost.WarehouseOutputEligible(true,true,true,true,DryTwoLotLedger.Stage.AwaitWork,2)&&
+    !DryQaCarryHost.WarehouseOutputEligible(true,true,true,true,DryTwoLotLedger.Stage.ObservedOutput,1),"Product route only after exact independent native output and explicit compiled phase.");
+var warehouseLeg=new PathResult([new(0,0,0),new(60,0,0)]);
+Assert(DryQaCarryHost.ExactWarehouseRoute(warehouseLeg,new(0,0,0),new(60,0,0),_=>true)&&
+    !DryCarryPlanner.ExactDryRoute(warehouseLeg,new(0,0,0),new(60,0,0),_=>true),"Separate authored short warehouse leg accepted without modifying old whole-route rule.");
+Assert(!DryQaCarryHost.ExactWarehouseRoute(warehouseLeg with{Exact=1},new(0,0,0),new(60,0,0),_=>true)&&
+    !DryQaCarryHost.ExactWarehouseRoute(warehouseLeg,new(0,0,0),new(60,0,0),p=>p.X!=8)&&
+    !DryQaCarryHost.ExactWarehouseRoute(warehouseLeg,new(0,0,0),new(65,0,0),_=>true)&&
+    !DryQaCarryHost.ExactWarehouseRoute(new PathResult([new(0,0,0),new(300,0,0)]),new(0,0,0),new(300,0,0),_=>true),"Provisional, interpolated unsafe surface, endpoint drift and overlong product route rejected.");
+using(var routeHost=new DryQaCarryHost(DryQaCarryHost.Mode.ActiveTwo,physicalStageApproved:true,warehouseStage:true,warehouseRouteStage:true))
+using(var routeWorld=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0),[routeHost]))
+{
+    routeWorld.TellReady(false);routeWorld.RunTick(publish:false,views:false);
+    Assert(!routeHost.WarehouseRoutePending&&routeHost.PlannerPulses==0&&routeWorld.Machines.Version==0,"Unbound native route phase cannot issue a request or alter stock.");
+}
+if(DryQaCarryHost.WarehouseRouteCompiled)
+{
+    // Same native chooser Act/Start/Holds lifecycle as the raw probe, but product goal/wait only; no movement or item placement.
+    var productProbe=new ProductGoalLifecycleProbe();var productExtensions=new SimulationExtensions();
+    productExtensions.GoalTypes[DryQaCarryHost.WarehouseProductGoal]=new(claimOwner,"QA product goal");
+    productExtensions.TaskOwners[DryQaCarryHost.WarehouseProductGoal]=claimOwner;
+    productExtensions.TaskOwners[DryQaCarryHost.WarehouseProductWait]=claimOwner;
+    SimulationExtensions.Made(productProbe,new(claimOwner,"qa-product-goal-lifetime-test",SystemAnchor.End,_=>productProbe));
+    var productAi=new AiSystem(PopulationData.Create(database,[])){Extensions=productExtensions};
+    using var productWorld=new World(new WorldSettings(),flat,[new MovementSystem(paths),productAi,productProbe]);
+    var productMind=new AiMind{Squad=new Squad{Id=15,TemplateId="offline-product-test"}};
+    var productNpc=new CharacterCold{Ai=productMind,IsPlayer=false};var productPos=new Vector3(100,0,100);
+    var porterId=productWorld.Characters.Spawn(new CharacterHot{Alive=true,Task=(byte)CharacterTask.Idle,Position=productPos},productNpc,productWorld.Tick);
+    var productDuty=productAi.Duties??throw new InvalidOperationException("Native product chooser missing");
+    var productGoal=new AiGoal(new AiTask("qa-product-chooser-sandbox","QA selected product goal",DryQaCarryHost.WarehouseProductGoal,default,default,default),0,24,1);
+    productWorld.Characters.Phase=TablePhase.Commit;
+    Assert(!ModGoals.Holds(productWorld,porterId.Slot,DryQaCarryHost.WarehouseProductGoal),"Product is not held before native Act/Start");
+    productDuty.PrepareStartMailbox(1);productAi.DryQaTestUseChosenGoal(productWorld,porterId.Slot,productMind,productGoal,new Blackboard([]));productDuty.Step(productWorld,1);
+    Assert(productProbe.Starts==1&&ModGoals.Holds(productWorld,porterId.Slot,DryQaCarryHost.WarehouseProductGoal)&&
+        productNpc.Running is {Row:DryQaCarryHost.WarehouseProductWait,Source:TaskSource.Goal,Task:CharacterTask.Idle}&&productWorld.Machines.Version==0&&productWorld.Characters.Next[porterId.Slot].Position==productPos,
+        "Native product goal Wait is a real owned hold and no movement/stock mutation");
+    productDuty.Leave(productMind);productDuty.Step(productWorld,1);
+    Assert(productProbe.Ends==1&&!ModGoals.Holds(productWorld,porterId.Slot,DryQaCarryHost.WarehouseProductGoal),"Native product claim correctly leaves");
+    productWorld.Characters.Phase=TablePhase.Outside;
+}
 var shortRemaining=DryCarryPlanner.AuditRoute(new PathResult([new(0,0,0),new(60,0,0)]),new(0,0,0),new(60,0,0),_=>true);
 Assert(shortRemaining.WholeLengthBelow100&&shortRemaining.RemainingLengthCouldQualify&&shortRemaining.Length==60&&
     !DryCarryPlanner.ExactDryRoute(new PathResult([new(0,0,0),new(60,0,0)]),new(0,0,0),new(60,0,0),_=>true),
@@ -519,5 +564,13 @@ sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal
     public void Register(ChooserRegistry chooser)=>chooser.Goal(DryCarryGoal,this);
     public float Desire(in ModGoalAsk ask)=>1;
     public bool Start(World w,in ModGoalStart ask){Starts++;return DryQaCarryHost.StartOwnedWait(w,ask.Slot);}
+    public void End(World w,int slot,CharacterId id,TaskType type,ModGoalEnd why)=>Ends++;
+}
+sealed class ProductGoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal
+{
+    internal int Starts,Ends;
+    public void Register(ChooserRegistry chooser)=>chooser.Goal(DryQaCarryHost.WarehouseProductGoal,this);
+    public float Desire(in ModGoalAsk ask)=>1;
+    public bool Start(World w,in ModGoalStart ask){Starts++;return DryQaCarryHost.StartProductWait(w,ask.Slot);}
     public void End(World w,int slot,CharacterId id,TaskType type,ModGoalEnd why)=>Ends++;
 }
