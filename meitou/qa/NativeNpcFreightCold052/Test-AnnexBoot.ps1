@@ -118,3 +118,23 @@ if($env:LEB052_NPC_COLD_PHASE -cne 'exterior'){throw 'Exterior package did not s
 $stage.Name='annex'
 try{Start-Stage $stage;throw 'Accepted annex stage under exterior only'}catch{if($_.Exception.Message -notlike 'Exact native load-only stage required*'){throw}}
 'PASS: exact mocked exterior-only boot phase and mixed phase refusal'
+$UseExactExteriorNativeCache=$true;$script:receiptExists=$false;$script:mkdir=0
+function Verify-SameProfile($s){
+    if($s.Name -cne 'exterior' -or
+       $s.Run -cne 'D:\Kenshi-LEB-Test\NpcFreightCold052-Run-20261229-042337627-exterior' -or
+       !$s.Cached -or $s.Receipt -cne 'D:\dummy-lab\NpcFreightCold052-ExteriorCacheReplay-042337627'){
+        throw 'wrong exterior cache source or receipt'
+    }
+}
+function New-Item {
+    param($ItemType,$Path)
+    if($Path -cne 'D:\dummy-lab\NpcFreightCold052-ExteriorCacheReplay-042337627' -or $ItemType -cne 'Directory'){throw 'wrong exterior receipt'}
+    $script:mkdir++;$script:receiptExists=$true
+}
+$PrepareOnly=$true;$null=Exact-NativeCacheStage
+if($script:mkdir){throw 'Exterior dry created receipt'}
+$PrepareOnly=$false
+$null=Exact-NativeCacheStage
+try{$null=Exact-NativeCacheStage;throw 'Accepted repeat attempt'}catch{if($_.Exception.Message -notlike '*already been attempted*'){throw}}
+if($script:mkdir -ne 1){throw 'Expected one exterior receipt'}
+'PASS: exact distinct exterior-cache source/phase and receipt in actual stage mock'

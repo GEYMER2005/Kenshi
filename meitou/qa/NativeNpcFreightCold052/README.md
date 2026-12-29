@@ -113,3 +113,12 @@ Check native full non-provisional response, outdoor endpoints and sampled edge
 visibility, ≤1 endpoint residual and continuous actual carrier origin/identity.
 Do not request any room/portal leg, open doors, or issue orders to actors.
 End receipt exterior-path-query-only is not travel, access, custody or delivery.
+
+The exterior lane also has one exact bounded cache retry from its own clean
+native readiness-negative run, 042337627: use -ExteriorOnly
+-UseExactExteriorNativeCache and either -PrepareOnly (pure read check) or
+-LaunchApproved (D lease and a single virgin distinct exterior cache receipt).
+No profile, save or native nav file is copied. The older annex cached mode
+still belongs only to 041232014. This changes neither route query nor evidence
+criteria. Original two native cache hashes, source slot and evidence are
+independently checked before and after the replay.
