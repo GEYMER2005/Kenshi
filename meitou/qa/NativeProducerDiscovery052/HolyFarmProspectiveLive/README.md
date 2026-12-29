@@ -86,3 +86,12 @@ before submission simply clears an unsubmitted candidate. Any movement/
 stale guard after submission still fails closed, including original one-unit
 origin limit. Exact marker/mesh/stock gates remain unchanged. No live outcome
 is inferred from the source build or pure negative cases.
+
+Separate native stationary-query package:
+`D:\Kenshi-LEB-Test\HolyFarmProspective052-Package-Still8101601`,
+exact source 8101601. PINS SHA
+`A746748F61EC67F52F436B5B0AC815FF6FFF01979A6E1FD3A1DF795F2D5957F3`;
+DLL SHA `749ECBB23DE7350B887B9AF0F5150FC095BDD7C9655F9AF3422D355B6D028BA2`.
+`Run-Still8101601.ps1 -VerifyOnly` has passed the source, manifest, native
+binary and package validation without a client or lease. The older source
+and package have not been replaced.
