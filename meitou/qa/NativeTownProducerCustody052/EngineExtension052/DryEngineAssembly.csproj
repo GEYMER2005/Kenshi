@@ -2,7 +2,7 @@
  <PropertyGroup>
   <AssemblyName>Meitou.Simulation</AssemblyName>
   <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-  <DefineConstants Condition="&apos;$(DryEnable)&apos; != &apos;false&apos;">$(DefineConstants);MEITOU_DRY_QA</DefineConstants>
+  <DefineConstants Condition="&apos;$(DryEnable)&apos; != &apos;false&apos;">$(DefineConstants);MEITOU_DRY_QA;MEITOU_DRY_QA_SOURCE_TESTS</DefineConstants>
   <RestoreSources>$(MSBuildProjectDirectory)/offline-packages</RestoreSources>
   <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
   <EnableNETAnalyzers>false</EnableNETAnalyzers>

@@ -22,4 +22,7 @@ foreach($cut in $commit,$dispose){
 $line=if($old.Contains("`r`n")){"`r`n"}else{"`n"}
 $new=$old.Replace($commit,(@('#if MEITOU_DRY_QA','        ApplyDryQaOptionalCommit();','#endif',$commit)-join $line))
 $new=$new.Replace($dispose,(@('#if MEITOU_DRY_QA','        DisposeDryQaOptionalHost();','#endif','',$dispose)-join $line))
+$tickHead='    public void RunTick(bool publish = true, bool views = true)'+$line+'    {'+$line
+if([regex]::Matches($old,[regex]::Escape($tickHead)).Count -ne 1){throw 'Ambiguous RunTick cut.'}
+$new=$new.Replace($tickHead,($tickHead+(@('#if MEITOU_DRY_QA','        if (DryQaBlocksNextTick()) return;','#endif','')-join $line)))
 [IO.File]::WriteAllText($world,$new,[Text.UTF8Encoding]::new($false))

@@ -1,3 +1,5 @@
+using Meitou.Simulation.Factions;
+using Meitou.Simulation.Movement;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Simulation.Ai;
 using Meitou.Simulation.Population;
@@ -158,5 +160,84 @@ using(var unbound=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=
     Assert(nativeHost.CommitVisits==1&&nativeHost.PlannerPulses==1&&nativeHost.Last?.Reason=="exact-native-scope-not-ready"&&
         nativeHost.StartCalls==0&&nativeHost.EndCalls==0&&unbound.Machines.Version==0,
         "Claimed mode didn't dispatch the bounded scope check or touched an unauthenticated world.");
+    unbound.Characters.Phase=TablePhase.Commit;
+    var nativeScratch=unbound.Machines;
+    var barrierSource=new Machine
+    {
+        Site="townwork:"+DryQaDonor,Status=2,Data=source.Data,Output=new(new(DryQaRaw,2)){Count=1}
+    };
+    var barrierTarget=new Machine
+    {
+        Site="townwork:"+DryQaTarget,Status=2,Data=target.Data,
+        Inputs=[new(new(DryQaRaw,20,2))],Output=new(new("580-gamedata.base",2))
+    };
+    var barrierBag=new Inventory(8,10);
+    var baselineCut=new DryUnitCut(unbound.Tick,nativeScratch.Version,1,0,0);
+    var barrierTake=CommitPreparedDryUnit(nativeScratch,unbound.Tick,barrierSource,barrierTarget,
+        barrierBag,Unit(),new(DryUnitLeg.Take,CharacterId.None,baselineCut,null));
+    Assert(barrierTake is {Reason:DryUnitReason.Committed,Token:not null},"Detached staged barrier take failed.");
+    var putCut=CommitPreparedDryUnit(nativeScratch,unbound.Tick,barrierSource,barrierTarget,
+        barrierBag,Unit(),new(DryUnitLeg.Put,CharacterId.None,barrierTake.After,barrierTake.Token));
+    Assert(putCut.Reason==DryUnitReason.Committed&&barrierBag.Items.Count==0&&barrierTarget.Inputs[0].Count==1,
+        "Expected exact native-kernel receipt for barrier test.");
+    Assert(!nativeHost.TrySealTerminal(unbound,putCut with {After=putCut.After with {Target=0}}),
+        "Incomplete before/after receipt sealed the next tick.");
+    Assert(!nativeHost.TrySealTerminal(unbound,putCut with {After=putCut.After with {Tick=unbound.Tick+1}}),
+        "Cross-tick receipt sealed the next tick.");
+    Assert(nativeHost.TrySealTerminal(unbound,putCut)&&nativeHost.TerminalReceipt==putCut&&
+        !nativeHost.TrySealTerminal(unbound,putCut),
+        "Same-tick exact put receipt did not seal exactly once.");
+    unbound.Characters.Phase=TablePhase.Outside;
+    var sealedAt=unbound.Tick;
+    unbound.RunTick(publish:false,views:false);
+    Assert(unbound.Tick==sealedAt&&nativeHost.CommitVisits==1&&nativeHost.PlannerPulses==1,
+        "An engine tick began after the terminal put fence.");
 }
-Console.WriteLine($"PASS {n} native-source checks: unit settlement, World refusal, exact route gate, native refinery rate, and real Commit/chooser registration/disabled cuts. No game/goal execution.");
+
+var life=new GoalLifecycleProbe();
+SimulationExtensions.Made(life,new(claimOwner,"qa-goal-lifetime-test",SystemAnchor.End,_=>life));
+var lifeAi=new AiSystem(PopulationData.Create(database,[])){Extensions=extensions};
+var flat=new OpenGroundWalkability((_,_)=>0);
+using var paths=new PathService(flat,true);
+using var labWorld=new World(new WorldSettings(),flat,[new MovementSystem(paths),lifeAi,life]);
+var squadTest=new Squad {Id=11,TemplateId="offline-chooser-test"};
+var npcMind=new AiMind {Squad=squadTest,Goal=new AiGoal(new AiTask("previous-native-quarry","Previous native quarry",TaskType.AutoLabouringMines,default,default,default),0,24,1), Behaviour=AiBehaviour.Work,WorkActive=true,WorkClip="stonemine"};
+var npc=new CharacterCold {Ai=npcMind,IsPlayer=false,ActionClip="stonemine"};
+var who=labWorld.Characters.Spawn(new CharacterHot
+    {Alive=true,Task=(byte)CharacterTask.Idle,Position=new Vector3(100,0,100)},npc,labWorld.Tick);
+var duty=lifeAi.Duties??throw new InvalidOperationException("Native chooser is missing.");
+var selectedTask=new AiTask("qa-dry-chooser-sandbox","QA selected test goal",DryCarryGoal,default,default,default);
+var testGoal=new AiGoal(selectedTask,0,24,1);
+labWorld.Characters.Phase=TablePhase.Commit;
+Assert(DryQaCarryHost.StartHeldWalk(labWorld,who.Slot,new(115,0,100))==StartResult.NotEligible&&
+    npc.Running is null,"Unheld native walk was dispatched.");
+Assert(!DryCarryPlanner.NativeQuarryReleased(npcMind,0),"Old native goal not released just because body stands idle.");
+duty.PrepareStartMailbox(1);
+lifeAi.DryQaTestUseChosenGoal(labWorld,who.Slot,npcMind,testGoal,new Blackboard([]));
+Assert(npcMind.Behaviour==AiBehaviour.Duty&&!npcMind.WorkActive&&npc.ActionClip is null&&
+    npc.Running is {Row:TaskType.Idle,Source:TaskSource.Goal},
+    "Native goal adoption did not naturally stop standing quarry work before custom Start.");
+Assert(!DryCarryPlanner.NativeQuarryReleased(npcMind,1)&&DryCarryPlanner.NativeQuarryReleased(npcMind,0),
+    "Role handoff ignored remaining native operator slot.");
+duty.Step(labWorld,1);
+Assert(life.Starts==1&&npc.Running is {Row:DryQaCarryHost.WaitRow,Source:TaskSource.Goal,Task:CharacterTask.Idle}&&
+    ModGoals.Holds(labWorld,who.Slot,DryCarryGoal),"Native chooser did not turn Wait into an owned hold.");
+Assert(DryQaCarryHost.StartHeldWalk(labWorld,who.Slot,new(115,0,100))==StartResult.Started&&
+    npc.Running is {Row:DryCarryWalk,Source:TaskSource.Goal,Task:CharacterTask.GoTo}&&
+    TaskStart.OnAiWalk(labWorld.Characters,who.Slot)&&ModGoals.Holds(labWorld,who.Slot,DryCarryGoal),
+    "Native task did not transition from held Wait to owned Walk.");
+duty.Leave(npcMind);duty.Step(labWorld,1);
+Assert(life.Ends==1&&!ModGoals.Holds(labWorld,who.Slot,DryCarryGoal)&&
+    DryQaCarryHost.StartHeldWalk(labWorld,who.Slot,new(130,0,100))==StartResult.NotEligible,
+    "Displaced native goal retained/restarted its walk.");
+labWorld.Characters.Phase=TablePhase.Outside;
+Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
+
+sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal
+{
+    internal int Starts,Ends;
+    public void Register(ChooserRegistry chooser)=>chooser.Goal(DryCarryGoal,this);
+    public float Desire(in ModGoalAsk ask)=>1;
+    public bool Start(World w,in ModGoalStart ask){Starts++;return DryQaCarryHost.StartOwnedWait(w,ask.Slot);}
+    public void End(World w,int slot,CharacterId id,TaskType type,ModGoalEnd why)=>Ends++;
+}

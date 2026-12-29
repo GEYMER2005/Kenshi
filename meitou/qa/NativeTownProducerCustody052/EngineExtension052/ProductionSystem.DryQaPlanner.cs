@@ -113,6 +113,8 @@ public sealed partial class ProductionSystem
                 return _step==DryCarryStep.Candidate?new(_step,"await-dedicated-owned-goal"):Stop("goal-lost");
             if(_step==DryCarryStep.Candidate)
             {
+                if(!NativeQuarryReleased(cold.Ai,mine.Operators))
+                    return new(_step,"await-native-quarry-release");
                 if(output.Count!=1||!AtTownWork(w,slot,donor,0)||!MayWalk(w,slot,cold,_approach)||
                    inventory.Searched(carriedBags:false).Any(i=>i.Record==DryQaRaw))return Stop("pickup-precondition-changed");
                 var ask=new DryUnitAsk(DryUnitLeg.Take,who,new(w.Tick,w.Machines.Version,output.Count,0,input.Count),null);
@@ -130,7 +132,7 @@ public sealed partial class ProductionSystem
                 if(!AtTownWork(w,slot,donor,0)||!MayWalk(w,slot,cold,_approach)||w.Characters.Next[slot].Task!=(byte)CharacterTask.Idle)
                     return Stop("source-contact-or-idle-lost-before-walk");
                 _issued=_lastWalkSample=w.Tick;_lastPosition=position;
-                var start=TaskStart.Walk(w,slot,_approach,0,DryCarryWalk,TaskSource.Goal);
+                var start=DryQaCarryHost.StartHeldWalk(w,slot,_approach);
                 if(start!=StartResult.Started)return Stop("native-walk-refused:"+start);
                 _step=DryCarryStep.WalkIssued;
                 return new(_step,"one-native-walk-accepted-not-arrival");
@@ -156,6 +158,8 @@ public sealed partial class ProductionSystem
             return new(_step,"native-deposit-receipt-not-refinery-production",delivered);
         }
 
+        internal static bool NativeQuarryReleased(AiMind? mind,int operators)=>
+            mind is {Behaviour:AiBehaviour.Duty,WorkActive:false}&&operators==0;
         private static bool MayWalk(World world,int slot,CharacterCold c,Vector3 approach)=>
             TaskStart.Eligible(world,c,DryCarryWalk)&&
             world.SystemOf<LockSystem>() is { } locks&&locks.CanLeave(world,slot,new(approach.X,approach.Z))&&

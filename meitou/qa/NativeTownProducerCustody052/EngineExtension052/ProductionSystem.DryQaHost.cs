@@ -20,6 +20,8 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     private readonly bool _physicalStageApproved;
     private readonly ProductionSystem.DryCarryPlanner _planner=new();
     private bool _ready,_ended,_disposed;
+    private DryQaReceiptBarrier _receiptBarrier = new();
+    internal ProductionSystem.DryUnitReceipt? TerminalReceipt => _receiptBarrier.Receipt;
     internal int CommitVisits { get; private set; }
     internal int PlannerPulses { get; private set; }
     internal int StartCalls { get; private set; }
@@ -60,6 +62,14 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         PlannerPulses++;
         var result=_planner.Pulse(world,production);
         Last=result;
+        if(result.Step==ProductionSystem.DryCarryStep.Delivered)
+        {
+            if(result.Receipt is not {} receipt||!TrySealTerminal(world,receipt))
+            {
+                _ended=true;Volatile.Write(ref _offer,null);
+                throw new InvalidOperationException("Dry delivery returned without a valid same-commit exact receipt.");
+            }
+        }
         if(result.Step is ProductionSystem.DryCarryStep.Delivered or ProductionSystem.DryCarryStep.Blocked or
            ProductionSystem.DryCarryStep.CustodyUncertain)
         {
@@ -91,8 +101,22 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             return false;
         // Advertise a native act-out, do not set Duty by hand. Only the engine records the successful hold.
         // This wait row owns no inventory or movement, and yields to existing orders normally.
-        return TaskStart.Start(world,ask.Slot,new TaskRequest(CharacterTask.Idle,WaitRow,TaskSource.Goal))==StartResult.Started;
+        return StartOwnedWait(world,ask.Slot);
     }
+
+    internal static bool StartOwnedWait(World world,int slot) =>
+        TaskStart.Start(world,slot,new TaskRequest(CharacterTask.Idle,WaitRow,TaskSource.Goal))==StartResult.Started;
+
+    internal static StartResult StartHeldWalk(World world,int slot,System.Numerics.Vector3 approach) =>
+        ModGoals.Holds(world,slot,ProductionSystem.DryCarryGoal)
+            ? TaskStart.Walk(world,slot,approach,0,ProductionSystem.DryCarryWalk,TaskSource.Goal)
+            : StartResult.NotEligible;
+
+    internal bool TrySealTerminal(World world, ProductionSystem.DryUnitReceipt receipt)=>
+        _ready&&_mode==Mode.Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&
+        OwnedClaim(world)&&_receiptBarrier.Seal(world,receipt);
+    internal bool BlockNextTick(World world) =>
+        _mode==Mode.Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&_receiptBarrier.BarsNextTick(world);
 
     public void End(World world,int slot,CharacterId id,TaskType type,ModGoalEnd why)
     {
@@ -111,8 +135,28 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     }
 }
 
+internal sealed class DryQaReceiptBarrier
+{
+    private World? _world;
+    internal ProductionSystem.DryUnitReceipt? Receipt {get;private set;}
+    internal static bool Qualifies(ProductionSystem.DryUnitReceipt r,long tick,long version)=>
+        r is {Reason:ProductionSystem.DryUnitReason.Committed,Token:null}&&
+        r.Before.Tick==tick&&r.After.Tick==tick&&r.Before.Version>=0&&r.Before.Version<long.MaxValue&&
+        r.After.Version==r.Before.Version+1&&r.After.Version==version&&
+        r.Before.Source>=0&&r.Before.Source==r.After.Source&&r.Before.Bag==1&&r.After.Bag==0&&
+        r.Before.Target==0&&r.After.Target==1;
+    internal bool Seal(World world,ProductionSystem.DryUnitReceipt receipt)
+    {
+        if(Receipt is not null||world.Characters.Phase!=TablePhase.Commit||
+           !Qualifies(receipt,world.Tick,world.Machines.Version))return false;
+        _world=world;Receipt=receipt;return true;
+    }
+    internal bool BarsNextTick(World world)=>Receipt is not null&&ReferenceEquals(world,_world);
+}
+
 public sealed partial class World
 {
+    private bool DryQaBlocksNextTick() => SystemOf<DryQaCarryHost>()?.BlockNextTick(this) == true;
     private void ApplyDryQaOptionalCommit() => SystemOf<DryQaCarryHost>()?.OnDryQaCommit(this);
     private void DisposeDryQaOptionalHost() => SystemOf<DryQaCarryHost>()?.Dispose();
 }
