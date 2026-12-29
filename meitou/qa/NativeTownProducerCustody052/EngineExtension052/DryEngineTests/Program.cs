@@ -328,6 +328,32 @@ Assert(DryQaCarryHost.FairQuarryDesire(true,TaskType.AutoLabouringMines,true,1.2
     DryQaCarryHost.FairQuarryDesire(true,TaskType.StayInHome,true,1.25f)==1f&&
     DryQaCarryHost.FairQuarryDesire(true,TaskType.AutoLabouringMines,true,1.5f)==1f,
     "The stock continuity budget is confined to the exact certified candidate and stock quarry incumbent.");
+var twolot=new DryTwoLotLedger(labWorld,who);
+var token1=new ItemInstance{Record=DryQaRaw,Width=6,Height=4,Quantity=1,Section="main"};
+var token2=new ItemInstance{Record=DryQaRaw,Width=6,Height=4,Quantity=1,Section="main"};
+DryUnitReceipt TakeLot(long t,int prior,ItemInstance item)=>new(DryUnitReason.Committed,new(t,t,1,0,prior),new(t,t+1,0,1,prior),item);
+DryUnitReceipt PutLot(long t,int prior)=>new(DryUnitReason.Committed,new(t,t,0,1,prior),new(t,t+1,0,0,prior+1),null);
+bool FeedLot(DryTwoLotLedger l,long t,int prior,ItemInstance item)=>
+    l.Quarry(labWorld,who,t,0,0,prior,0,0,0,true,true)&&
+    l.Quarry(labWorld,who,t+1,1,0,prior,0,0,0,true,true)&&
+    l.Receipt(labWorld,who,DryUnitLeg.Take,t+2,t+3,TakeLot(t+2,prior,item),item,false)&&
+    l.Receipt(labWorld,who,DryUnitLeg.Put,t+5,t+6,PutLot(t+5,prior),item,true);
+Assert(FeedLot(twolot,100,0,token1)&&FeedLot(twolot,200,1,token2)&&twolot.Delivered==2&&
+    !twolot.Receipt(labWorld,who,DryUnitLeg.Take,230,231,TakeLot(230,2,token2),token2,false),
+    "Two isolated physical receipts are required; a third transfer is refused.");
+Assert(twolot.Work(labWorld,who,206,1,0,.5f,0,true)&&
+    twolot.Work(labWorld,who,207,0,.003f,.9985f,0,true)&&
+    twolot.Work(labWorld,who,208,0,.0019f,0,1,true)&&twolot.Current==DryTwoLotLedger.Stage.ObservedOutput,
+    "Real-operation proof model accounts for fractional input and native output edge separately.");
+var leftovers=new DryTwoLotLedger(labWorld,who);
+Assert(FeedLot(leftovers,100,0,token1)&&!leftovers.Quarry(labWorld,who,200,1,0,1,0,0,0,true,true),
+    "Existing stock cannot certify a second independently mined unit.");
+var duplicateToken=new DryTwoLotLedger(labWorld,who);
+Assert(FeedLot(duplicateToken,100,0,token1)&&!FeedLot(duplicateToken,200,1,token1),
+    "Prior delivered token cannot be used for a second lot.");
+var premature=new DryTwoLotLedger(labWorld,who);
+Assert(FeedLot(premature,100,0,token1)&&!premature.Quarry(labWorld,who,200,0,0,0,.5f,.25f,0,false,true)&&
+    premature.Current==DryTwoLotLedger.Stage.Refused,"Early partial refining is not a two-lot accumulation proof.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal

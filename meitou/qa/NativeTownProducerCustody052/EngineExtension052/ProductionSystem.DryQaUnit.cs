@@ -146,5 +146,78 @@ public sealed partial class ProductionSystem
             Lock: null, IsFood: false, ItemFunction: 0, Contents: null, Buyback: null, Width: 6, Height: 4, Rotated: false } &&
         unit.Mark == StolenMark.None && unit.MaterialId == DryQaMaterial && unit.CompanyId == "" && unit.Tags == "" &&
         float.IsFinite(unit.Quality) && unit.Charges == unit.MaxCharges && unit.MaxCharges is 0 or 1;
+    // Detached accounting: no caller in World/host and no ability to mutate a native object.
+    // Certificates here must come from an independent exact-fixture native observer in a future integration.
+    internal sealed class DryTwoLotLedger(World world,CharacterId carrier)
+    {
+        internal enum Stage { AwaitVirgin, AwaitMined, Certified, Held, AwaitWork, ObservedOutput, Refused }
+        internal Stage Current { get; private set; }
+        internal int Delivered { get; private set; }
+        private long _emptyTick=-1,_minedTick=-1,_pickupTick=-1,_lastPut=-1,_workTick=-1;
+        private ItemInstance? _held,_previous;
+        private CharacterId _operator=CharacterId.None;
+        private float _lastProgress;
+        private bool _sawConsumption;
+
+        private bool Fail(){Current=Stage.Refused;return false;}
+        private bool Exact(World live,CharacterId actor)=>ReferenceEquals(world,live)&&!carrier.IsNone&&actor==carrier;
+        internal bool Quarry(World live,CharacterId actor,long tick,int stock,int bag,int target,float level,float progress,
+            int output,bool targetIdle,bool nativeQuarryOperator)
+        {
+            if(Current is not (Stage.AwaitVirgin or Stage.AwaitMined))return false;
+            if(!Exact(live,actor)||tick<=_lastPut||bag!=0||target!=Delivered||level!=0||progress!=0||output!=0||!targetIdle)
+                return Fail();
+            if(stock==0){_emptyTick=tick;Current=Stage.AwaitMined;return true;}
+            if(stock!=1||Current!=Stage.AwaitMined||tick!=_emptyTick+1||!nativeQuarryOperator)return Fail();
+            _minedTick=tick;Current=Stage.Certified;return true;
+        }
+
+        internal bool Receipt(World live,CharacterId actor,DryUnitLeg leg,long tick,long version,DryUnitReceipt receipt,
+            ItemInstance token,bool ownedNativeWalkArrival)
+        {
+            if(Current is Stage.Refused or Stage.AwaitWork or Stage.ObservedOutput)return false;
+            var (reason,before,after,returned)=receipt;
+            if(!Exact(live,actor)||reason!=DryUnitReason.Committed||before.Tick!=tick||after.Tick!=tick||
+               before.Version<0||before.Version==long.MaxValue||after.Version!=before.Version+1||after.Version!=version)return Fail();
+            if(leg==DryUnitLeg.Take)
+            {
+                if(Current!=Stage.Certified||tick<_minedTick||tick-_minedTick>300||!ReferenceEquals(token,returned)||
+                   ReferenceEquals(token,_previous)||before.Source!=1||after.Source!=0||before.Bag!=0||after.Bag!=1||
+                   before.Target!=Delivered||after.Target!=Delivered)return Fail();
+                _held=token;_pickupTick=tick;Current=Stage.Held;return true;
+            }
+            if(Current!=Stage.Held||!ownedNativeWalkArrival||tick<=_pickupTick||tick-_pickupTick>18000||
+               !ReferenceEquals(_held,token)||returned is not null||before.Bag!=1||after.Bag!=0||
+               before.Source!=0||after.Source!=0||before.Target!=Delivered||after.Target!=Delivered+1)return Fail();
+            Delivered++;_lastPut=tick;_previous=_held;_held=null;_emptyTick=-1;
+            Current=Delivered==2?Stage.AwaitWork:Stage.AwaitVirgin;
+            return true;
+        }
+
+        // Raw availability is the native Count + Level, not Count alone. The stock output awards at 0.999f.
+        internal bool Work(World live,CharacterId worker,long tick,int input,float level,float progress,int output,
+            bool exactNativeOperator)
+        {
+            if(Current!=Stage.AwaitWork)return false;
+            if(!ReferenceEquals(world,live)||worker.IsNone||!exactNativeOperator||tick<=_lastPut||tick<=_workTick||
+               tick-_lastPut>18000||input<0||input>2||!float.IsFinite(level)||level<0||level>1||
+               !float.IsFinite(progress)||progress<0||progress>1||output is <0 or >1||
+               !_operator.IsNone&&_operator!=worker)return Fail();
+            float left=input+level,spent=2-left;
+            if(output==0)
+            {
+                if(MathF.Abs(spent-2*progress)>.0005f||progress<_lastProgress||progress>=.999f)return Fail();
+                _sawConsumption|=spent>.0005f;
+                _lastProgress=progress;
+            }
+            else
+            {
+                if(!_sawConsumption||_workTick+1!=tick||left>.0025f||input!=0||progress>.001f)return Fail();
+                Current=Stage.ObservedOutput;
+            }
+            _operator=worker;_workTick=tick;
+            return true;
+        }
+    }
 }
 #endif
