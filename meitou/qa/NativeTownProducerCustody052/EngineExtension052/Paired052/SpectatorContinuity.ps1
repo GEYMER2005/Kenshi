@@ -21,7 +21,11 @@ function Confirm-DryTwo052SpectatorContinuity {
         [Math]::Sqrt($sum)
     }
     $first=$Frames[0]
-    if($first.tick -lt $InitialTick -or $first.tick-$InitialTick -gt 30 -or
+    # Native bootstrap is recorded at tick 0, before the controlled pause
+    # reaches the console; the live start may already be exactly tick 1.
+    # This is not a general permission to use a prior position sample.
+    $oneBootTickJoin=$AllowExactBootstrap -and $first.tick -eq 0 -and $InitialTick -eq 1 -and $first.floorAttested -eq $false
+    if(($first.tick -lt $InitialTick -and !$oneBootTickJoin) -or $first.tick-$InitialTick -gt 30 -or
        (Dist $first.position $InitialPosition) -gt .5){throw 'No independent near-start native sample.'}
     $previous=$null;$anchor=$null;$settledTick=$null;$candidate=$null;$stable=0;$bootstrap=$false;$bootstrapNav=$null;$awaitBootstrapFloor=$false
     foreach($f in $Frames){
@@ -50,7 +54,7 @@ function Confirm-DryTwo052SpectatorContinuity {
             if($expectedNav -ne $f.navReady -or ($f.floorAttested -and !$expectedNav)){throw 'Inconsistent native navigation receipt.'}
         }
         if(!$f.floorAttested){
-            if(!$AllowExactBootstrap -or $previous -or $InitialTick -ne 0 -or $f.tick -ne 0 -or $f.navReady -or
+            if(!$AllowExactBootstrap -or $previous -or ($InitialTick -ne 0 -and !$oneBootTickJoin) -or $f.tick -ne 0 -or $f.navReady -or
                !($f.meshPending -or ($f.zoneActive -is [bool] -and !$f.zoneActive) -or
                  ($f.zoneLoaded -is [bool] -and !$f.zoneLoaded) -or ($f.zoneRequested -is [bool] -and !$f.zoneRequested))){
                 throw 'Unattested native floor outside exact tick-zero navigation bootstrap.'
@@ -89,7 +93,7 @@ function Confirm-DryTwo052SpectatorContinuity {
     }
     [pscustomobject]@{pass=$true;actor=$ConsoleActor;settledTick=$settledTick;settledAnchor=$anchor;
         firstNativeTick=$first.tick;lastNativeTick=$previous.tick;sampleCount=$Frames.Count;
-        separatelyObserved=$true;bootstrapFloorPending=$bootstrap;bootstrapNav=$bootstrapNav;mechanismOfDisplacement='not-inferred'}
+        separatelyObserved=$true;oneBootTickJoin=$oneBootTickJoin;initialConsoleTick=$InitialTick;bootstrapFloorPending=$bootstrap;bootstrapNav=$bootstrapNav;mechanismOfDisplacement='not-inferred'}
 }
 
 function Read-DryTwo052SpectatorFrames([string[]]$Lines) {

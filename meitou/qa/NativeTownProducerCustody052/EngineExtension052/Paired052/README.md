@@ -137,3 +137,14 @@ one frame metadata type with the explicit navigation flags. This detects
 the known wrong-observer assembly in 013205527 without relabeling its
 historical control run. Metadata compatibility is not proof of actual
 runtime callback execution; the real log witness remains mandatory.
+
+The /3 receipt recognizes one exact clock reconciliation at spawn: a native
+floor-pending frame at tick 0 may precede the initial independently paused
+console observation at tick 1 (same actor and existing coordinate bound).
+This is only the exact existing bootstrap predicate, never a later/older
+sample rule. The subsequent native t30 floor and <=0.35 position delta
+remain mandatory; console initial tick >=2, wrong actor/order or changed
+initial position are denied. Archive 014606472 had native t0/console t1;
+012035408 had native t0/console t0. Tests compare those actual saved
+observations as inputs to the prospective validator only; their recorded
+run outcomes are not changed.
