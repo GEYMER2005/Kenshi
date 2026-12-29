@@ -233,8 +233,9 @@ public sealed class NativeTownProducerCustody052 : IMod
                     p.LevelOwnerOf(b,owner)==owner&&MeshReady(w,b.Position);
                 // Dry mode counts all aliases before filtering state/ownership, so a hidden
                 // duplicate cannot become an apparent unique physical workplace.
-                var all=(dryMaterial?town.Buildings:town.Buildings.Where(OwnedLoaded))
-                    .GroupBy(b=>b.Key,StringComparer.Ordinal).Where(g=>g.Count()==1)
+                var siteGroups=(dryMaterial?town.Buildings:town.Buildings.Where(OwnedLoaded))
+                    .GroupBy(b=>b.Key,StringComparer.Ordinal).ToArray();
+                var all=siteGroups.Where(g=>g.Count()==1)
                     .Select(g=>g.Single()).Where(OwnedLoaded).Take(129).ToArray();
                 var residents=w.Squads.All.Where(g=>g.Town==town.Index&&g.Faction==owner&&g.Shop is null&&g.Ai?.Contract is null)
                     .SelectMany(g=>g.Members).Distinct().Take(257).ToArray();
@@ -260,6 +261,56 @@ public sealed class NativeTownProducerCustody052 : IMod
                     if(Vector3.Distance(a,b)>2000)return false;
                     var path=w.Walkability.FindPath(a,b);
                     return path.Found&&!path.Unreachable&&!path.IsProvisional&&path.Points.Count>0&&Vector3.Distance(path.Points[^1],b)<=3;
+                }
+                if(dryMaterial)
+                {
+                    var conflicts=siteGroups.Where(g=>g.Count()>1).ToArray();
+                    var placed=all.Select(b=>(b,m:ProductionSystem.TownWorkOf(w,b)))
+                        .Where(x=>x.m is not null).Select(x=>(x.b,m:x.m!)).ToArray();
+                    var byKey=placed.ToDictionary(x=>x.b.Key,x=>x.b,StringComparer.Ordinal);
+                    bool Dry(Machine m)=>m.Farm is null&&m.Storage is null&&m.Data.Resource!=MachineData.WaterResource&&
+                        m.Data.Function!=MachineData.RainCollectorFunction;
+                    var dryMachines=placed.Where(x=>Dry(x.m)).ToArray();
+                    var demands=dryMachines.Where(x=>x.m.Craft is null&&!x.m.OutputBlocked&&x.m.Output is {Full:false})
+                        .SelectMany(x=>x.m.FillOrder.Select(i=>(x.b,x.m,i)))
+                        .Where(x=>x.i.Level==0&&x.i.FillRoom>0&&x.i.StrayCount==0&&
+                            x.m.Inputs.Count(i=>i.Takes(x.i.Item))==1).ToArray();
+                    var donors=dryMachines.Where(x=>x.m.Data.Function is 1 or 2 or 4 or 5 or 10 or 13 or 26&&
+                        x.m.Output is {Count:>0} prod&&prod.Count<=prod.Recipe.Capacity).ToArray();
+                    var endpointPairs=demands.SelectMany(target=>donors.Where(src=>!ReferenceEquals(src.m,target.m)&&
+                        src.m.Data.Id!=target.m.Data.Id&&src.m.Output!.Recipe.Item==target.i.Item&&
+                        Vector3.Distance(src.b.Position,target.b.Position)>110)
+                        .Select(src=>new{target=target.b.Key,donor=src.b.Key,sku=target.i.Item,stock=src.m.Output!.Count}))
+                        .ToArray();
+                    var actorFailures=new Dictionary<string,int>(StringComparer.Ordinal);
+                    foreach(var who in residents)
+                    {
+                        if(!cohortTable.IsAlive(who)||!cohortTable.TryResolveNext(who,out var auditSlot)||
+                           cohortTable.Cold(auditSlot) is not {} c)
+                        {
+                            actorFailures["not-live"]=actorFailures.GetValueOrDefault("not-live")+1;continue;
+                        }
+                        var post=c.Ai?.WorkOperate?.Key;
+                        var hasExact=post is not null&&(c.Ai?.WorkPost?.Key==post||c.Ai?.WorkBuilding?.Key==post);
+                        var team=w.Squads.Find(c.SquadId);
+                        var place=post is not null?byKey.GetValueOrDefault(post):null;
+                        var q=cohortTable.Next[auditSlot].Position;
+                        var gate=Prequalifier.DryActorGate(true,
+                            c is {IsPlayer:false,Age:>=0.9f,SlaveState:0,SlaveOwner:<0,IsImprisoned:false,InCombat:false,Fleeing:false,
+                                Medical:{Dead:false,Incapacitated:false}}&&c.Faction==owner,
+                            c.NpcClass.ToString()=="Civilian",
+                            team is {Shop:null}&&team.Town==town.Index&&team.Faction==owner&&team.Ai?.Contract is null&&team.Members.Contains(who),
+                            hasExact,c.OrderQueue.Count==0&&!c.Guarding&&c.Operating&&c.Carrying.IsNone&&c.CarriedBy.IsNone,
+                            place is not null,place is not null&&Vector3.Distance(q,place.Position)<=45&&Surface(q));
+                        actorFailures[gate]=actorFailures.GetValueOrDefault(gate)+1;
+                    }
+                    Note("DRY_GATES",new{w.Tick,town=townKey,owner=ownerKey,aliasConflicts=conflicts.Length,
+                        conflictingKeys=conflicts.Take(10).Select(g=>g.Key),nativeMachines=placed.Length,dryMachines=dryMachines.Length,
+                        dryDemandSlots=demands.Length,positiveDryDonors=donors.Length,inRangeEndpointPairs=endpointPairs.Length,
+                        examples=endpointPairs.Take(8),actorFirstRejection=actorFailures,
+                        localSquadFirstRejection=w.Squads.All.Where(g=>g.Town==town.Index)
+                            .GroupBy(g=>g.Faction!=owner?"foreign":g.Shop is not null?"shop":g.Ai?.Contract is not null?"contract":"same-owner-non-shop").ToDictionary(g=>g.Key,g=>g.Count()),
+                        readOnly=true,independentMarginals=true});
                 }
                 var failures=new Dictionary<string,int>(StringComparer.Ordinal);
                 var geometryRows=new List<object>();

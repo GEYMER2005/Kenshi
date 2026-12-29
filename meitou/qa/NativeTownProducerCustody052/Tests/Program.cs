@@ -73,3 +73,16 @@ if(dryHistory.Observe(1500,[fit]).Length!=0||
    dryHistory.Observe(10500,[fit with {Donor="other"}]).Length!=0)
     throw new System.Exception("Dry evidence crossed gaps, actor/site changes or ambiguity");
 System.Console.WriteLine("PASS 15 detached dry candidate scope/repeatability checks; no native haul or authority.");
+
+void ActorGate(string expected,bool live=true,bool free=true,bool civ=true,bool squad=true,bool post=true,
+    bool busy=true,bool machine=true,bool contact=true)
+{
+    if(Prequalifier.DryActorGate(live,free,civ,squad,post,busy,machine,contact)!=expected)
+        throw new System.Exception("Wrong dry actor first rejection");
+}
+ActorGate("not-live",live:false,free:false);ActorGate("not-free-fit-adult",free:false,civ:false);
+ActorGate("not-native-civilian",civ:false,squad:false);ActorGate("not-canonical-local-squad",squad:false,post:false);
+ActorGate("no-exact-native-post",post:false,machine:false);ActorGate("not-operating-cleanly",busy:false);
+ActorGate("post-not-unique-owned-loaded-machine",machine:false,contact:false);ActorGate("no-exterior-worker-contact",contact:false);
+ActorGate("worker-contact-qualified");
+System.Console.WriteLine("PASS 9 detached dry actor first-rejection checks; no changes to native eligibility.");

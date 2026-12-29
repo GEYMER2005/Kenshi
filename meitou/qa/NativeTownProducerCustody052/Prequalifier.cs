@@ -35,4 +35,10 @@ internal static class Prequalifier
             return result;
         }
     }
+    internal static string DryActorGate(bool live,bool freeAdult,bool civilian,bool canonicalSquad,
+        bool hasExactPost,bool operating,bool uniqueLoadedPost,bool exteriorContact)=>
+        !live?"not-live":!freeAdult?"not-free-fit-adult":!civilian?"not-native-civilian":
+        !canonicalSquad?"not-canonical-local-squad":!hasExactPost?"no-exact-native-post":
+        !operating?"not-operating-cleanly":!uniqueLoadedPost?"post-not-unique-owned-loaded-machine":
+        !exteriorContact?"no-exterior-worker-contact":"worker-contact-qualified";
 }
