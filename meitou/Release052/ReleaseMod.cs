@@ -11,7 +11,11 @@ public sealed class ReleaseMod : IMod
     public void Initialize(ModContext ctx)
     {
 #if LEB_WAREHOUSE
+#if LEB_ORDER_RECEIPT_AUDIT
+        if(!WarehouseOrderReceiptAudit052.Register(ctx))WarehousePreview052.Register(ctx);
+#else
         WarehousePreview052.Register(ctx);
+#endif
 #endif
 #if LEB_AUTONOMY
         NativeProductionAssignment.Register(ctx);
