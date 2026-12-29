@@ -20,11 +20,12 @@ string Sid(int i)=>$"{i}-{Mod}.mod";
 string Place(int i)=>$"{i}-{Mod}-INGAME";
 string Key(int i)=>$"{Zone}:{Place(i)}";
 string State(int i)=>$"{Place(i)}-State";
-if(!OperatingSystem.IsWindows()||args.Length!=1)throw new ArgumentException("Expected one new D-only package.");
+if(!OperatingSystem.IsWindows()||(args.Length!=1&&(args.Length!=2||args[1]!="--claimed-sibling")))throw new ArgumentException("Expected one new D-only package.");
+bool claimed=args.Length==2;
 var output=Path.GetFullPath(args[0]);
 var game=Path.Combine(Lab,"game");
 if(Path.GetDirectoryName(output)!=Lab||!System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(output),
-    @"^DryWorkshop052-Package-[0-9]{8}-[0-9]{9}$")||Path.Exists(output))throw new InvalidOperationException("Needs fresh physical D QA output.");
+    claimed?@"\ADryWorkshop052-ClaimedSibling-[0-9]{8}-[0-9]{9}\z":@"\ADryWorkshop052-Package-[0-9]{8}-[0-9]{9}\z")||Path.Exists(output))throw new InvalidOperationException("Needs fresh physical D QA output.");
 var gd=Path.Combine(game,"data","gamedata.base");
 var fp=Path.Combine(Lab,"checkpoint","test-file-fingerprints.json");
 foreach(var p in new[]{Lab,game,Path.GetDirectoryName(gd)!,gd,Path.GetDirectoryName(fp)!,fp})
@@ -96,6 +97,30 @@ Directory.CreateDirectory(levels);
 var mod=Path.Combine(modDir,Mod+".mod");
 var dbFile=new FcsFile{FileType=(FcsFileType)16,Version=1,Author="LEB QA",Description="Private data-only dry workshop, no stock",NextId=18205339};
 dbFile.Records.AddRange([town,faction,worker,squad,package]);
+var originalTuple=goals.Single(r=>r.TargetStringId==realWork);
+int[]? borrowedTuple=null;
+if(claimed)
+{
+    const string baseline=@"D:\Kenshi-LEB-Test\DryWorkshop052-Package-20261229-043121753\LEBDryWorkshop052QA";
+    string Hash(string file)=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)));
+    var original=Path.Combine(baseline,Mod+".mod");
+    if((File.GetAttributes(Path.GetDirectoryName(baseline)!)&FileAttributes.ReparsePoint)!=0||
+       (File.GetAttributes(baseline)&FileAttributes.ReparsePoint)!=0||
+       (File.GetAttributes(original)&FileAttributes.ReparsePoint)!=0||
+       Hash(original)!="163155B8748300BD0DEC7045B111EF82B7A947438E5E45644CD3D82A238C4342")
+       throw new InvalidOperationException("Original physical QA FCS overlay is not the pinned input.");
+    var check=Path.Combine(output,"base-equivalence.check");
+    FcsWriter.WriteFile(dbFile,check);
+    if(Hash(check)!=Hash(original))throw new InvalidOperationException("Unchanged subset does not recreate exact baseline byte-for-byte.");
+    File.Delete(check);
+    var goal=Clone(realWork,18205339,"LEB QA Claimed Dry Carry");
+    goal.Ints["enum"]=37201;
+    if(goal.References.Count!=0)throw new InvalidOperationException("Native task template carries extra linked duties.");
+    dbFile.Records.Add(goal);
+    dbFile.NextId=18205340;
+    borrowedTuple=[originalTuple.Value0,originalTuple.Value1,originalTuple.Value2];
+    Link(package,"Leader AI Goals",goal.StringId,borrowedTuple[0],borrowedTuple[1],borrowedTuple[2]);
+}
 FcsWriter.WriteFile(dbFile,mod);
 FcsRecord R(FcsRecordType type,string id)=>new(){RecordType=type,StringId=id,Name="0"};
 FcsInstance I(int id,string target,Vector3 position)
@@ -128,6 +153,28 @@ townState.Strings["instance"]=Place(18205330);
 Level("leveldata.level",towns,townState);
 if(!FcsReader.ReadFile(mod).Records.Select(r=>r.StringId).ToHashSet().SetEquals(dbFile.Records.Select(r=>r.StringId)))
     throw new InvalidOperationException("FCS roundtrip changed data records.");
+if(claimed)
+{
+    // Round-trip the actual sibling, remove exactly the one new reference/
+    // task, and prove that every remaining authored byte is the pinned base.
+    var roundtrip=FcsReader.ReadFile(mod);
+    var pkg=roundtrip.Records.Single(r=>r.StringId==Sid(18205337));
+    var row=pkg.References["Leader AI Goals"].Single(r=>r.TargetStringId==Sid(18205339));
+    if(borrowedTuple is null||!borrowedTuple.SequenceEqual(new[]{row.Value0,row.Value1,row.Value2}))
+        throw new InvalidOperationException("Claimed leader priority tuple changed on disk.");
+    var task=roundtrip.Records.Single(r=>r.StringId==Sid(18205339));
+    if(task.Ints.GetValueOrDefault("enum")!=37201||task.References.Count!=0)
+        throw new InvalidOperationException("Claimed goal is not exact on disk.");
+    pkg.References["Leader AI Goals"].Remove(row);
+    roundtrip.Records.Remove(task);
+    roundtrip.NextId=18205339;
+    var stripped=Path.Combine(output,"claim-stripped.check");
+    FcsWriter.WriteFile(roundtrip,stripped);
+    if(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(stripped)))!=
+       "163155B8748300BD0DEC7045B111EF82B7A947438E5E45644CD3D82A238C4342")
+       throw new InvalidOperationException("Sibling changed other FCS bytes after normalization.");
+    File.Delete(stripped);
+}
 order.Entries.Add(new LoadOrderEntry(Path.GetFileName(mod),mod));
 var merged=GameDatabase.Load(order);
 var world=WorldLevelData.Load(install,order,true);
@@ -179,7 +226,7 @@ if(!townData.ResidentsOverride||ResidentHomes.DefaultResident(townData,ownerData
 var aiDb=new AiDatabase(merged);
 var decoded=aiDb.Packages(voluntary);
 if(decoded is not [var work]||aiDb.Problems!=0||work.Package.Goals(AiRole.Slave).Count!=0||
-   !work.Package.Goals(AiRole.Leader).Select(g=>(int)g.Task.Type).Order().SequenceEqual(new[]{43,189})||
+   !work.Package.Goals(AiRole.Leader).Select(g=>(int)g.Task.Type).Order().SequenceEqual(claimed?new[]{43,189,37201}:new[]{43,189})||
    work.Package.Goals(AiRole.Leader).Any(g=>g.Weight<=0||g.Start!=0||g.End!=24))
     throw new InvalidOperationException("Native decoded AI package added duties or lost the expected work hours.");
 var constants=GameConstants.FromDatabase(merged);
@@ -194,9 +241,28 @@ if(qnative is not {Output:{Count:0},Inputs:[],HasEmptyInputs:false,Operators:0}|
     throw new InvalidOperationException("Stock-free native constructor did not produce virgin exact machines.");
 var hashes=new[]{mod,Path.Combine(levels,"leveldata.level"),Path.Combine(levels,"zone."+Zone+".zone")}.ToDictionary(
     x=>Path.GetRelativePath(modDir,x),x=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(x))),StringComparer.Ordinal);
+if(claimed&&(hashes[@"leveldata\leveldata.level"]!="CF559175E04F31DC91CED873056BEFCCFA6381182E11D67F4AC351E838DBDDC6"||
+   hashes[@"leveldata\zone.44.11.zone"]!="B8B990BDCD0AF56139F414F16283127BED194FE990AEE53527B8D843D117294F"))
+    throw new InvalidOperationException("The level tree differs from the original.");
+if(claimed)
+{
+    const string spectator=@"D:\Kenshi-LEB-Test\DryWorkshop052-Observer-20261229-043236157\LEBDryWorkshopStart052QA\LEBDryWorkshopStart052QA.mod";
+    const string startId="18205339-LEBDryWorkshopStart052QA.mod";
+    var spectatorDir=Path.GetDirectoryName(spectator)!;
+    if(new[]{Path.GetDirectoryName(spectatorDir)!,spectatorDir,spectator}.Any(p=>(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)||
+       Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(spectator)))!="488AF3791119C6649F8C712D3F3F625163562E48193F8C6BB2B2184415C09FF5")
+       throw new InvalidOperationException("Expected pinned data-only spectator record.");
+    order.Entries.Add(new(Path.GetFileName(spectator),spectator));
+    var together=GameDatabase.Load(order);
+    if(together.Find(startId) is not {} startRow||
+       !startRow.GetReferences("town").Any(r=>r.TargetStringId==Sid(18205331))||
+       together.Find(Sid(18205339))?.GetInt("enum")!=37201||
+       together.Find(Sid(18205337))?.GetReferences("Leader AI Goals").Count(r=>r.TargetStringId==Sid(18205339))!=1)
+       throw new InvalidOperationException("Full namespace lookup failed with shared numeric start/goal ID.");
+}
 var evidence=new {game="0.52.0",town=Place(18205330),townRecord=Sid(18205331),owner=Sid(18205332),source=mine.Key,target=mill.Key,home=residence.Key,
     coordinates=new[]{mine,mill,residence}.Select(q=>new{q.Key,q.Position.X,q.Position.Y,q.Position.Z}),
-    siteClearance,townClearance,slope,worker=Sid(18205335),squad=voluntary.Id,goals=new[]{189,43},
+    siteClearance,townClearance,slope,worker=Sid(18205335),squad=voluntary.Id,goals=claimed?new[]{189,43,37201}:new[]{189,43},borrowedTuple,claimedSibling=claimed,spectatorNamespaceVerified=claimed,
     sourceRecord=source.Id,targetRecord=target.Id,raw=Stone,targetProduct=Product,targetPower=target.PowerOutput,
     nativeHousingResolver=true,nativeAiDecode=true,scratchNativeMachineTick=0,noAuthoredGoods=true,noNativeJobInjection=true,noStartupOverride=true,runtimeNotVerified=true,hashes};
 File.WriteAllText(Path.Combine(output,"OFFLINE-FIXTURE.json"),JsonSerializer.Serialize(evidence,new JsonSerializerOptions{WriteIndented=true}));
