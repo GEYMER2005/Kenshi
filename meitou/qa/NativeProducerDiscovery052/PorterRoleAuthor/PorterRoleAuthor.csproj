@@ -7,4 +7,3 @@
   <Reference Include="Meitou.Simulation" HintPath="$(SdkDir)/Meitou.Simulation.dll"/>
  </ItemGroup>
 </Project>
-

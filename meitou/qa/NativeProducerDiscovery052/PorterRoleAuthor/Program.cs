@@ -299,6 +299,3 @@ var evidence=new {game="0.52.0",town=Place(18205400),townRecord=Sid(18205401),ow
     nativeHousingResolver=true,nativeAiDecode=true,scratchNativeMachineTick=0,noAuthoredGoods=true,noNativeJobInjection=true,noStartupOverride=true,
     permit,actualStockDiscoveryIssued=virginDiscovery is not null,actualOfferIssued=false,actualNativeClaimantMounted=false,runtimeNotVerified=true,hashes};
 File.WriteAllText(Path.Combine(output,"OFFLINE-FIXTURE.json"),JsonSerializer.Serialize(evidence,new JsonSerializerOptions{WriteIndented=true}));Console.WriteLine($"PASS private FCS {evidence.town}, {evidence.owner}; one planned civilian resident {voluntary.Id}; native machine identities/recipes/ownership exact; {output}");
-
-
-
