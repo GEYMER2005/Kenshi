@@ -288,7 +288,11 @@ Assert(ReferenceEquals(DryCarryPlanner.NativeNav(adapter),meshWalk)&&DryCarryPla
 meshWalk.Doors.Set("qa-native-door",true);
 Assert(!DryCarryPlanner.NativeNavIsFresh(adapter,adapter,meshWalk,meshCut,doorCut),"Door mask change must invalidate route.");
 doorCut=meshWalk.Doors.Version;
-meshWalk.SetWorld(meshCut.With(new Meitou.Simulation.Navigation.ZoneNavMesh()));
+meshWalk.SetWorld(meshCut.With(new Meitou.Simulation.Navigation.ZoneNavMesh
+{
+    ZoneX=44, ZoneZ=11, Vertices=[], Polygons=[], Neighbours=[], Areas=[], Kept=[],
+    BoundsMin=System.Numerics.Vector2.Zero, BoundsMax=System.Numerics.Vector2.One
+}));
 Assert(!DryCarryPlanner.NativeNavIsFresh(adapter,adapter,meshWalk,meshCut,doorCut),"Mesh replacement must invalidate route.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
