@@ -44,6 +44,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     internal ProductionSystem.DryUnitReceipt? TerminalReceipt => _receiptBarrier.Receipt;
     internal int CommitVisits { get; private set; }
     internal int PlannerPulses { get; private set; }
+    internal int TwoQuarryVisits { get; private set; }
     internal int StartCalls { get; private set; }
     internal int EndCalls { get; private set; }
     internal ProductionSystem.DryCarryReport? Last { get; private set; }
@@ -71,7 +72,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             _controlArmed=_mode==Mode.Disabled;
             if(Two||_mode==Mode.ControlTwo)NoteTwo("ARMED",new{world.Tick,mode=ModeName,town=ProductionSystem.DryQaTown,owner=ProductionSystem.DryQaOwner,
                 source=ProductionSystem.DryQaDonor,target=ProductionSystem.DryQaTarget,raw=ProductionSystem.DryQaRaw,product="580-gamedata.base",rate=2});
-            Note("ARMED",new{world.Tick,mode=ModeName,town=ProductionSystem.DryQaTown,owner=ProductionSystem.DryQaOwner,
+            else Note("ARMED",new{world.Tick,mode=ModeName,town=ProductionSystem.DryQaTown,owner=ProductionSystem.DryQaOwner,
                 donor=ProductionSystem.DryQaDonor,target=ProductionSystem.DryQaTarget});
         }
     }
@@ -88,6 +89,13 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         CommitVisits++;
         if(!_ready||_ended||!ReferenceEquals(_world,world)||world.Characters.Phase!=TablePhase.Commit||
             world.SystemOf<ProductionSystem>() is not {} production||!OwnedClaim(world))return;
+        if(Two)
+        {
+            if(world.Tick>36000){FinishTwo(world,"two-lot-time-bound");return;}
+            if(_accumulated>=0){ObserveRefinery(world,production);return;}
+            TwoQuarryVisits++;
+            if(!ObserveQuarryForTwo(world))return;
+        }
         PlannerPulses++;
         ProductionSystem.DryCarryReport result;
         try { result=_planner.Pulse(world,production); }
@@ -117,6 +125,12 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             Note("STATE",new{world.Tick,mode=ModeName,step=result.Step.ToString(),reason=result.Reason,
                 actor=stateActor.ToString(),holdingGoal=holds,walkFrames=_planner.WalkFrames});
         }
+        // Return before the one-lot receipt/terminal handler: the two-lot mode has only one ownership path.
+        if(Two)
+        {
+            if(!RouteTwoCommitResult(world,stateActor,result,holds))return;
+            PublishOffer(world,result);return;
+        }
         if(result.Receipt is {} r)
         {
             Note(result.Step==ProductionSystem.DryCarryStep.Delivered?"PUT":"PICKUP",
@@ -136,6 +150,25 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
                 terminal=pass?"put-sealed":"blocked",save=false,npcOrders=0});
             return;
         }
+        PublishOffer(world,result);
+    }
+
+    internal bool RouteTwoCommitResult(World world,CharacterId actor,ProductionSystem.DryCarryReport report,bool holds)
+    {
+        if(!Two||!_ready||_ended||!ReferenceEquals(world,_world)||world.Characters.Phase!=TablePhase.Commit)return false;
+        if(report.Receipt is {} receipt)return RecordTwoReceipt(world,actor,report,receipt,holds);
+        if(report.Step==ProductionSystem.DryCarryStep.Delivered)
+        {
+            FreezeFault(world,"missing-two-lot-native-receipt");
+            FinishTwo(world,"missing-two-lot-native-receipt");return false;
+        }
+        if(report.Step is ProductionSystem.DryCarryStep.Blocked or ProductionSystem.DryCarryStep.CustodyUncertain)
+        {FinishTwo(world,report.Reason);return false;}
+        return true;
+    }
+
+    private void PublishOffer(World world,ProductionSystem.DryCarryReport result)
+    {
         var actor=_planner.OfferedActor;
         var incumbent=!actor.IsNone&&world.Characters.TryResolveNext(actor,out int offeredSlot)
             ?world.Characters.Cold(offeredSlot)?.Ai:null;
@@ -398,7 +431,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     {
         _fault=true;_ended=true;Interlocked.Exchange(ref _offer,null);
         Last=new(ProductionSystem.DryCarryStep.CustodyUncertain,reason);
-        Note("END",new{world.Tick,mode=ModeName,pass=false,outcome=reason,actor=_planner.BoundActor.ToString(),
+        if(!Two)Note("END",new{world.Tick,mode=ModeName,pass=false,outcome=reason,actor=_planner.BoundActor.ToString(),
             terminal="fault-frozen",save=false,npcOrders=0});
     }
 

@@ -370,6 +370,24 @@ var gapWork=new DryTwoLotLedger(labWorld,who);
 Assert(FeedLot(gapWork,100,0,token1)&&FeedLot(gapWork,200,1,token2)&&
     gapWork.Work(labWorld,who,206,1,0,.5f,0,true)&&!gapWork.Work(labWorld,who,208,0,.001f,0,1,true),
     "A skipped native operation frame cannot establish the exact output edge.");
+var activeTwoLog=new List<string>();
+using(var wiredTwo=new DryQaCarryHost(DryQaCarryHost.Mode.ActiveTwo,true,activeTwoLog.Add))
+{
+    var twoAi=new AiSystem(PopulationData.Create(database,[])){Extensions=extensions};
+    SimulationExtensions.Made(wiredTwo,new(claimOwner,"qa-two-live-commit-test",SystemAnchor.End,_=>wiredTwo));
+    using var twoWorld=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0),[twoAi,production,wiredTwo]);
+    twoWorld.TellReady(false);
+    twoWorld.RunTick(publish:false,views:false);
+    Assert(wiredTwo.CommitVisits==1&&wiredTwo.TwoQuarryVisits==1&&wiredTwo.PlannerPulses==1&&
+        activeTwoLog.Count(x=>x.StartsWith("DRY2_052 ARMED "))==1&&!activeTwoLog.Any(x=>x.StartsWith("DRY_CARRY052 ARMED ")),
+        "Actual World Commit must reach the two-lot quarry probe before planner, never old arming.");
+    twoWorld.Characters.Phase=TablePhase.Commit;
+    Assert(!wiredTwo.RouteTwoCommitResult(twoWorld,who,new(DryCarryStep.Delivered,"test-missing-receipt"),true)&&
+        activeTwoLog.Count(x=>x.StartsWith("DRY2_052 END "))==1&&
+        !activeTwoLog.Any(x=>x.StartsWith("DRY_CARRY052 END ")||x.StartsWith("DRY_CARRY052 PUT ")||x.StartsWith("DRY_CARRY052 PICKUP "))&&
+        wiredTwo.BlockNextTick(twoWorld),"The host's active-two result routing must fail closed with one terminal and no legacy receipts.");
+    twoWorld.Characters.Phase=TablePhase.Outside;
+}
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal
