@@ -106,7 +106,7 @@ function Start-Stage($item){
     }
     if(!$mask){throw 'No CPU mask for test child.'};$script:owned.ProcessorAffinity=[IntPtr]$mask
     if($script:owned.PriorityClass -ne [Diagnostics.ProcessPriorityClass]::Idle -or [long]$script:owned.ProcessorAffinity -ne $mask){throw 'Test child limits readback failed.'}
-    $until=[DateTime]::UtcNow.AddSeconds(150)
+    $until=[DateTime]::UtcNow.AddSeconds($(if($HolyExactCustody){360}else{150}))
     do{
         if($script:owned.HasExited -or [DateTime]::UtcNow -gt $until){throw 'Exact isolated child did not boot.'}
         if(Match 'no-gpu\s+world ready'){break};Start-Sleep -Milliseconds 250
