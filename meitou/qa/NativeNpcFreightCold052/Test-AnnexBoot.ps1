@@ -110,3 +110,11 @@ $dLabLease='offline-only'; $null=Exact-NativeCacheStage
 if($script:mkdir -ne 1 -or $script:proofs -ne 3){throw 'wrong single live receipt call count'}
 try{$null=Exact-NativeCacheStage;throw 'Accepted repeat attempt'}catch{if($_.Exception.Message -notlike '*already been attempted*'){throw}}
 'PASS: exact cached same-profile dry no writes, absent lease refused, single receipt and original boot logs isolated'
+$ExteriorOnly=$true;$UseExactNativeCache=$false;$PrepareOnly=$false
+$stage.Name='exterior';$stage.Receipt=$null;$stage.Cached=$false
+$script:startedNow=$false;$script:mode='good'
+Start-Stage $stage
+if($env:LEB052_NPC_COLD_PHASE -cne 'exterior'){throw 'Exterior package did not select the exclusive exterior observer phase'}
+$stage.Name='annex'
+try{Start-Stage $stage;throw 'Accepted annex stage under exterior only'}catch{if($_.Exception.Message -notlike 'Exact native load-only stage required*'){throw}}
+'PASS: exact mocked exterior-only boot phase and mixed phase refusal'

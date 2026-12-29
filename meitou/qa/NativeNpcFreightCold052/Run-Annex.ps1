@@ -1,5 +1,6 @@
-param([switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$UseExactNativeCache,[ValidateRange(35000,49000)][int]$Port=38460)
+param([switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$UseExactNativeCache,[switch]$ExteriorOnly,[ValidateRange(35000,49000)][int]$Port=38460)
 $ErrorActionPreference='Stop'
+if($ExteriorOnly -and $UseExactNativeCache){throw 'Exterior package may not enter prior immutable cache profile.'}
 if($PrepareOnly -eq $LaunchApproved){throw 'Use either PrepareOnly or LaunchApproved.'}
 $lab='D:\Kenshi-LEB-Test';$sourceGame=Join-Path $lab 'game';$sourceClient=Join-Path $lab 'client\0.52.0'
 $utf=[Text.UTF8Encoding]::new($false)
@@ -71,7 +72,7 @@ function Clean-Exit {
 }
 function Start-Stage($stage){
     if(!$LaunchApproved -or $PrepareOnly -or !$dLabLease){throw 'Native client launch forbidden without exact D lease and explicit live approval.'}
-    if($stage.Name -cne 'annex' -or !(Test-Path -LiteralPath (Join-Path $stage.Slot 'quick.save') -PathType Leaf)){
+    if($stage.Name -cne ($(if($ExteriorOnly){'exterior'}else{'annex'})) -or !(Test-Path -LiteralPath (Join-Path $stage.Slot 'quick.save') -PathType Leaf)){
         throw 'Exact native load-only stage required.'
     }
     Assert-LEB052DLabIdle $dLabLease
@@ -157,9 +158,9 @@ function Wait-Annex {
     $clock=Start-AnnexClock
     $warmPaces=0;$routeSteps=0;$ready=$false;$terminal=$null
     while((AnnexElapsed $clock) -lt 240){
-        $terminal=Log 'NPC_ANNEX052_END |NPC_FREIGHT_COLD052_(?:STOP|REFUSED) '
+        $terminal=Log 'NPC_ANNEX(?:_EXTERIOR)?052_END |NPC_FREIGHT_COLD052_(?:STOP|REFUSED) '
         if($terminal){
-            $status=if($terminal.Line -match 'NPC_ANNEX052_END pass=True twoExactNativePlans=True walked=False custodyAuthorized=False readOnly=True'){'path-queries-only'}else{'native-negative'}
+            $status=if($terminal.Line -match 'NPC_ANNEX052_END pass=True twoExactNativePlans=True walked=False custodyAuthorized=False readOnly=True'){'path-queries-only'}elseif($ExteriorOnly -and $terminal.Line -match 'NPC_ANNEX_EXTERIOR052_END pass=True .*walked=False interiorQueried=False custodyAuthorized=False readOnly=True'){'exterior-path-query-only'}else{'native-negative'}
             return @{Status=$status;Terminal=$terminal}
         }
         if(!$ready -and (Log 'NPC_ANNEX052_READY tick=\d+ nativeMesh=True exactLiveCustody=True readOnly=True')){$ready=$true}
@@ -230,7 +231,7 @@ function Pin-Package([string]$root){
     Validate-AnnexManifest (Get-Content -LiteralPath (Join-Path $root 'LEBNpcFreightCold052QA\meitou.json') -Raw)
 }
 $tag=Get-Date -Format 'yyyyMMdd-HHmmssfff'
-$package=LabPath (Join-Path $lab 'NpcAnnex052-ReadOnly-Package-PacedApi11\game\mods')
+$package=LabPath (Join-Path $lab ($(if($ExteriorOnly){'NpcAnnexExterior052-Package-Api11\game\mods'}else{'NpcAnnex052-ReadOnly-Package-PacedApi11\game\mods'})))
 $packageHashes=@{
  'LEBAuthoredDepot052QA\LEBAuthoredDepot052QA.mod'='CCDB2F5CC17874A1DB94CF24F25CF824E8E7FB24264900F538E20FD778233D5F'
  'LEBAuthoredDepot052QA\leveldata\interiors.level'='A5C7B2242B8FED4DB3C61948C4595F255365154BD51DE998ED004FF1135BECD0'
@@ -240,6 +241,7 @@ $packageHashes=@{
  'LEBNpcFreightCold052QA\NativeNpcFreightCold052.dll'='4731960564BE82390FAF088D80AD6A1AF2CE5389CDC0C93864BDD7CFA3EDF9A0'
  'LEBNpcFreightCold052QA\meitou.json'='EC41A49956C7D360254FE24FE3C3642521BEF6236EC44215694AF613F2266DB7'
 }
+if($ExteriorOnly){$packageHashes['LEBNpcFreightCold052QA\NativeNpcFreightCold052.dll']='1DC89374228170317FC8BEF6CEA396F90748733E956AC46C96F940AD4D5A2AE9'}
 Pin-Package $package
 $fp=Get-Content -LiteralPath (LabPath (Join-Path $lab 'checkpoint\test-file-fingerprints.json')) -Raw|ConvertFrom-Json
 $null=LabPath $sourceGame;$null=LabPath $sourceClient;Tree $sourceClient
@@ -276,7 +278,7 @@ try{
         $stage=Exact-NativeCacheStage
         if($PrepareOnly){"VERIFIED exact same-profile native cache; no profile or receipt writes, child or lease: $($stage.Run)";return}
     }else{
-        $stage=Stage 'annex' 'Bridge-QA-Freight052'
+        $stage=Stage ($(if($ExteriorOnly){'exterior'}else{'annex'})) 'Bridge-QA-Freight052'
         CopyTree $archive $stage.Slot
         if(!(Same $seed (Tree $stage.Slot -Hashes))){throw 'Annex copy differs from immutable archive'}
         if($PrepareOnly){"PREPARED exact combined annex copy; no child or shared lease: $($stage.Run)";return}
@@ -301,7 +303,7 @@ try{
     $last=Log 'NPC_ANNEX052_GATE '
     @{status=$status;terminal=if($terminal){$terminal.Line}else{$null};lastGate=if($last){$last.Line}else{$null};
       cleanNativeExit=$clean;quickSha256=$seed.Quick;treeSha256=$aggregate;
-      unchangedArchiveAndClone=$true;cachedRestart=[bool]$UseExactNativeCache;readOnly=$true;walked=$false;custodyAuthorized=$false}|
+      unchangedArchiveAndClone=$true;cachedRestart=[bool]$UseExactNativeCache;exteriorOnly=[bool]$ExteriorOnly;readOnly=$true;walked=$false;custodyAuthorized=$false}|
         ConvertTo-Json|Set-Content -LiteralPath (Join-Path $receipt 'RESULT.json') -Encoding utf8NoBOM
     "ANNEX $status clean=$clean quick=$($seed.Quick) $($stage.Run)"
 }catch{

@@ -100,3 +100,16 @@ hashes must match before and after clean completion. Abort instead of
 substituting any profile or retrying. The engine may update its own other
 cache files when actually run. Only live native readiness/query gates can
 produce route-plan acceptance; a verified file/hash never grants it.
+
+Exterior-only lane: `Run-Annex.ps1 -ExteriorOnly -PrepareOnly` (or exclusive
+operator -LaunchApproved). Separate package NpcAnnexExterior052-Package-Api11,
+DLL SHA 1DC89374228170317FC8BEF6CEA396F90748733E956AC46C96F940AD4D5A2AE9.
+It cannot reuse the original closed-door cache profile/receipt and never changes
+default annex package, native comparison, or cache mode. Fresh profile retains
+the same read-only paced dual-zone readiness; missing mesh is a valid negative.
+After exact carrier and empty owned authored site, submit only actual carrier
+stance → exterior approach (55383.7,988.8585,-94834.414) on live native graph.
+Check native full non-provisional response, outdoor endpoints and sampled edge
+visibility, ≤1 endpoint residual and continuous actual carrier origin/identity.
+Do not request any room/portal leg, open doors, or issue orders to actors.
+End receipt exterior-path-query-only is not travel, access, custody or delivery.

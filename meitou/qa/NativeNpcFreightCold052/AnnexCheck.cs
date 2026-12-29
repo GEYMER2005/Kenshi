@@ -12,7 +12,7 @@ using Meitou.Simulation.Movement;
 using Meitou.Simulation.Population;
 
 namespace LebNpcFreightCold052;
-internal sealed class AnnexCheck(Action<string> log):IDisposable
+internal sealed class AnnexCheck(Action<string> log,bool exteriorOnly):IDisposable
 {
     const string Owner="defaultEmpireFactionSID", Town="18205206-LEBAuthoredDepot052QA-INGAME",
         Parent="18205201-LEBAuthoredDepot052QA-INGAME", ParentRecord="18205205-LEBAuthoredDepot052QA.mod",
@@ -89,9 +89,48 @@ internal sealed class AnnexCheck(Action<string> log):IDisposable
         return w.ActiveZones?.Contains(zone)==true&&w.LoadedZones?.Contains(zone)==true&&
                w.RequestedZones?.Contains(zone)==true&&!w.Walkability.AwaitsMesh(p.X,p.Z);
     }
-    internal static bool ReadyMesh(World w,Vector3 start)=>Mesh(w,start)&&Mesh(w,Approach)&&Mesh(w,Contact);
+    internal static bool ReadyMesh(World w,Vector3 start,bool outsideOnly)=>Mesh(w,start)&&Mesh(w,Approach)&&(outsideOnly||Mesh(w,Contact));
     static bool Stand(World w,Vector3 p)=>Mesh(w,p)&&w.Walkability.IsOnSurface(p.X,p.Z,p.Y)&&
         w.Walkability.TryStand(p.X,p.Z,p.Y,out float floor)&&Math.Abs(p.Y-floor)<=1;
+    bool Exterior(World w,CharacterId actor,CharacterCold c,Vector3 actual)
+    {
+        var walk=w.Walkability;
+        bool Outside(Vector3 p)=>Mesh(w,p)&&string.IsNullOrEmpty(walk.InteriorNear(p,1f));
+        if(!Stand(w,actual)||!Stand(w,Approach)||!Outside(actual)||!Outside(Approach)||
+           c.InCombat||c.Fleeing||c.Medical is not {Incapacitated:false})
+            return Wait(w,"exterior-actor-or-contact-native-stand-unconfirmed");
+        if(service is null)
+        {
+            origin=actual;sent=w.Tick;
+            service=new PathService(walk,synchronous:false);var own=service;dispose=own.Dispose;
+            request=own.Submit(actor,PathService.NpcOwner,actual,Approach,CombatSteering.Radius(c),WaterCost.Of(c),c.RoadPreference);
+            log("NPC_ANNEX_EXTERIOR052_REQUEST strictExteriorOnly=True readOnly=True");return false;
+        }
+        if(w.Tick-sent>300||Vector3.Distance(actual,origin)>1)
+            return Wait(w,"exterior-path-timeout-or-live-origin-drift");
+        var results=service.Drain();
+        if(results.Count==0)return false;
+        if(results.Count!=1||results[0].Character!=actor||results[0].Id!=request)
+            return Wait(w,"exterior-exact-response-mismatch");
+        var r=results[0].Path;var pts=r.Points;
+        if(!r.Found||r.Unreachable||r.IsProvisional||pts.Count is <1 or >192||r.Exact<pts.Count||
+           pts.Any(x=>!Outside(x))||Vector3.Distance(pts[^1],Approach)>1)
+            return Wait(w,"exterior-path-incomplete-or-interior");
+        float length=0;
+        var prev=origin;
+        foreach(var pt in pts)
+        {
+            float span=Vector3.Distance(prev,pt);
+            if(!float.IsFinite(span)||span>1600||length+span>2200)return Wait(w,"exterior-route-span-unbounded");
+            int samples=(int)MathF.Ceiling(span/12);
+            for(int j=1;j<samples;j++)
+                if(!Outside(Vector3.Lerp(prev,pt,(float)j/samples)))return Wait(w,"exterior-segment-sample-mesh-or-interior");
+            length+=span;prev=pt;
+        }
+        Dispose();
+        log(FormattableString.Invariant($"NPC_ANNEX_EXTERIOR052_END pass=True points={pts.Count} length={length:R} residual={Vector3.Distance(pts[^1],Approach):R} walked=False interiorQueried=False custodyAuthorized=False readOnly=True"));
+        return true;
+    }
     internal bool Observe(World w,CharacterId actor,CharacterCold c,Vector3 actual)
     {
         if(w.SystemOf<PopulationSystem>()?.Data is not {} pd||pd.Sites.Where(t=>t.InstanceId==Town).Take(2).ToArray() is not [var site])
@@ -102,7 +141,7 @@ internal sealed class AnnexCheck(Action<string> log):IDisposable
            pd.LevelOwnerOf(home,owner)!=owner||home.IsShop||home.InteriorLayout!="LEB QA Depot"||
            !home.HasInterior||!string.IsNullOrEmpty(home.ResidentsTemplate)||w.Fixtures.IsDestroyed(home))
             return Wait(w,"exact-owned-nonresidential-authored-room-unconfirmed");
-        if(!Mesh(w,actual)||!Mesh(w,Approach)||!Mesh(w,Contact))return Wait(w,"cross-zone-native-mesh-incomplete");
+        if(!ReadyMesh(w,actual,exteriorOnly))return Wait(w,"cross-zone-native-mesh-incomplete");
         if(home.LayoutBuildings.Where(x=>x.Id==Fixture&&x.RecordId==Shelf).Take(2).ToArray() is not [var child]||
            home.Fixtures.Where(x=>x.Id==Fixture&&x.RecordId==Shelf).Take(2).ToArray() is not [var decl]||
            decl.HoldsShopStock||decl.SellsToShoppers||w.Fixtures.Find(Fixture) is not {Contents:{} grid} f||
@@ -111,6 +150,7 @@ internal sealed class AnnexCheck(Action<string> log):IDisposable
            w.Squads.All.Any(s=>Alias(s.HomeBuilding?.Key)||Alias(s.AssignedHome)||
              (s.Shop is {} shop&&(Alias(shop.Building)||ReferenceEquals(shop.Stock,grid)||shop.Containers.Contains(Fixture)))))
             return Wait(w,"exact-empty-native-grid-or-alias-unconfirmed");
+        if(exteriorOnly)return Exterior(w,actor,c,actual);
         var choices=w.Fixtures.DoorsByBuilding[home.Key].Concat(w.Fixtures.DoorsByBuilding[home.RuntimeKey??home.Key])
             .Distinct().Take(5).ToArray();
         if(choices.Where(x=>x.Id==Full+"#0").Take(2).ToArray() is not [var door])

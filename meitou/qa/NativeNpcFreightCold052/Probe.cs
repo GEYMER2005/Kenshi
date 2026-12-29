@@ -34,13 +34,13 @@ public sealed class Probe : IMod
 
     public void Initialize(ModContext ctx)
     {
-        if(Env("OPT")!="EXACT-QA-NPC-RUM-TWO-READ-ONLY"||Env("PHASE") is not ("watch" or "cold" or "annex")||
+        if(Env("OPT")!="EXACT-QA-NPC-RUM-TWO-READ-ONLY"||Env("PHASE") is not ("watch" or "cold" or "annex" or "exterior")||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} raw)return;
         try{
-            bool cold=Env("PHASE")=="cold",annex=Env("PHASE")=="annex";
+            bool cold=Env("PHASE")=="cold",annex=Env("PHASE") is "annex" or "exterior",exterior=Env("PHASE")=="exterior";
             string profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
             string run=Path.GetDirectoryName(profile)!;
-            if(Path.GetDirectoryName(run)!=Lab||!Regex.IsMatch(Path.GetFileName(run),@"^NpcFreightCold052-Run-[0-9]{8}-[0-9]{9}-(watch|cold|annex)$")||
+            if(Path.GetDirectoryName(run)!=Lab||!Regex.IsMatch(Path.GetFileName(run),@"^NpcFreightCold052-Run-[0-9]{8}-[0-9]{9}-(watch|cold|annex|exterior)$")||
                Path.GetFileName(profile)!="profile"||Environment.ProcessPath is not {} exe||
                !exe.StartsWith(Path.Combine(run,"client")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||
                !new[]{Lab,run,profile,Path.Combine(run,"client"),exe}.All(Plain))return;
@@ -71,7 +71,7 @@ public sealed class Probe : IMod
                 if(!CustodyGate.ColdAnchor(cut,p)||!CustodyGate.Cut(new(54573.793f,1093.1307f,-94795.984f),cut,cut,true))return;
             }
             ctx.Log(FormattableString.Invariant($"NPC_FREIGHT_COLD052_DISK phase={Env("PHASE")} quick={quick} variant={projection} x={p.X:R} y={p.Y:R} z={p.Z:R} readOnly=True"));
-            ctx.AddSystem("leb-npc-freight-second-cold-read",_=>new Watch(ctx.Log,slot,cold,p,projection,annex),SystemAnchor.End);
+            ctx.AddSystem("leb-npc-freight-second-cold-read",_=>new Watch(ctx.Log,slot,cold,p,projection,annex,exterior),SystemAnchor.End);
         }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {ctx.Log("NPC_FREIGHT_COLD052_REFUSED exact archive unavailable");}
     }
@@ -80,7 +80,7 @@ public sealed class Probe : IMod
         JsonSerializer.Serialize(new{sku,material=material??"",company=company??"",colour=colour??"",mod=mod??"",level,quality,
             crafter=crafter??"",clan=clan??"",players=players??"",uniform=uniform??"",function,section,x,y,qty,charges});
 
-    sealed class Watch(Action<string> log,string slot,bool cold,Vector3 anchor,string projection,bool annex):IWorldReady
+    sealed class Watch(Action<string> log,string slot,bool cold,Vector3 anchor,string projection,bool annex,bool exterior):IWorldReady
     {
         bool enabled;
         AnnexCheck? route;
@@ -164,11 +164,11 @@ public sealed class Probe : IMod
             if(annex)
             {
                 if(readyAt<0){
-                    if(!AnnexCheck.ReadyMesh(w,at))return;
+                    if(!AnnexCheck.ReadyMesh(w,at,exterior))return;
                     readyAt=w.Tick;
                     log($"NPC_ANNEX052_READY tick={w.Tick} nativeMesh=True exactLiveCustody=True readOnly=True");
                 }
-                route??=new AnnexCheck(log);
+                route??=new AnnexCheck(log,exterior);
                 if(route.Observe(w,handle,c,at))enabled=false;
                 return;
             }
