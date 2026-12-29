@@ -13,7 +13,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
 {
     internal const TaskType WaitRow=(TaskType)37203;
     internal const string GoalOwner="leb-private-dry-carry-052-qa";
-    internal enum Mode { Disabled, Active }
+    internal enum Mode { Disabled, Active, Diagnose }
     private sealed record Offer(CharacterId Actor,long Published);
     private Offer? _offer;
     private World? _world;
@@ -22,9 +22,10 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     private readonly ProductionSystem.DryCarryPlanner _planner=new();
     private bool _ready,_ended,_disposed,_fault,_controlArmed,_controlClosed;
     private readonly DryQaControlWindow _controlWindow=new();
+    private readonly DryQaDiagnosticWindow _diagnostic=new();
     private readonly Action<string>? _log;
     private string? _lastState;
-    private string ModeName=>_mode==Mode.Active?"active":"control";
+    private string ModeName=>_mode switch {Mode.Active=>"active", Mode.Diagnose=>"diagnose", _=>"control"};
     private DryQaReceiptBarrier _receiptBarrier = new();
     internal ProductionSystem.DryUnitReceipt? TerminalReceipt => _receiptBarrier.Receipt;
     internal int CommitVisits { get; private set; }
@@ -51,7 +52,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         _ready=WantsRegistration&&!fromSave&&string.IsNullOrEmpty(world.Start.SaveFolder)&&
             world.Settings.Server is null&&world.Players.Seats.Count==1&&OwnedClaim(world);
         if(!fromSave&&string.IsNullOrEmpty(world.Start.SaveFolder)&&world.Settings.Server is null&&world.Players.Seats.Count==1&&
-           _physicalStageApproved&&(_mode==Mode.Disabled||_ready))
+           _physicalStageApproved&&(_mode!=Mode.Active||_ready))
         {
             _controlArmed=_mode==Mode.Disabled;
             Note("ARMED",new{world.Tick,mode=ModeName,town=ProductionSystem.DryQaTown,owner=ProductionSystem.DryQaOwner,
@@ -67,7 +68,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
 
     internal void OnDryQaCommit(World world)
     {
-        if(_mode==Mode.Disabled||_disposed)return;
+        if(_mode!=Mode.Active||_disposed)return;
         CommitVisits++;
         if(!_ready||_ended||!ReferenceEquals(_world,world)||world.Characters.Phase!=TablePhase.Commit||
             world.SystemOf<ProductionSystem>() is not {} production||!OwnedClaim(world))return;
@@ -116,6 +117,40 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
 
     internal static bool TravelThreshold(ProductionSystem.DryCarryStep step,int frames)=>
         step==ProductionSystem.DryCarryStep.Travelling&&frames>=2;
+
+    internal void ReadDiagnostic(World w)
+    {
+        if(_mode!=Mode.Diagnose||!_physicalStageApproved||_ended||_disposed||
+           !ReferenceEquals(w,_world)||w.Characters.Phase!=TablePhase.Commit||w.Start.FromSave||
+           !string.IsNullOrEmpty(w.Start.SaveFolder)||w.Settings.Server is not null||w.Players.Seats.Count!=1)return;
+        if(w.Tick>=18000)
+        {
+            _ended=true;
+            Note("DIAGNOSTIC",new{w.Tick,mode=ModeName,outcome="no-qualified-virgin-edge",readOnly=true});
+            return;
+        }
+        if(!ProductionSystem.DryCarryPlanner.Scope(w,out var cohort,out var donor,out _,out var mine,out var mill))
+        {
+            _diagnostic.Observe(CharacterId.None,-1);
+            return;
+        }
+        var (actor,slot,cold,inventory)=cohort;
+        int stock=mine.Output!.Count;
+        int edge=_diagnostic.Observe(actor,stock);
+        if(edge==0)return;
+        var input=mill.Inputs[0];
+        bool pristine=input.Count==0&&input.Level==0&&input.StrayCount==0&&mill.Output!.Count==0&&mill.Operators==0;
+        bool bagEmpty=!inventory.Searched(carriedBags:false).Any(i=>i.Record==ProductionSystem.DryQaRaw);
+        int reject=ProductionSystem.DryCarryPlanner.QuarryEvidenceBits(edge==1,stock,mine.Operators,
+            cold.Ai?.WorkOperate?.Key==ProductionSystem.DryQaDonor,cold.Ai?.Step==TaskType.OperateMachinery,cold.Operating,
+            ProductionSystem.DryCarryPlanner.ExactQuarryContact(w,slot,donor),ProductionSystem.DryCarryPlanner.NativeNav(w.Walkability) is not null);
+        _ended=true;
+        Note("DIAGNOSTIC",new{w.Tick,mode=ModeName,outcome=edge==1?(reject==0&&pristine?"gate-pass-no-action":"gate-refused"):"stock-without-exact-virgin-edge",
+            actor=actor.ToString(),stock,reject,operators=mine.Operators,lastOperators=mine.LastOperators,
+            post=cold.Ai?.WorkOperate?.Key,row=cold.Ai?.Step.ToString(),operating=cold.Operating,
+            task=((CharacterTask)w.Characters.Next[slot].Task).ToString(),walk=w.Walkability.GetType().Name,
+            pristine,bagEmpty,readOnly=true});
+    }
 
     internal void ReadControl(World w)
     {
@@ -215,6 +250,17 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     }
 }
 
+internal sealed class DryQaDiagnosticWindow
+{
+    private CharacterId _virgin=CharacterId.None;
+    internal int Observe(CharacterId actor,int stock)
+    {
+        if(actor.IsNone)return 0; // Planner retains the exact virgin actor through scope gaps.
+        if(stock==0){if(!_virgin.IsNone&&actor!=_virgin)return -1;_virgin=actor;return 0;}
+        return stock==1&&actor==_virgin?1:-1;
+    }
+}
+
 internal sealed class DryQaControlWindow
 {
     private CharacterId _actor=CharacterId.None;
@@ -266,6 +312,7 @@ public sealed partial class World
     private void ApplyDryQaOptionalCommit()
     {
         if(SystemOf<DryQaCarryHost>() is not {} host)return;
+        host.ReadDiagnostic(this);
         host.ReadControl(this);
         host.OnDryQaCommit(this);
     }

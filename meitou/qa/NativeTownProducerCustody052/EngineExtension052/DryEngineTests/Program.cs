@@ -269,6 +269,27 @@ Assert(DryCarryPlanner.QuarryEvidenceBits(true,1,1,true,true,true,true,true)==0&
     DryCarryPlanner.QuarryEvidenceBits(true,1,1,true,true,true,false,false)==0xC0&&
     DryCarryPlanner.QuarryEvidenceBits(false,2,0,false,false,false,false,false)==0xFF,
     "Quarry reject telemetry must preserve proof predicates and distinguish contact from nav.");
+using(var diagnosis=new DryQaCarryHost(DryQaCarryHost.Mode.Diagnose,true))
+{
+    diagnosis.OnDryQaCommit(labWorld);
+    Assert(!diagnosis.WantsRegistration&&diagnosis.CommitVisits==0&&diagnosis.PlannerPulses==0&&
+        !diagnosis.BlockNextTick(labWorld),"Read-only diagnosis must never dispatch or freeze.");
+}
+var edge=new DryQaDiagnosticWindow();
+Assert(edge.Observe(who,1)==-1&&edge.Observe(who,0)==0&&edge.Observe(CharacterId.None,-1)==0&&edge.Observe(who,1)==1,
+    "Diagnosis needs the exact same actor and witnessed virgin source.");
+var meshWalk=new Meitou.Simulation.Navigation.NavmeshWalkability((_,_)=>0);
+var adapter=new Meitou.Simulation.Navigation.NavAdapter(meshWalk);
+var meshCut=meshWalk.World;int doorCut=meshWalk.Doors.Version;
+Assert(ReferenceEquals(DryCarryPlanner.NativeNav(adapter),meshWalk)&&DryCarryPlanner.NativeNav(flat) is null&&
+    DryCarryPlanner.NativeNavIsFresh(adapter,adapter,meshWalk,meshCut,doorCut)&&
+    !DryCarryPlanner.NativeNavIsFresh(new Meitou.Simulation.Navigation.NavAdapter(meshWalk),adapter,meshWalk,meshCut,doorCut),
+    "Native typed adapter must unwrap, with strict adapter instance identity and no flat fallback.");
+meshWalk.Doors.Set("qa-native-door",true);
+Assert(!DryCarryPlanner.NativeNavIsFresh(adapter,adapter,meshWalk,meshCut,doorCut),"Door mask change must invalidate route.");
+doorCut=meshWalk.Doors.Version;
+meshWalk.SetWorld(meshCut.With(new Meitou.Simulation.Navigation.ZoneNavMesh()));
+Assert(!DryCarryPlanner.NativeNavIsFresh(adapter,adapter,meshWalk,meshCut,doorCut),"Mesh replacement must invalidate route.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal

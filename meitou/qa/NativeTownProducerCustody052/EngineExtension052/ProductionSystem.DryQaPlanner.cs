@@ -30,6 +30,7 @@ public sealed partial class ProductionSystem
         private int _movingFrames;
         private long _born,_requested,_issued,_lastWalkSample;
         private Vector3 _origin,_approach,_lastPosition;
+        private IWalkability? _walkability;
         private NavmeshWalkability? _navigation;
         private NavWorld? _mesh;
         private int _doors;
@@ -79,7 +80,7 @@ public sealed partial class ProductionSystem
                     return new(_step,"observed-virgin-source");
                 }
                 // Keep the exact existing gate. Report only changes in reject bits and zero/one/many.
-                var nav=w.Walkability as NavmeshWalkability;
+                var nav=NativeNav(w.Walkability);
                 int reject=QuarryEvidenceBits(_empty,output.Count,mine.Operators,
                     cold.Ai?.WorkOperate?.Key==DryQaDonor,cold.Ai?.Step==TaskType.OperateMachinery,
                     cold.Operating,AtTownWork(w,slot,donor,0),nav is not null);
@@ -90,8 +91,8 @@ public sealed partial class ProductionSystem
                    nav.FloorNear(target.Position.X,target.Position.Z,target.Position.Y,8) is not {} goal||
                    !DrySurface(w,goal)||Vector3.Distance(goal,target.Position)>8||Vector3.Distance(position,goal) is <100 or >280)
                     return Stop("no-strict-outdoor-contact-candidates");
-                _origin=position;_approach=goal;_navigation=nav;_mesh=nav.World;_doors=nav.Doors.Version;_requested=w.Tick;
-                _forward=new(nav,synchronous:false);_return=new(nav,synchronous:false);
+                _origin=position;_approach=goal;_walkability=w.Walkability;_navigation=nav;_mesh=nav.World;_doors=nav.Doors.Version;_requested=w.Tick;
+                _forward=new(w.Walkability,synchronous:false);_return=new(w.Walkability,synchronous:false);
                 float radius=CombatSteering.Radius(cold);
                 _forwardId=_forward.Submit(who,PathService.NpcOwner,position,goal,radius,WaterCost.Of(cold),cold.RoadPreference);
                 _returnId=_return.Submit(who,PathService.NpcOwner,goal,position,radius,WaterCost.Of(cold),cold.RoadPreference);
@@ -175,8 +176,16 @@ public sealed partial class ProductionSystem
             TaskStart.Eligible(world,c,DryCarryWalk)&&
             world.SystemOf<LockSystem>() is { } locks&&locks.CanLeave(world,slot,new(approach.X,approach.Z))&&
             DrySurface(world,approach);
-        private bool FreshNavigation(World w)=>ReferenceEquals(w.Walkability,_navigation)&&_navigation is {} n&&
-            ReferenceEquals(n.World,_mesh)&&n.Doors.Version==_doors;
+        internal static NavmeshWalkability? NativeNav(IWalkability walk)=>walk switch
+        {
+            NavAdapter adapter=>adapter.Navmesh,
+            NavmeshWalkability native=>native,
+            _=>null
+        };
+        internal static bool NativeNavIsFresh(IWalkability current,IWalkability? captured,NavmeshWalkability? nav,NavWorld? mesh,int doors)=>
+            ReferenceEquals(current,captured)&&nav is not null&&ReferenceEquals(NativeNav(current),nav)&&
+            ReferenceEquals(nav.World,mesh)&&nav.Doors.Version==doors;
+        private bool FreshNavigation(World w)=>NativeNavIsFresh(w.Walkability,_walkability,_navigation,_mesh,_doors);
         private static bool Collect(PathService service,long id,CharacterId who,ref PathResult? output)
         {
             var results=service.Drain();

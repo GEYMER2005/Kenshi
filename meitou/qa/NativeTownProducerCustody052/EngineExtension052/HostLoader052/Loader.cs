@@ -75,7 +75,7 @@ public sealed class Loader:IMod
     public void Initialize(ModContext ctx)
     {
         var mode=Environment.GetEnvironmentVariable("LEB052_DRY_MODE");
-        if(mode is not ("control" or "active")||
+        if(mode is not ("control" or "active" or "diagnose")||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} rawProfile||
            Environment.GetEnvironmentVariable("KENSHI_PATH") is not {} rawGame||
            !Path.IsPathFullyQualified(rawProfile)||!Path.IsPathFullyQualified(rawGame))return;
@@ -114,7 +114,7 @@ public sealed class Loader:IMod
                 ctx.AddGoalType(DryQaCarryHost.WaitRow,"QA dry workshop wait");
             }
             ctx.AddSystem("leb-dry-workshop-private-host",_=>new DryQaCarryHost(
-                mode=="active"?DryQaCarryHost.Mode.Active:DryQaCarryHost.Mode.Disabled,true,ctx.Log),SystemAnchor.End);
+                mode switch {"active"=>DryQaCarryHost.Mode.Active,"diagnose"=>DryQaCarryHost.Mode.Diagnose,_=>DryQaCarryHost.Mode.Disabled},true,ctx.Log),SystemAnchor.End);
         }
         catch(Exception ex) when(ex is IOException or ArgumentException or UnauthorizedAccessException)
         {ctx.LogError("DRY_CARRY052 refused physical stage: "+ex.GetType().Name);}
