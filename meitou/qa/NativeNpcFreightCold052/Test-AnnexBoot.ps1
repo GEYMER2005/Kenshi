@@ -78,4 +78,3 @@ foreach($bad in @($manifest.Replace(':11',':"11"'),$manifest.Replace('"apiVersio
     if(!$refused){throw 'Runner accepted wrong preflight API contract'}
 }
 'PASS: exact real package API 11 preflight and numeric-string/absent/wrong-entry controls'
-

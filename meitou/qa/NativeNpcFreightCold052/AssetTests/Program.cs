@@ -27,4 +27,3 @@ if(!Good(json)||Good(json.Replace(":11",":\"11\""))||Good(json.Replace("\"apiVer
    Good(json.Replace("LebNpcFreightCold052.Probe","LebNpcFreightCold052.Wrong"))||Good("{"))
     throw new Exception("Manifest negative or positive control failed");
 Console.WriteLine("PASS actual packaged managed API contract with legacy, numeric-string, absent and wrong-entry negatives");
-
