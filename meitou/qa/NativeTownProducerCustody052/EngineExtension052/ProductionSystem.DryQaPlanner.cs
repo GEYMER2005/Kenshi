@@ -39,6 +39,10 @@ public sealed partial class ProductionSystem
         private long _forwardId,_returnId;
         private PathResult? _forwardResult,_returnResult;
         private ItemInstance? _unit;
+        private bool _recertUsed,_recertPending;
+        private NavWorld? _recertMesh;
+        private long _recertAt;
+        private Vector3 _recertOrigin;
 
         internal CharacterId BoundActor => _worker;
         internal int WalkFrames => _movingFrames;
@@ -105,6 +109,8 @@ public sealed partial class ProductionSystem
                 _step=DryCarryStep.PendingPath;
                 return new(_step,"independent-native-path-services-only");
             }
+            if(twoProof&&(_recertPending||!FreshNavigation(w))&&_step is DryCarryStep.WalkIssued or DryCarryStep.Travelling)
+                return RecertifyCarried(w,production,who,slot,cold,inventory,position,target);
             if(!FreshNavigation(w)||(_step is DryCarryStep.PendingPath or DryCarryStep.Candidate or DryCarryStep.Picked&&
                (w.Tick<_requested||w.Tick-_requested>300||Vector3.Distance(position,_origin)>1)))
             {
@@ -180,6 +186,54 @@ public sealed partial class ProductionSystem
             _step=DryCarryStep.Delivered;_unit=null;
             return new(_step,"native-deposit-receipt-not-refinery-production",delivered);
         }
+
+        private DryCarryReport RecertifyCarried(World w,ProductionSystem production,CharacterId actor,int slot,
+            CharacterCold cold,Inventory inventory,Vector3 position,TownBuilding target)
+        {
+            // Same carrier, actual token and original native Walk; no replacement movement or inventory change.
+            if(!ModGoals.Holds(w,slot,DryCarryGoal)||!TaskStart.OnAiWalk(w.Characters,slot)||
+               cold.Running is not {Row:DryCarryWalk,Source:TaskSource.Goal}||
+               _unit is null||production._dryQaPending is not {} pending||
+               !ReferenceEquals(w,pending.World)||pending.Worker!=actor||!ReferenceEquals(pending.Item,_unit)||
+               inventory.Items.Where(i=>i.Record==DryQaRaw).ToArray() is not [var held]||
+               !ReferenceEquals(held,_unit)||held.Quantity!=1||held.Section!="main"||!DryPlain(held)||
+               !ReferenceEquals(w.Walkability,_walkability)||_navigation is not {} nav||
+               !ReferenceEquals(NativeNav(w.Walkability),nav)||nav.Doors.Version!=_doors||
+               !DrySurface(w,position)||!DrySurface(w,_approach)||
+               w.SystemOf<AiSystem>() is not {} nativeAi||!ProspectiveContact(w,slot,nativeAi,target,_approach)||
+               w.Tick<=_issued||w.Tick-_issued>900||w.Tick<=_lastWalkSample||w.Tick-_lastWalkSample>6||
+               Vector3.Distance(position,_lastPosition)>12*(w.Tick-_lastWalkSample))
+                return Stop("recertification-native-custody-or-walk-refused");
+            if(Vector3.Distance(position,_lastPosition)>.1f)_movingFrames++;
+            _lastPosition=position;_lastWalkSample=w.Tick;
+
+            if(!_recertPending)
+            {
+                if(_recertUsed||ReferenceEquals(nav.World,_mesh)||_forward is null||_return is null)
+                    return Stop("recertification-second-stale-or-no-new-mesh");
+                _recertUsed=_recertPending=true;_recertMesh=nav.World;_recertAt=w.Tick;_recertOrigin=position;
+                _forwardResult=_returnResult=null;
+                float radius=CombatSteering.Radius(cold);
+                _forwardId=_forward.Submit(actor,PathService.NpcOwner,position,_approach,radius,WaterCost.Of(cold),cold.RoadPreference);
+                _returnId=_return.Submit(actor,PathService.NpcOwner,_approach,position,radius,WaterCost.Of(cold),cold.RoadPreference);
+                _step=DryCarryStep.Travelling;
+                return new(_step,"carried-recertification-two-native-paths-pending-no-action");
+            }
+
+            if(!RecertificationCutFresh(ReferenceEquals(nav.World,_recertMesh),w.Tick-_recertAt,Vector3.Distance(position,_recertOrigin)))
+                return Stop("recertification-new-mesh-or-current-origin-drift");
+            if(!Collect(_forward!,_forwardId,actor,ref _forwardResult)||!Collect(_return!,_returnId,actor,ref _returnResult))
+                return Stop("recertification-unexpected-native-path-answer");
+            if(_forwardResult is null||_returnResult is null)return new(_step,"carried-recertification-await-path-no-action");
+            if(!ExactDryRoute(_forwardResult,_recertOrigin,_approach,p=>DrySurface(w,p))||
+               !ExactDryRoute(_returnResult,_approach,_recertOrigin,p=>DrySurface(w,p)))
+                return Stop("recertification-incomplete-or-nonlocal-outdoor-path");
+            // Only replace the mesh certificate after both paths and this tick's live custody/goal/surface pass.
+            _mesh=_recertMesh;_recertPending=false;
+            return new(_step,"carried-recertification-two-native-paths-certified-no-action");
+        }
+        internal static bool RecertificationCutFresh(bool sameMesh,long elapsed,float currentOriginDistance)=>
+            sameMesh&&elapsed is >=1 and <=30&&float.IsFinite(currentOriginDistance)&&currentOriginDistance is >=0 and <=1;
 
         // Bit order is a telemetry contract; zero means precisely the prior conjunction.
         internal static int QuarryEvidenceBits(bool empty,int stock,int operators,bool post,bool row,bool operating,bool contact,bool nav)=>

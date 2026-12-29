@@ -388,6 +388,13 @@ using(var wiredTwo=new DryQaCarryHost(DryQaCarryHost.Mode.ActiveTwo,true,activeT
         wiredTwo.BlockNextTick(twoWorld),"The host's active-two result routing must fail closed with one terminal and no legacy receipts.");
     twoWorld.Characters.Phase=TablePhase.Outside;
 }
+Assert(DryCarryPlanner.RecertificationCutFresh(true,1,1)&&
+    !DryCarryPlanner.RecertificationCutFresh(false,1,0)&&
+    !DryCarryPlanner.RecertificationCutFresh(true,1,1.001f)&&
+    !DryCarryPlanner.RecertificationCutFresh(true,31,0)&&
+    !DryCarryPlanner.RecertificationCutFresh(true,0,0)&&
+    !DryCarryPlanner.RecertificationCutFresh(true,1,float.NaN),
+    "Post-pick recertification must require a stable new snapshot and strict current-origin tolerance.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal
