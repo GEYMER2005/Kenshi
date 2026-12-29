@@ -78,6 +78,10 @@ elseif(@($pin.Keys|Where-Object {$_ -cnotin @('host','observer','simulation')}).
     throw 'Wrong explicit pair pins.'
 }
 foreach($key in $exact.Keys){Hash (Join-Path $pr $key) $exact[$key]}
+if($SpectatorReceipt){
+    . (Join-Path $PSScriptRoot 'ObserverReceiptMetadata.ps1')
+    Assert-DrySpectatorObserverMetadata -Path (LabPath (Join-Path $pr "$start\LebDryWorkshopObserve052.dll")) -Startup:$SpectatorStartup
+}
 $overlay=Join-Path $packet 'Meitou.Simulation.QA-REVIEW-ONLY.dll'
 Hash $overlay $pin.simulation
 if([Reflection.AssemblyName]::GetAssemblyName($overlay).FullName -cne 'Meitou.Simulation, Version=0.52.0.0, Culture=neutral, PublicKeyToken=null'){

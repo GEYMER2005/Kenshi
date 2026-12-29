@@ -125,3 +125,15 @@ Any later false floor or failed startup predicate fails. /1 and /2 keep
 their existing rules. The old 011526874 receipt had floor false only at tick
 zero but lacks the new actual stream-readiness reason; no old result is
 rewritten or accepted by /3.
+
+Before even writing a /2 or /3 packet, the packet builder now verifies
+the source observer through native PE metadata; launch/VerifyOnly checks
+the exact copied observer again after SHA verification and before any
+lease. No assembly execution, native mount, or external game access is
+involved in this guard. /2 must contain the exact compiled
+`LivingEconomyBridge.Qa.DryWorkshop.SpectatorReceipt` type and its
+constructor, Ready and SlowWorld methods. /3 additionally requires
+one frame metadata type with the explicit navigation flags. This detects
+the known wrong-observer assembly in 013205527 without relabeling its
+historical control run. Metadata compatibility is not proof of actual
+runtime callback execution; the real log witness remains mandatory.

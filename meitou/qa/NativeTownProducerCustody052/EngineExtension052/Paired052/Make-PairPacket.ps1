@@ -43,6 +43,10 @@ if($TwoLot -and ($ControlHorizonTick -lt 18000 -or $ControlHorizonTick -gt 36000
     throw 'Provide matched native horizon 18000–36000 and wall seconds 1080–1440.'
 }
 if(!$TwoLot -and ($ControlHorizonTick -or $WallSeconds)){throw 'Only TwoLot seals admit an explicit horizon.'}
+if($SpectatorReceipt){
+    . (Join-Path $PSScriptRoot 'ObserverReceiptMetadata.ps1')
+    Assert-DrySpectatorObserverMetadata -Path (File $parts["mods\$start\LebDryWorkshopObserve052.dll"][0]) -Startup:$SpectatorStartup
+}
 $packetName=if($TwoLot){'DryWorkshop052-TwoLotPacket-'}else{'DryWorkshop052-PairPacket-'}
 $packet=Join-Path $root ($packetName+(Get-Date -Format yyyyMMdd-HHmmssfff))
 if(Test-Path -LiteralPath $packet){throw 'Fresh D packet path required.'}
