@@ -88,3 +88,10 @@ the exact live courier/cargo and both usable meshes. Across eight gates
 The route window exhausted and quit cleanly. No path query was accepted,
 no door command or save occurred, and original evidence/cache/save and
 archive trees passed their pins. RESULT.json SHA-256 635F23659E1C4FD59D4F0F9DE2D1BA782E0A4E4C99E07D146767D20F94DB768B.
+
+Live exterior-only D 042337627 was a clean bounded negative before any path
+query: 43.11 loaded/active; the separately staged 44.11 was still requested
+and awaiting mesh at t1800. Own native caches finalized on shutdown. This
+does not show the exterior route is blocked. Do not copy caches across
+packages; any replay must retain this profile and only use its pin-verified
+cache. RESULT.json SHA-256 5C006736FFF010FADA8CA494FD1E23D39032E8D52F0AA0AC7460D5F26C6F2125.
