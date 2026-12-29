@@ -1,3 +1,4 @@
+using System.Numerics;
 using Meitou.Content;
 using Meitou.Data;
 using Meitou.Data.Gameplay;
@@ -100,4 +101,26 @@ Assert(production.TryTransferUnit(dryEmptyWorld, qaAsk with { Expected = qaAsk.E
 Assert(production.TryTransferUnit(dryEmptyWorld, qaAsk).Reason == DryUnitReason.NotQa && dryEmptyWorld.Machines.Version == 0,
     "Prototype admitted non-QA world or changed its empty registry.");
 dryEmptyWorld.Characters.Phase = TablePhase.Outside;
-Console.WriteLine($"PASS {n} native-source one-unit transaction checks. Scratch machine and inventory + World refusal only.");
+var man=MachineData.From(database,database.Find("1863-gamedata.base")!)!;
+Assert(man.Inputs is [{Item:"1515-gamedata.base",Rate:2}]&&man.Output is {Item:"580-gamedata.base"},
+    "Native manual processor FCS does not use 2 raw stone per nominal output.");
+float oneUnitWorkMaximum=1/man.Inputs[0].Rate;
+Assert(oneUnitWorkMaximum<.999f&&MathF.Ceiling(.999f*man.Inputs[0].Rate)==2,
+    "One delivered unit cannot complete virgin output work.");
+Console.WriteLine($"Native refinery {man.Id}: input {man.Inputs[0].Item} rate={man.Inputs[0].Rate} capacity={man.Inputs[0].Capacity}; 1 unit advances at most {oneUnitWorkMaximum}; output {man.Output!.Value.Item}.");
+using var planner=new DryCarryPlanner();
+Assert(planner.Pulse(dryEmptyWorld,production).Reason=="not-serial-commit","Planner may not act outside Commit.");
+dryEmptyWorld.Characters.Phase=TablePhase.Commit;
+Assert(planner.Pulse(dryEmptyWorld,production).Reason=="exact-native-scope-not-ready"&&dryEmptyWorld.Machines.Version==0,
+    "Planner changed an unbound World.");
+var first=new Vector3(1,1,1);var mid=new Vector3(71,1,1);var finish=new Vector3(141,1,1);
+var route=new PathResult([first,mid,finish]);
+Assert(DryCarryPlanner.ExactDryRoute(route,first,finish,_=>true),"Complete bounded route refused.");
+Assert(DryCarryPlanner.ExactDryRoute(new([finish,mid,first]),finish,first,_=>true),"Return route refused.");
+Assert(!DryCarryPlanner.ExactDryRoute(route with {Exact=2},first,finish,_=>true),"Provisional route accepted.");
+Assert(!DryCarryPlanner.ExactDryRoute(route with {IsDeadEnd=true},first,finish,_=>true),"Dead-end route accepted.");
+Assert(!DryCarryPlanner.ExactDryRoute(route,first,finish,p=>p.X is <31 or >50),"Unsafe segment between path vertices accepted.");
+Assert(!DryCarryPlanner.ExactDryRoute(route,new(5,1,1),finish,_=>true),"Wrong live path origin accepted.");
+Assert(!DryCarryPlanner.ExactDryRoute(new([first,new Vector3(float.NaN,1,1),finish]),first,finish,_=>true),"Invalid intermediate point accepted.");
+dryEmptyWorld.Characters.Phase=TablePhase.Outside;
+Console.WriteLine($"PASS {n} native-source checks: unit settlement, default World refusal, exact route gate, and native refinery rate. No game/goal execution.");

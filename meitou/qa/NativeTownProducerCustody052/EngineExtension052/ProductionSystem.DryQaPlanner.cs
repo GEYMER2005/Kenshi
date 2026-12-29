@@ -1,0 +1,220 @@
+#if MEITOU_DRY_QA
+using System.Numerics;
+using Meitou.Data.Gameplay.Ai;
+using Meitou.Data.World;
+using Meitou.Simulation.Ai;
+using Meitou.Simulation.Combat;
+using Meitou.Simulation.Items;
+using Meitou.Simulation.Locks;
+using Meitou.Simulation.Movement;
+using Meitou.Simulation.Navigation;
+using Meitou.Simulation.Population;
+
+namespace Meitou.Simulation.Production;
+
+public sealed partial class ProductionSystem
+{
+    // Reserved only in this offline prototype. No FCS/custom goal or registration defines these.
+    internal const TaskType DryCarryGoal = (TaskType)37201;
+    internal const TaskType DryCarryWalk = (TaskType)37202;
+    internal enum DryCarryStep { Waiting, PendingPath, Candidate, Picked, WalkIssued, Travelling, Delivered, Blocked, CustodyUncertain }
+    internal readonly record struct DryCarryReport(DryCarryStep Step,string Reason,DryUnitReceipt? Receipt=null);
+
+    // One session per isolated World. Nothing in the regular simulation constructs or advances it.
+    internal sealed class DryCarryPlanner : IDisposable
+    {
+        private DryCarryStep _step;
+        private World? _associated;
+        private CharacterId _worker=CharacterId.None;
+        private bool _empty;
+        private int _movingFrames;
+        private long _born,_requested,_issued,_lastWalkSample;
+        private Vector3 _origin,_approach,_lastPosition;
+        private NavmeshWalkability? _navigation;
+        private NavWorld? _mesh;
+        private int _doors;
+        private PathService? _forward,_return;
+        private long _forwardId,_returnId;
+        private PathResult? _forwardResult,_returnResult;
+        private ItemInstance? _unit;
+
+        internal DryCarryReport Pulse(World w,ProductionSystem production)
+        {
+            if(_step is DryCarryStep.Delivered or DryCarryStep.Blocked or DryCarryStep.CustodyUncertain)
+                return new(_step,"terminal-no-retry");
+            if(w.Characters.Phase!=TablePhase.Commit)return new(_step,"not-serial-commit");
+            if(_associated is null){_associated=w;_born=w.Tick;}
+            if(!ReferenceEquals(_associated,w)||w.Tick<_born||w.Tick-_born>18000)
+                return Stop("world-or-time-bound");
+            if(!Scope(w,out var cohort,out var donor,out var target,out var mine,out var mill))
+                return _step==DryCarryStep.Waiting?new(_step,"exact-native-scope-not-ready"):Stop("scope-changed");
+            var (who,slot,cold,inventory)=cohort;
+            if(_worker!=CharacterId.None&&_worker!=who)return Stop("native-actor-replaced");
+            var output=mine.Output!;
+            var input=mill.Inputs[0];
+            var position=w.Characters.Next[slot].Position;
+            if(input.Count!=0||input.Level!=0||input.StrayCount!=0||mill.Output!.Count!=0||mill.Operators!=0)
+                return Stop("virgin-refinery-changed");
+            if(_step==DryCarryStep.Waiting)
+            {
+                if(output.Count==0)
+                {
+                    _empty=true;_worker=who;
+                    return new(_step,"observed-virgin-source");
+                }
+                if(!_empty||output.Count!=1||mine.Operators!=1||cold.Ai?.WorkOperate?.Key!=DryQaDonor||
+                   cold.Ai.Step!=TaskType.OperateMachinery||!cold.Operating||!AtTownWork(w,slot,donor,0)||
+                   w.Walkability is not NavmeshWalkability nav)
+                    return new(_step,"await-exact-empty-to-one-native-quarry-worker");
+                if(!DrySurface(w,position)||inventory.Searched(carriedBags:false).Any(i=>i.Record==DryQaRaw)||
+                   nav.FloorNear(target.Position.X,target.Position.Z,target.Position.Y,8) is not {} goal||
+                   !DrySurface(w,goal)||Vector3.Distance(goal,target.Position)>8||Vector3.Distance(position,goal) is <100 or >280)
+                    return Stop("no-strict-outdoor-contact-candidates");
+                _origin=position;_approach=goal;_navigation=nav;_mesh=nav.World;_doors=nav.Doors.Version;_requested=w.Tick;
+                _forward=new(nav,synchronous:false);_return=new(nav,synchronous:false);
+                float radius=CombatSteering.Radius(cold);
+                _forwardId=_forward.Submit(who,PathService.NpcOwner,position,goal,radius,WaterCost.Of(cold),cold.RoadPreference);
+                _returnId=_return.Submit(who,PathService.NpcOwner,goal,position,radius,WaterCost.Of(cold),cold.RoadPreference);
+                _step=DryCarryStep.PendingPath;
+                return new(_step,"independent-native-path-services-only");
+            }
+            if(!FreshNavigation(w)||(_step is DryCarryStep.PendingPath or DryCarryStep.Candidate or DryCarryStep.Picked&&
+               (w.Tick<_requested||w.Tick-_requested>300||Vector3.Distance(position,_origin)>1)))
+                return Stop("path-stamp-time-or-origin-drift");
+
+            if(_step==DryCarryStep.PendingPath)
+            {
+                if(!Collect(_forward!,_forwardId,who,ref _forwardResult)||!Collect(_return!,_returnId,who,ref _returnResult))
+                    return Stop("unexpected-path-answer");
+                if(_forwardResult is null||_returnResult is null)return new(_step,"await-path-certificate");
+                if(!ExactDryRoute(_forwardResult,_origin,_approach,p=>DrySurface(w,p))||
+                   !ExactDryRoute(_returnResult,_approach,_origin,p=>DrySurface(w,p)))
+                    return Stop("incomplete-or-nonlocal-outdoor-path");
+                _step=DryCarryStep.Candidate;
+                return new(_step,"two-exact-native-paths-no-action");
+            }
+
+            // The actor must independently win and still hold the authored mod goal. Goal 189 never qualifies.
+            if(!ModGoals.Holds(w,slot,DryCarryGoal))
+                return _step==DryCarryStep.Candidate?new(_step,"await-dedicated-owned-goal"):Stop("goal-lost");
+            if(_step==DryCarryStep.Candidate)
+            {
+                if(output.Count!=1||!AtTownWork(w,slot,donor,0)||!MayWalk(w,slot,cold,_approach)||
+                   inventory.Searched(carriedBags:false).Any(i=>i.Record==DryQaRaw))return Stop("pickup-precondition-changed");
+                var ask=new DryUnitAsk(DryUnitLeg.Take,who,new(w.Tick,w.Machines.Version,output.Count,0,input.Count),null);
+                var receipt=production.TryTransferUnit(w,ask);
+                if(receipt.Reason!=DryUnitReason.Committed||receipt.Token is not {} token)
+                    return Stop("native-pickup-refused");
+                _unit=token;_step=DryCarryStep.Picked;
+                return new(_step,"native-pickup-receipt",receipt);
+            }
+            if(_unit is null||inventory.Items.Where(i=>i.Record==DryQaRaw).ToArray() is not [var held]||
+               !ReferenceEquals(held,_unit)||held.Quantity!=1||held.Section!="main")
+                return Stop("same-native-unit-not-in-custody");
+            if(_step==DryCarryStep.Picked)
+            {
+                if(!AtTownWork(w,slot,donor,0)||!MayWalk(w,slot,cold,_approach)||w.Characters.Next[slot].Task!=(byte)CharacterTask.Idle)
+                    return Stop("source-contact-or-idle-lost-before-walk");
+                _issued=_lastWalkSample=w.Tick;_lastPosition=position;
+                var start=TaskStart.Walk(w,slot,_approach,0,DryCarryWalk,TaskSource.Goal);
+                if(start!=StartResult.Started)return Stop("native-walk-refused:"+start);
+                _step=DryCarryStep.WalkIssued;
+                return new(_step,"one-native-walk-accepted-not-arrival");
+            }
+            if(w.Tick<=_issued||w.Tick-_issued>900)return Stop("walk-time-bound");
+            if(w.Tick<=_lastWalkSample||w.Tick-_lastWalkSample>6||!DrySurface(w,position)||
+               Vector3.Distance(position,_lastPosition)>12*(w.Tick-_lastWalkSample))
+                return Stop("unwitnessed-or-discontinuous-walk");
+            float advanced=Vector3.Distance(position,_lastPosition);
+            _lastPosition=position;_lastWalkSample=w.Tick;
+            if(TaskStart.OnAiWalk(w.Characters,slot)&&cold.Running is {Row:DryCarryWalk,Source:TaskSource.Goal})
+            {
+                if(advanced>.1f)_movingFrames++;
+                _step=DryCarryStep.Travelling;
+                return new(_step,"native-travel-no-deposit");
+            }
+            if(_movingFrames<2||Vector3.Distance(position,_origin)<95||Vector3.Distance(position,_approach)>4||
+               !DrySurface(w,position)||!AtTownWork(w,slot,target,0))return Stop("walk-ended-without-native-arrival");
+            var put=new DryUnitAsk(DryUnitLeg.Put,who,new(w.Tick,w.Machines.Version,output.Count,1,input.Count),_unit);
+            var delivered=production.TryTransferUnit(w,put);
+            if(delivered.Reason!=DryUnitReason.Committed)return Stop("native-deposit-refused");
+            _step=DryCarryStep.Delivered;_unit=null;
+            return new(_step,"native-deposit-receipt-not-refinery-production",delivered);
+        }
+
+        private static bool MayWalk(World world,int slot,CharacterCold c,Vector3 approach)=>
+            TaskStart.Eligible(world,c,DryCarryWalk)&&
+            world.SystemOf<LockSystem>() is { } locks&&locks.CanLeave(world,slot,new(approach.X,approach.Z))&&
+            DrySurface(world,approach);
+        private bool FreshNavigation(World w)=>ReferenceEquals(w.Walkability,_navigation)&&_navigation is {} n&&
+            ReferenceEquals(n.World,_mesh)&&n.Doors.Version==_doors;
+        private static bool Collect(PathService service,long id,CharacterId who,ref PathResult? output)
+        {
+            var results=service.Drain();
+            if(results.Count==0)return true;
+            if(output is not null||results is not [var answer]||answer.Id!=id||answer.Character!=who)return false;
+            output=answer.Path;return true;
+        }
+        private DryCarryReport Stop(string why)
+        {
+            _step=_unit is null?DryCarryStep.Blocked:DryCarryStep.CustodyUncertain;
+            return new(_step,why);
+        }
+        // This may join worker threads. The isolated host owns disposal outside any tick.
+        public void Dispose(){_forward?.Dispose();_return?.Dispose();}
+
+        internal static bool ExactDryRoute(PathResult path,Vector3 from,Vector3 to,Func<Vector3,bool> safe)
+        {
+            if(!path.Found||path.Unreachable||path.IsProvisional||path.IsDeadEnd||path.Points.Count is <2 or >128)return false;
+            if(!Finite(from)||!Finite(to)||Vector3.Distance(path.Points[0],from)>2||Vector3.Distance(path.Points[^1],to)>2)return false;
+            float length=0;
+            for(int i=0;i<path.Points.Count;i++)
+            {
+                var point=path.Points[i];
+                if(!Finite(point)||!safe(point))return false;
+                if(i==0)continue;
+                var prev=path.Points[i-1];
+                var leg=Vector3.Distance(prev,point);length+=leg;
+                if(!float.IsFinite(length)||length>600)return false;
+                for(int j=1;j<Math.Ceiling(leg/8);j++)
+                    if(!safe(Vector3.Lerp(prev,point,(float)(j*8/leg))))return false;
+            }
+            return length>=100;
+        }
+        private static bool Finite(Vector3 q)=>float.IsFinite(q.X)&&float.IsFinite(q.Y)&&float.IsFinite(q.Z);
+        private static bool DrySurface(World w,Vector3 q)
+        {
+            if(!Finite(q))return false;
+            var z=WorldLayout.ZoneOf(q.X,q.Z);
+            return z.ToString()=="44.11"&&w.ActiveZones?.Contains(z)==true&&w.LoadedZones?.Contains(z)==true&&
+                !w.Walkability.AwaitsMesh(q.X,q.Z)&&w.Walkability.InteriorNear(q,4) is null&&w.Walkability.IsOnSurface(q.X,q.Z,q.Y);
+        }
+        private static bool Scope(World w,
+            out (CharacterId Who,int Slot,CharacterCold Cold,Inventory Inv) cohort,
+            out TownBuilding donor,out TownBuilding target,out Machine mine,out Machine mill)
+        {
+            cohort=default;donor=target=null!;mine=mill=null!;
+            if(w.Settings.Server is not null||!string.IsNullOrEmpty(w.Start.SaveFolder)||w.Players.Seats.Count!=1||
+               w.SystemOf<PopulationSystem>()?.Data is not {} p||
+               p.Sites.Where(t=>t.InstanceId==DryQaTown&&t.Town.Id==DryQaTownRecord).Take(2).ToArray() is not [var town]||
+               p.FactionOfSite(town.Index) is not (>=0 and var owner)||p.FactionId(owner)!=DryQaOwner||owner==w.Player.Faction||
+               town.Buildings.Where(x=>x.Key==DryQaDonor).Take(2).ToArray() is not [var a]||
+               town.Buildings.Where(x=>x.Key==DryQaTarget).Take(2).ToArray() is not [var b]||
+               a.IsShop||b.IsShop||w.Fixtures.IsDestroyed(a)||w.Fixtures.IsDestroyed(b)||
+               p.LevelOwnerOf(a,owner)!=owner||p.LevelOwnerOf(b,owner)!=owner||
+               TownWorkOf(w,a) is not {Site:"townwork:"+DryQaDonor,Data.Id:"2073-gamedata.base",Output:{Recipe.Item:DryQaRaw}} src||
+               TownWorkOf(w,b) is not {Site:"townwork:"+DryQaTarget,Data.Id:"1863-gamedata.base",
+                   Data.PowerOutput:0,Inputs:[{Item:DryQaRaw}],Output:{Recipe.Item:"580-gamedata.base"}} dst||
+               !DryLoaded(w,src)||!DryLoaded(w,dst)||
+               w.Squads.All.Where(s=>s.TemplateId==DryQaSquad&&s.Town==town.Index&&s.Faction==owner&&s.Shop is null&&s.Ai?.Contract is null)
+                   .Take(2).ToArray() is not [var team]||team.Members.Take(2).ToArray() is not [var who]||
+               !w.Characters.IsAlive(who)||!w.Characters.TryResolveNext(who,out var slot)||
+               w.Characters.Cold(slot) is not {IsPlayer:false,RecordId:DryQaWorker,Age:>=.9f,SlaveState:0,SlaveOwner:<0,
+                   IsImprisoned:false,InCombat:false,Fleeing:false,Inventory:{} inv,Medical:{Dead:false,Incapacitated:false}} c||
+               c.NpcClass.ToString()!="Civilian"||c.Faction!=owner||c.SquadId!=team.Id||c.OrderQueue.Count!=0||
+               c.Guarding||!c.Carrying.IsNone||!c.CarriedBy.IsNone)return false;
+            cohort=(who,slot,c,inv);donor=a;target=b;mine=src;mill=dst;return true;
+        }
+    }
+}
+#endif
