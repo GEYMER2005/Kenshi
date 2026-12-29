@@ -47,4 +47,10 @@ Check(!ProspectiveRainSlot(oldSlot,currentSlot with{Count=1},.0001f,.0001f,1f/30
 Check(!ProspectiveRainSlot(oldSlot,currentSlot with{Room=9},.0001f,.0001f,1f/30,1f/30,30),"demand changed");
 Check(!ProspectiveRainSlot(oldSlot,currentSlot with{Identity=new object()},.0001f,.0001f,1f/30,1f/30,30),"slot replaced");
 Check(!ProspectiveRainSlot(oldSlot,currentSlot,.0001f,.0002f,1f/30,1f/30,30),"native water rate changed");
+Check(NativeStill(Vector3.Zero,Vector3.Zero,true),"actual idle zero velocity");
+Check(!NativeStill(Vector3.Zero,new Vector3(1,0,0),true),"moving native actor denied");
+Check(!NativeStill(Vector3.Zero,Vector3.Zero,false),"active task not idle denied");
+Check(SameStationaryFrame(Vector3.Zero,100,new Vector3(.1f,0,0),101),"adjacent stationary sample");
+Check(!SameStationaryFrame(Vector3.Zero,100,new Vector3(31.598797f,0,0),101),"actual displacement cannot reuse origin");
+Check(!SameStationaryFrame(Vector3.Zero,100,Vector3.Zero,130),"coarse gap cannot prove stationary");
 Console.WriteLine($"PASS {n} data-derived marker/door/route negative controls, no native actor or movement.");

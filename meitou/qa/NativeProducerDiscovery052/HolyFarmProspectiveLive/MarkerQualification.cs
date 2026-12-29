@@ -56,4 +56,8 @@ internal static class MarkerQualification
         double max=3d*oldWaterRate*before.Rate*oldTickSeconds*elapsed+0.00002;
         return (double)after.Level-before.Level<=max;
     }
+    internal static bool NativeStill(Vector3 position,Vector3 velocity,bool idle)=>
+        idle&&Finite(position)&&Finite(velocity)&&velocity.LengthSquared()<=.01f;
+    internal static bool SameStationaryFrame(Vector3 anchor,long previousTick,Vector3 current,long tick)=>
+        Finite(anchor)&&Finite(current)&&tick==previousTick+1&&Vector3.DistanceSquared(anchor,current)<=.25f*.25f;
 }

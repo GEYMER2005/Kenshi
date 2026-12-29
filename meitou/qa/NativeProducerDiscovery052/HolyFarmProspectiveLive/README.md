@@ -71,3 +71,18 @@ The original four-file QA package and ordinary runner are untouched; this
 copy additionally verifies its seal and actual exact compile-source file
 hashes plus shared D slot code before the existing manifest and binary
 checks. VerifyOnly did not access a launch lease or start a client.
+The actual rain follow-up 020016190 proved sameTopologySlot, marker, native
+walk/mesh/door and stock identities unchanged, but the actor moved
+31.598797 units in the 30-tick sampling gap. Do not reuse the stale origin.
+This follow-up selects only an existing naturally idle eligible volunteer,
+requires native Idle task, AmIdle and finite near-zero velocity, then three
+consecutive native-tick samples within 0.25 of the original stationary
+anchor before submitting exactly one path pair. While collecting these
+samples or awaiting a submitted path, all native scope and geometry checks
+run each native tick; ordinary census logging remains at 30 ticks.
+No pre-qualification movement command, NPC assignment, force, retry of a
+submitted path, or teleport is performed. A new task or lost stable window
+before submission simply clears an unsubmitted candidate. Any movement/
+stale guard after submission still fails closed, including original one-unit
+origin limit. Exact marker/mesh/stock gates remain unchanged. No live outcome
+is inferred from the source build or pure negative cases.

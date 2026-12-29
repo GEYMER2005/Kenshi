@@ -40,6 +40,12 @@ internal sealed class VolunteerNative(Action<string> log):IDisposable
     }
     PathService? paths;
     CharacterId chosen;
+    CharacterId stillCandidate=CharacterId.None;
+    Vector3 stillAnchor;
+    long stillTick;
+    int stillFrames;
+    internal bool FastPoll=>!cancelled&&(paths is not null||!stillCandidate.IsNone);
+    void ClearStill(){stillCandidate=CharacterId.None;stillFrames=0;}
     Vector3 origin,wellStand,farmStand;
     object? walk;
     object? nativeWorld;
@@ -60,6 +66,7 @@ internal sealed class VolunteerNative(Action<string> log):IDisposable
     internal void Reset(long tick,string reason)
     {
         // Once a path was submitted uncertainty is terminal, no retry.
+        ClearStill();
         if(paths is not null){Dispose();cancelled=true;log($"HOLYPROS_ROUTE052_END pass=False tick={tick} reason={reason} readOnly=True");}
     }
     bool cancelled;
@@ -67,6 +74,7 @@ internal sealed class VolunteerNative(Action<string> log):IDisposable
     {
         if(why!=reason||w.Tick>=nextLog){why=reason;nextLog=w.Tick+900;log($"HOLYPROS_ROUTE052_WAIT tick={w.Tick} reason={reason} qualifying={count} readOnly=True");}
         if(paths is not null){Reset(w.Tick,reason);return true;}
+        if(reason!="natural-stationary-origin-accumulating") ClearStill();
         return false;
     }
     static bool Finite(Vector3 x)=>float.IsFinite(x.X)&&float.IsFinite(x.Y)&&float.IsFinite(x.Z);
@@ -132,10 +140,30 @@ internal sealed class VolunteerNative(Action<string> log):IDisposable
             .Take(65).ToArray();
         if(options.Length is 0 or >64||options.Select(q=>q.member).Distinct().Count()!=options.Length)return Wait(w,"native-authored-free-farmer-absent-or-ambiguous",options.Length);
         var ranked=options.OrderBy(x=>x.member.ToString(),StringComparer.Ordinal).ToArray();
-        var eligible=paths is null?ranked[0]:ranked.SingleOrDefault(x=>x.member==chosen);
+        bool NaturallyIdle(CharacterId id)
+        {
+            if(!w.Characters.TryResolveNext(id,out var slot)||w.Characters.Cold(slot) is not {} c)return false;
+            var hot=w.Characters.Next[slot];
+            return c.AmIdle&&MarkerQualification.NativeStill(hot.Position,hot.Velocity,hot.Task==(byte)CharacterTask.Idle);
+        }
+        var eligible=paths is null?(stillCandidate.IsNone?
+            ranked.FirstOrDefault(x=>NaturallyIdle(x.member)):
+            ranked.SingleOrDefault(x=>x.member==stillCandidate)):ranked.SingleOrDefault(x=>x.member==chosen);
+        if(paths is null&&eligible.s is null)return Wait(w,"no-natural-stationary-eligible-farmer",options.Length);
         if(eligible.s is null||w.Squads.All.Sum(s=>s.Members.Count(m=>m==eligible.member))!=1)return Wait(w,"selected-native-farmer-membership-or-generation-lost",options.Length);
         if(!w.Characters.TryResolveNext(eligible.member,out int i)||w.Characters.Cold(i) is not {} cold)return Wait(w,"actor-generation-lost");
         var at=w.Characters.Next[i].Position;
+        if(paths is null)
+        {
+            if(!NaturallyIdle(eligible.member))return Wait(w,"natural-stationary-origin-lost-before-request");
+            if(stillCandidate.IsNone)
+            {stillCandidate=eligible.member;stillAnchor=at;stillTick=w.Tick;stillFrames=1;}
+            else if(stillCandidate!=eligible.member||!MarkerQualification.SameStationaryFrame(stillAnchor,stillTick,at,w.Tick))
+                return Wait(w,"natural-stationary-origin-lost-before-request");
+            else{stillFrames++;stillTick=w.Tick;}
+            if(stillFrames<3)return Wait(w,"natural-stationary-origin-accumulating",stillFrames);
+            log(FormattableString.Invariant($"HOLYPROS_ROUTE052_STILL tick={w.Tick} actor={eligible.member} firstTick={w.Tick-stillFrames+1} count={stillFrames} origin={at} readOnly=True"));
+        }
         if(!w.Walkability.IsOnSurface(at.X,at.Z,at.Y)||
            !w.Walkability.TryStand(at.X,at.Z,at.Y,out var floor)||MathF.Abs(floor-at.Y)>1)return Wait(w,"actor-stand-unconfirmed");
         if(NativeNav(w.Walkability) is not {} nav)
@@ -151,7 +179,7 @@ internal sealed class VolunteerNative(Action<string> log):IDisposable
         {
             log(FormattableString.Invariant($"HOLYPROS_MARKER052_ACCEPT tick={w.Tick} actor={eligible.member} site={well.Key} kind={aq.Value.Kind} nodes={aq.Value.Nodes} index={aq.Value.Index?.ToString()??"none"} snap={aq.Value.Snap:R} strictSurface=True detachedContact=True"));
             log(FormattableString.Invariant($"HOLYPROS_MARKER052_ACCEPT tick={w.Tick} actor={eligible.member} site={farm.Key} kind={bq.Value.Kind} nodes={bq.Value.Nodes} index={bq.Value.Index?.ToString()??"none"} snap={bq.Value.Snap:R} strictSurface=True detachedContact=True"));
-            chosen=eligible.member;origin=at;wellStand=a.Value;farmStand=b.Value;walk=w.Walkability;nativeWorld=nav.World;doors=nav.Doors.Version;
+            chosen=eligible.member;origin=at;ClearStill();wellStand=a.Value;farmStand=b.Value;walk=w.Walkability;nativeWorld=nav.World;doors=nav.Doors.Version;
             previous=pair;sent=w.Tick;originWaterRate=crop.WaterRate;originTickSeconds=w.TickSeconds;
             paths=new PathService(w.Walkability,synchronous:false);
             request=paths.Submit(chosen,PathService.NpcOwner,origin,wellStand,CombatSteering.Radius(cold),WaterCost.Of(cold),cold.RoadPreference);

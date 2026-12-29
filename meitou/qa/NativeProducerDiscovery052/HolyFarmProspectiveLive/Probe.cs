@@ -147,8 +147,9 @@ public sealed class HolyFarmProspectiveWitness : IMod
         }
         public void SlowWorld(World w)
         {
-            if(!enabled||w.Tick<next)return;
-            next=w.Tick+30;
+            if(!enabled||w.Tick<next&&candidate?.FastPoll!=true)return;
+            bool fullSample=w.Tick>=next;
+            if(fullSample)next=w.Tick+30;
             if(w.Tick>18000){candidate?.Finish(w.Tick);enabled=false;log($"HOLYPROS_WATER052_END reason={why} firstReady={first} transfer=False readOnly=True");return;}
             if(w.Settings.Server is not null||w.Players.Seats.Count!=1||!string.IsNullOrEmpty(w.Start.SaveFolder)||
                w.Players.Seats[0].Selection.Take(2).ToArray() is not [var viewer]||!w.Characters.TryResolveNext(viewer,out int vi)||
@@ -171,6 +172,8 @@ public sealed class HolyFarmProspectiveWitness : IMod
             {Wait(w,"exact-unique-farm-water-section-missing-or-ambiguous");return;}
             var discovery=NativeRead.Observe(w,new(Town,Owner,a.Site,b.Site),Donor,Target);
             if(first<0)first=w.Tick;
+            if(fullSample)
+            {
             var rows=w.Squads.All.Where(s=>s.Town==town.Index&&s.Faction==faction&&s.Shop is null)
                 .SelectMany(s=>s.Members).Distinct().Where(x=>w.Characters.TryResolveNext(x,out int i)&&
                   w.Characters.IsAlive(x)&&w.Characters.Cold(i) is {IsPlayer:false,Age:>=.9f,SlaveOwner:<0,SlaveState:0,
@@ -180,12 +183,14 @@ public sealed class HolyFarmProspectiveWitness : IMod
                 {Operating:true,Ai:{Step:TaskType.OperateMachinery,WorkOperate:{} post}}&&ReferenceEquals(post,farm)&&
                 Stand(w,w.Characters.Next[i].Position)).Select(x=>x.ToString()).ToArray();
             var input=section.Slot;
-            why=discovery is null?"physical-output-unavailable-or-discovery-fenced":"physical-water-and-unique-native-recipient-observed";
+
             log("HOLYPROS_WATER052_SAMPLE "+JsonSerializer.Serialize(new{tick=w.Tick,well=Donor,farm=Target,water=Water,wellUnits=product.Count,
                 slot=section.Index,input.Count,input.Level,input.Rate,input.FillRoom,inFillOrder=b.FillOrder.Any(q=>ReferenceEquals(q,input)),
                 outputUnits=outCrop.Count,wet=w.Weather?.At(farm.Position.X,farm.Position.Z)?.Wetness,
                 freeOwnerResidentsCapped=rows.Length,operators=b.Operators,witnessedFreeOwnersAtExactWork=exact,
                 discovery=discovery is not null,partial=input.Level>0,dryWriterAuthorized=false,readOnly=true,transfer=false}));
+            }
+            why=discovery is null?"physical-output-unavailable-or-discovery-fenced":"physical-water-and-unique-native-recipient-observed";
             if(discovery is null){candidate?.Reset(w.Tick,"discovery-no-longer-bound");return;}
             candidate??=new VolunteerNative(log);
             if(candidate.Observe(w,p,town,faction,well,farm,discovery)){
