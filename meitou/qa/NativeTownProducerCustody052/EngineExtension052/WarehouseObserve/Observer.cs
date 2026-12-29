@@ -8,6 +8,7 @@ using Meitou.Simulation.Saving;
 using Meitou.Simulation.Locks;
 using Meitou.Data.Gameplay.Construction;
 using Meitou.Data.Fcs;
+using Meitou.Data.Save;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -95,17 +96,18 @@ public sealed class Observer:IMod
         Serialized is {} m&&typeof(IEnumerable).IsAssignableFrom(m.ReturnType);
     public void Initialize(ModContext ctx)
     {
-        if(Environment.GetEnvironmentVariable("LEB052_DRY_WAREHOUSE") is not ("OBSERVE" or "REGISTER-EMPTY-GRID-ONLY")||
+        if(Environment.GetEnvironmentVariable("LEB052_DRY_WAREHOUSE") is not ("OBSERVE" or "REGISTER-EMPTY-GRID-ONLY" or "COLD-EMPTY-READONLY")||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} rawProfile||
            Environment.GetEnvironmentVariable("KENSHI_PATH") is not {} rawGame||
            !Path.IsPathFullyQualified(rawProfile)||!Path.IsPathFullyQualified(rawGame))return;
         try
         {
             bool register=Environment.GetEnvironmentVariable("LEB052_DRY_WAREHOUSE")=="REGISTER-EMPTY-GRID-ONLY";
+            bool cold=Environment.GetEnvironmentVariable("LEB052_DRY_WAREHOUSE")=="COLD-EMPTY-READONLY";
             var profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawProfile));
             var game=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawGame));
             if(Path.GetDirectoryName(profile) is not {} run||!string.Equals(Path.GetDirectoryName(run),Lab,PathCompare)||
-               !Regex.IsMatch(Path.GetFileName(run),register?@"^DryWarehouse052-Register-[0-9]{8}-[0-9]{9}$":@"^DryWarehouse052-Run-[0-9]{8}-[0-9]{9}$")||
+               !Regex.IsMatch(Path.GetFileName(run),cold?@"^DryWarehouse052-Cold-[0-9]{8}-[0-9]{9}$":register?@"^DryWarehouse052-Register-[0-9]{8}-[0-9]{9}$":@"^DryWarehouse052-Run-[0-9]{8}-[0-9]{9}$")||
                !string.Equals(profile,Path.Combine(run,"profile"),PathCompare)||
                !string.Equals(game,Path.Combine(run,"game"),PathCompare)||
                !string.Equals(Path.GetFullPath(ctx.Folder),Path.Combine(game,"mods",Mod),PathCompare)||
@@ -119,10 +121,21 @@ public sealed class Observer:IMod
                !Sha(Path.Combine(game,"mods",Fixture,"leveldata","zone.44.11.zone"),"9DCC3E00619429314BE2B4204CE800C96793B126E83817288E17669B26AD2180")||
                !NativeMethodsVerified())return;
             var args=Environment.GetCommandLineArgs();int newAt=Array.IndexOf(args,"--new-game");
+            if(args.Contains("--server")||!args.Contains("--no-gpu"))return;
+            if(cold)
+            {
+                string slot=Path.Combine(profile,"save","Bridge-QA-DryWarehouseEmpty052");
+                int loadAt=Array.IndexOf(args,"--load");
+                if(args.Contains("--new-game")||args.Count(x=>x=="--load")!=1||loadAt<0||loadAt+1>=args.Length||
+                   !string.Equals(Path.GetFullPath(args[loadAt+1]),slot,PathCompare)||
+                   !Plain(Path.Combine(profile,"save"))||!Plain(slot)||
+                   !Sha(Path.Combine(slot,"quick.save"),Environment.GetEnvironmentVariable("LEB052_DRY_WAREHOUSE_SAVE_SHA")))return;
+                ctx.AddSystem("leb-dry-warehouse-052-cold-readonly",_=>new ColdWatch(ctx.Log,slot),SystemAnchor.End);
+                return;
+            }
             if(args.Count(x=>x=="--new-game")!=1||newAt<0||newAt+1>=args.Length||args[newAt+1]!="LEB QA Dry Warehouse Scout"||
-               args.Contains("--load")||args.Contains("--server")||!args.Contains("--no-gpu")||
-               Directory.Exists(Path.Combine(profile,"save"))&&Directory.EnumerateFileSystemEntries(Path.Combine(profile,"save")).Any())return;
-            ctx.AddSystem("leb-dry-warehouse-052-observe-only",_=>new Watch(ctx.Log,register),SystemAnchor.End);
+               args.Contains("--load")||
+               Directory.Exists(Path.Combine(profile,"save"))&&Directory.EnumerateFileSystemEntries(Path.Combine(profile,"save")).Any())return;            ctx.AddSystem("leb-dry-warehouse-052-observe-only",_=>new Watch(ctx.Log,register),SystemAnchor.End);
         }
         catch(Exception ex) when(ex is IOException or ArgumentException or UnauthorizedAccessException)
         {ctx.LogError("WAREHOUSE052 refused isolation: "+ex.GetType().Name);}
@@ -140,6 +153,69 @@ public sealed class Observer:IMod
             markers.Count(x=>x.StartsWith("WAREHOUSE052 ENTRANCE ",StringComparison.Ordinal))==1&&
             markers.Any(x=>x.Contains("\"population\":false",StringComparison.Ordinal))&&
             markers.All(x=>!x.StartsWith("WAREHOUSE052 REGISTER ",StringComparison.Ordinal))&&w.Machines.Version==0;
+    }
+    // Native empty cut deliberately distinguishes absent INVENTORY_STATE (stock writes remove it)
+    // from a containing record of zero items; neither can imply the runtime grid exists.
+    public sealed record ColdDisk(bool ExactPlacement,bool ExactOwner,string? BuildingState,string? InventoryState,int InventoryRecords,int Items);
+    public static bool EmptyDiskCut(ColdDisk disk)=>disk.ExactPlacement&&disk.ExactOwner&&disk.BuildingState is {Length:>0}&&
+        disk.InventoryRecords is >=0 and <=1&&disk.Items==0&&(disk.InventoryRecords==0)==(disk.InventoryState is null);
+    public static ColdDisk ReadColdDisk(string slot)
+    {
+        if(!Plain(slot)||!Plain(Path.GetDirectoryName(slot)!)||!Sha(Path.Combine(slot,"quick.save"),
+            Environment.GetEnvironmentVariable("LEB052_DRY_WAREHOUSE_SAVE_SHA")))
+            throw new InvalidDataException("Unsealed QA slot.");
+        var zone=SaveGame.Load(slot).Zones.Values.SingleOrDefault(x=>x.Coordinate.ToString()=="44.11");
+        if(zone?.BuildingList?.Instances.Where(x=>x.Id=="18205540-LEBDryWarehouse052QA-INGAME"&&
+            x.Target=="2940-gamedata.base"&&Math.Abs(x.Position.X-56500)<.1f&&Math.Abs(x.Position.Z+93965)<.1f).Take(2).ToArray() is not [var placed])
+            return new(false,false,null,null,0,0);
+        var state=zone.File.Records.Where(x=>x.RecordType==FcsRecordType.GamestateBuilding&&placed.States.Contains(x.StringId)).Take(2).ToArray();
+        if(state is not [var building])return new(true,false,null,null,0,0);
+        var owners=new[]{building.Strings.GetValueOrDefault("owner faction ID"),building.Strings.GetValueOrDefault("owner faction ID0")}
+            .Where(x=>!string.IsNullOrWhiteSpace(x)).ToArray();
+        bool owner=owners.Length>0&&owners.All(x=>x==Owner);
+        var inventories=zone.File.Records.Where(x=>x.RecordType==FcsRecordType.InventoryState&&placed.States.Contains(x.StringId)).Take(2).ToArray();
+        int count=inventories.Length==1?SaveInventory.Read(zone.File,inventories[0]).Sum(x=>x.Quantity):0;
+        return new(true,owner,building.StringId,inventories.Length==1?inventories[0].StringId:null,inventories.Length,count);
+    }
+
+    sealed class ColdWatch(Action<string> log,string slot):ITickSystem,IWorldReady
+    {
+        bool enabled,done,diskOk;long start;
+        void Note(string code,object v)=>log("WAREHOUSECOLD052 "+code+" "+JsonSerializer.Serialize(v));
+        public void Ready(World w,bool fromSave)
+        {
+            enabled=fromSave&&w.Start.SaveFolder is {} path&&
+                string.Equals(Path.GetFullPath(path),slot,PathCompare)&&w.Settings.Server is null&&w.Players.Seats.Count==1;
+            start=w.Tick;
+            if(!enabled){Note("END",new{w.Tick,pass=false,outcome="cold-start-scope-refused",registered=false});return;}
+            var disk=ReadColdDisk(slot);diskOk=EmptyDiskCut(disk);
+            Note("DISK",new{w.Tick,storage=Store,owner=Owner,disk,pass=diskOk});
+            if(!diskOk){done=true;Note("END",new{w.Tick,pass=false,outcome="disk-empty-cut-refused",registered=false});}
+        }
+        public void SlowWorld(World w)
+        {
+            if(!enabled||done||!diskOk)return;
+            if(w.Tick-start>1800){done=true;Note("END",new{w.Tick,pass=false,outcome="native-cold-grid-not-present",registered=false});return;}
+            if(w.SystemOf<PopulationSystem>()?.Data is not {} p||w.SystemOf<ProductionSystem>() is not {} production||
+               p.Sites.Where(x=>x.InstanceId==Town&&x.Town.Id==TownRecord).Take(2).ToArray() is not [var town]||
+               p.FactionOfSite(town.Index) is not (>=0 and var owner)||p.FactionId(owner)!=Owner||owner==w.Player.Faction||
+               town.Buildings.Where(x=>x.Key==Store).Take(2).ToArray() is not [var store]||store.BuildingId!="2940-gamedata.base"||
+               store.IsShop||store.CanHouse||store.HasInterior||w.Fixtures.IsDestroyed(store)||
+               p.LevelOwnerOf(store,owner)!=owner||p.Sites.SelectMany(t=>t.Buildings).Count(b=>b.Key==Store)!=1)return;
+            var z=WorldLayout.ZoneOf(store.Position.X,store.Position.Z);
+            if(w.ActiveZones?.Contains(z)!=true||w.LoadedZones?.Contains(z)!=true||w.Walkability.AwaitsMesh(store.Position.X,store.Position.Z))return;
+            var aliases=w.Fixtures.All.Where(x=>x.Id==Store||x.Building==Store||
+                x.RecordId==store.BuildingId&&Vector3.Distance(x.Position,store.Position)<=4).Take(2).ToArray();
+            if(aliases.Length>0){done=true;Note("END",new{w.Tick,pass=false,outcome="alternate-native-fixture-present",registered=false});return;}
+            var m=ProductionSystem.TownWorkOf(w,store); // No Ensure/registration or mutation in cold stage.
+            if(m is null)return;
+            bool valid=m is {Site:"townwork:"+Store,Data.Id:"2940-gamedata.base",Storage:{Width:6,Height:3,Items.Count:0},
+                   Inputs:[],Output:null,Operators:0}&&
+                production.OwnTownMachineOf(w,Store,owner)==m.Site&&production.OwnTownMachineOf(w,Store,owner+1)==null&&
+                w.Machines.All.Count(x=>x.Site==m.Site)==1&&Serialized!.Invoke(null,[m.Storage]) is IEnumerable rows&&!rows.Cast<object>().Any();
+            Note("GRID",new{w.Tick,storage=Store,owner=Owner,registered=false,logicalMachine=m.Site,units=m.Storage?.Items.Count,aliases=aliases.Length,valid});
+            done=true;Note("END",new{w.Tick,pass=valid,outcome=valid?"native-cold-empty-grid-present":"native-cold-grid-invalid",registered=false});
+        }
     }
     public sealed class NativeAbsenceWindow
     {

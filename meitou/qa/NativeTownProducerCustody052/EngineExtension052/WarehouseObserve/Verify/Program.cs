@@ -6,6 +6,10 @@ var absence=new Observer.NativeAbsenceWindow();
 if(absence.Sample(10)||absence.Sample(12)||absence.First!=12)throw new InvalidOperationException("Absence gap reused a prior window.");
 for(int t=13;t<42;t++)if(absence.Sample(t))throw new InvalidOperationException("Early registration window passed.");
 if(!absence.Sample(42))throw new InvalidOperationException("Exact continuous absence window not recognized.");
+if(!Observer.EmptyDiskCut(new(true,true,"state",null,0,0))||
+   !Observer.EmptyDiskCut(new(true,true,"state","inventory",1,0))||
+   Observer.EmptyDiskCut(new(true,true,"state","inventory",1,1))||
+   Observer.EmptyDiskCut(new(true,true,"state",null,2,0)))throw new InvalidOperationException("Cold empty disk cut must distinguish absent state/ambiguous/nonempty grid.");
 if(args.Length!=1)throw new ArgumentException("Expected private output only.");
 var path=Path.GetFullPath(args[0]);
 if(!path.StartsWith(@"D:\Kenshi-LEB-Test\DryWarehouse052-Observer-",StringComparison.Ordinal)||
