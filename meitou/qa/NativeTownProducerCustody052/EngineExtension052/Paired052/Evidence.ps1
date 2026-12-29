@@ -85,8 +85,14 @@ function Confirm-Dry052Diagnosis([string[]]$Lines,[long]$NativeFinalTick,[bool]$
         $prev=$m.Data.Tick
     }
     $carrier=@($marks|Where-Object {$_.Lane -ceq 'DRY_CARRY052'})
-    if(@($carrier|Where-Object {$_.Data.mode -cne 'diagnose' -or $_.Code -cnotin @('ARMED','PREQUARRY','DIAGNOSTIC')}).Count){
+    if(@($carrier|Where-Object {$_.Data.mode -cne 'diagnose' -or $_.Code -cnotin @('ARMED','INTERRUPTION','DIAGNOSTIC')}).Count){
         throw 'Passive arm emitted an invalid/action marker.'
+    }
+    $trace=@($carrier|Where-Object Code -ceq 'INTERRUPTION')
+    if($trace.Count -gt 64 -or @($trace|Where-Object {
+        $_.Data.actor -cnotmatch '^[0-9]+\.[0-9]+$' -or $_.Data.readOnly -cne $true -or $_.Data.state -isnot [System.Collections.IDictionary]
+    }).Count -or @($trace|ForEach-Object {$_.Data.actor}|Sort-Object -Unique).Count -gt 1){
+        throw 'Invalid read-only worker trace.'
     }
     $armed=@($carrier|Where-Object Code -ceq 'ARMED')
     $done=@($carrier|Where-Object Code -ceq 'DIAGNOSTIC')
