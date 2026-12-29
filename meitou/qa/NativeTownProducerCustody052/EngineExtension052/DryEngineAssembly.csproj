@@ -6,6 +6,7 @@
   <DefineConstants Condition="&apos;$(DryEnable)&apos; != &apos;false&apos;">$(DefineConstants);MEITOU_DRY_QA;MEITOU_DRY_QA_SOURCE_TESTS</DefineConstants>
   <DefineConstants Condition="&apos;$(DryEnable)&apos; != &apos;false&apos; And &apos;$(WarehouseEnable)&apos; == &apos;true&apos;">$(DefineConstants);MEITOU_DRY_WAREHOUSE_QA</DefineConstants>
   <DefineConstants Condition="&apos;$(DryEnable)&apos; != &apos;false&apos; And &apos;$(WarehouseEnable)&apos; == &apos;true&apos; And &apos;$(WarehouseRouteEnable)&apos; == &apos;true&apos;">$(DefineConstants);MEITOU_DRY_WAREHOUSE_ROUTE_QA</DefineConstants>
+  <DefineConstants Condition="&apos;$(DryEnable)&apos; != &apos;false&apos; And &apos;$(WarehouseEnable)&apos; == &apos;true&apos; And &apos;$(WarehouseRouteEnable)&apos; == &apos;true&apos; And &apos;$(WarehouseCustodyEnable)&apos; == &apos;true&apos;">$(DefineConstants);MEITOU_DRY_WAREHOUSE_CUSTODY_QA</DefineConstants>
   <RestoreSources>$(MSBuildProjectDirectory)/offline-packages</RestoreSources>
   <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
   <EnableNETAnalyzers>false</EnableNETAnalyzers>

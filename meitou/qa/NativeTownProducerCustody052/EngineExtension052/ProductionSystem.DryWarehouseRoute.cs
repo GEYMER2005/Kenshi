@@ -52,10 +52,10 @@ internal sealed partial class DryQaCarryHost
         opted&&compiled&&warehouse&&rawTerminal&&stage==ProductionSystem.DryTwoLotLedger.Stage.ObservedOutput&&delivered==2;
     private void RegisterWarehouseRoute(ChooserRegistry chooser){if(_warehouseRouteStage&&WarehouseRouteCompiled&&_warehouseStage&&Two)chooser.Goal(WarehouseProductGoal,this);}
     private bool WarehouseRouteClaims(SimulationExtensions extensions)=>!_warehouseRouteStage||WarehouseRouteCompiled&&_warehouseStage&&Two&&
-        extensions.GoalTypes.TryGetValue(WarehouseProductGoal,out var goal)&&goal.Owner==GoalOwner&&extensions.TaskOwners.GetValueOrDefault(WarehouseProductWait)==GoalOwner;
+        extensions.GoalTypes.TryGetValue(WarehouseProductGoal,out var goal)&&goal.Owner==GoalOwner&&extensions.TaskOwners.GetValueOrDefault(WarehouseProductWait)==GoalOwner&&WarehouseCustodyClaims(extensions);
     private void RouteNote(string label,object value){if(_log is null)return;try{_log("WAREHOUSE_ROUTE052 "+label+" "+JsonSerializer.Serialize(value));}catch(Exception ex) when(ex is not OutOfMemoryException){}}
     private sealed record ProductCut(PopulationData Pop,int Owner,TownBuilding SourceSite,TownBuilding StoreSite,Machine Source,Machine Store,CharacterId Miner,CharacterId Porter,int Slot,CharacterCold Cold,Inventory Bag,Inventory Grid,string Record);
-    private bool LiveProductCut(World w,int expectedStock,out ProductCut cut)
+    private bool LiveProductCut(World w,int expectedStock,out ProductCut cut,bool held=false)
     {
         cut=null!;
         if(!ReferenceEquals(w,_world)||!_warehouseStage||!_warehousePassed||w.Start.FromSave||!string.IsNullOrEmpty(w.Start.SaveFolder)||w.Settings.Server is not null||w.Players.Seats.Count!=1||
@@ -75,7 +75,7 @@ internal sealed partial class DryQaCarryHost
            _warehousePorter==_warehouseMiner||_warehousePorter.IsNone||!w.Characters.TryResolveNext(_warehousePorter,out int slot)||!w.Characters.IsAlive(_warehousePorter)||
            w.Characters.Cold(slot) is not {IsPlayer:false,Age:>=.9f,SlaveOwner:<0,SlaveState:0,IsImprisoned:false,InCombat:false,Fleeing:false,Medical:{Dead:false,Incapacitated:false},Inventory:{} bag} c||
            c.Faction!=owner||c.NpcClass.ToString()!="Civilian"||c.Guarding||c.Operating||c.OrderQueue.Count!=0||c.HaulSite is not null||c.HaulFetch is not null||!c.Carrying.IsNone||!c.CarriedBy.IsNone||
-           !WarehouseRole(w,_warehousePorter,c,true)||bag.Backpack is not null||grid.Backpack is not null||ReferenceEquals(bag,grid)||bag.All().Any(i=>i.Record==output.Recipe.Item||i.Record==ProductionSystem.DryQaRaw)||
+           !WarehouseRole(w,_warehousePorter,c,true)||bag.Backpack is not null||grid.Backpack is not null||ReferenceEquals(bag,grid)||bag.All().Any(i=>i.Record==ProductionSystem.DryQaRaw)||!ExpectedProductBag(bag,output.Recipe.Item,held)||
            !LoadedPoint(w,sourceSite.Position)||!LoadedPoint(w,storeSite.Position))return false;
         cut=new(p,owner,sourceSite,storeSite,source,store,cohort.Who,_warehousePorter,slot,c,bag,grid,output.Recipe.Item);return true;
     }
@@ -148,6 +148,7 @@ internal sealed partial class DryQaCarryHost
     internal bool RunWarehouseRoute(World w)
     {
         if(!WarehouseRoutePending)return false;
+        if(_productCarryRunning)return RunProductCustody(w);
         if(w.Characters.Phase!=TablePhase.Commit||!ReferenceEquals(w,_world)||!OwnedClaim(w)||!SameProductCut(w,out var q))return FinishWarehouseRoute(w,"post-output-native-custody-scope-changed",false);
         if(w.Tick<=_routeOutputTick||w.Tick-_routeOutputTick>300)return FinishWarehouseRoute(w,"post-output-contact-time-bound",false);
         if(_routeRequestTick<0)
@@ -178,7 +179,7 @@ internal sealed partial class DryQaCarryHost
         if(!ModGoals.Holds(w,q.Slot,WarehouseProductGoal)||q.Cold.Running is not {Row:WarehouseProductWait,Source:TaskSource.Goal})return FinishWarehouseRoute(w,"native-product-goal-hold-lost",false);
         if(_routeLastHold>=0&&w.Tick!=_routeLastHold+1)return FinishWarehouseRoute(w,"nonadjacent-native-hold",false);
         _routeLastHold=w.Tick;_routeHeldFrames++;Volatile.Write(ref _productOffer,new(q.Porter,w.Tick));
-        if(_routeHeldFrames>=2){RouteNote("HELD",new{w.Tick,porter=q.Porter.ToString(),goal=(int)WarehouseProductGoal,wait=(int)WarehouseProductWait,frames=_routeHeldFrames,sourceCount=1,bag=0,grid=0,actualMovement=false});return FinishWarehouseRoute(w,"native-product-goal-held-and-four-prospective-paths-only",true);}
+        if(_routeHeldFrames>=2){RouteNote("HELD",new{w.Tick,porter=q.Porter.ToString(),goal=(int)WarehouseProductGoal,wait=(int)WarehouseProductWait,frames=_routeHeldFrames,sourceCount=1,bag=0,grid=0,actualMovement=false});if(_warehouseCustodyStage)return BeginProductCustody(w,q);return FinishWarehouseRoute(w,"native-product-goal-held-and-four-prospective-paths-only",true);}
         return true;
     }
     private float WarehouseRouteDesire(in ModGoalAsk ask)
@@ -195,7 +196,7 @@ internal sealed partial class DryQaCarryHost
     internal static bool StartProductWait(World w,int slot)=>TaskStart.Start(w,slot,new TaskRequest(CharacterTask.Idle,WarehouseProductWait,TaskSource.Goal))==StartResult.Started;
     private void WarehouseRouteEnd(World w,int slot,CharacterId who,ModGoalEnd why)
     {
-        if(WarehouseRoutePending&&_warehouseGoalStarted&&who==_routePorter&&ReferenceEquals(w,_world))FinishWarehouseRoute(w,"native-product-goal-ended:"+why,false);
+        if(WarehouseRoutePending&&_warehouseGoalStarted&&who==_routePorter&&ReferenceEquals(w,_world)){if(_productCarryRunning)FinishProductCustody(w,"native-product-goal-ended:"+why,false);else FinishWarehouseRoute(w,"native-product-goal-ended:"+why,false);}
     }
     private bool FinishWarehouseRoute(World w,string outcome,bool pass)
     {

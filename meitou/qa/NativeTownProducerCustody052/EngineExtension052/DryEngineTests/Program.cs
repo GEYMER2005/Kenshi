@@ -497,6 +497,14 @@ Assert(!DryQaCarryHost.WarehousePorterAdmitted(null,19,true,true,true,true,true)
     !DryQaCarryHost.WarehousePorterAdmitted(passivePorter,19,true,true,true,true,false),"Missing/dead-registry, wrong role, foreign owner or changed exact actor cannot use passive injury exception.");
 passiveMedic.Kill();
 Assert(passiveMedic.Dead&&!DryQaCarryHost.WarehousePorterAdmitted(passivePorter,19,true,true,true,true,true),"Actual native medically dead porter must refuse, even with live registry and exact prior identity.");
+Assert(DryQaCarryHost.ProductWalkSample(11,10,new(1,0,0),Vector3.Zero)&&
+    !DryQaCarryHost.ProductWalkSample(12,10,new(1,0,0),Vector3.Zero)&&
+    !DryQaCarryHost.ProductWalkSample(11,10,new(13,0,0),Vector3.Zero),"Product owned walk continuity refuses missing native frames or impossible jump.");
+Assert(DryQaCarryHost.ProductArrival(2,new(60,0,0),Vector3.Zero,new(60,0,0),true,true)&&
+    !DryQaCarryHost.ProductArrival(1,new(60,0,0),Vector3.Zero,new(60,0,0),true,true)&&
+    !DryQaCarryHost.ProductArrival(2,new(55,0,0),Vector3.Zero,new(60,0,0),true,true)&&
+    !DryQaCarryHost.ProductArrival(2,new(60,0,0),Vector3.Zero,new(60,0,0),false,true)&&
+    !DryQaCarryHost.ProductArrival(2,new(60,0,0),Vector3.Zero,new(60,0,0),true,false),"Product arrival needs actual movement, exact stopped proximity and native contact.");
 var warehouseLeg=new PathResult([new(0,0,0),new(60,0,0)]);
 Assert(DryQaCarryHost.ExactWarehouseRoute(warehouseLeg,new(0,0,0),new(60,0,0),_=>true)&&
     !DryCarryPlanner.ExactDryRoute(warehouseLeg,new(0,0,0),new(60,0,0),_=>true),"Separate authored short warehouse leg accepted without modifying old whole-route rule.");
@@ -517,6 +525,7 @@ if(DryQaCarryHost.WarehouseRouteCompiled)
     productExtensions.GoalTypes[DryQaCarryHost.WarehouseProductGoal]=new(claimOwner,"QA product goal");
     productExtensions.TaskOwners[DryQaCarryHost.WarehouseProductGoal]=claimOwner;
     productExtensions.TaskOwners[DryQaCarryHost.WarehouseProductWait]=claimOwner;
+    if(DryQaCarryHost.WarehouseCustodyCompiled)productExtensions.TaskOwners[DryQaCarryHost.WarehouseProductWalk]=claimOwner;
     SimulationExtensions.Made(productProbe,new(claimOwner,"qa-product-goal-lifetime-test",SystemAnchor.End,_=>productProbe));
     var productAi=new AiSystem(PopulationData.Create(database,[])){Extensions=productExtensions};
     using var productWorld=new World(new WorldSettings(),flat,[new MovementSystem(paths),productAi,productProbe]);
@@ -531,8 +540,17 @@ if(DryQaCarryHost.WarehouseRouteCompiled)
     Assert(productProbe.Starts==1&&ModGoals.Holds(productWorld,porterId.Slot,DryQaCarryHost.WarehouseProductGoal)&&
         productNpc.Running is {Row:DryQaCarryHost.WarehouseProductWait,Source:TaskSource.Goal,Task:CharacterTask.Idle}&&productWorld.Machines.Version==0&&productWorld.Characters.Next[porterId.Slot].Position==productPos,
         "Native product goal Wait is a real owned hold and no movement/stock mutation");
+    bool custodyCompiled=DryQaCarryHost.WarehouseCustodyCompiled;
+    if(custodyCompiled)
+    {
+        Assert(DryQaCarryHost.StartProductWalk(productWorld,porterId.Slot,productPos+new Vector3(40,0,0))==StartResult.Started&&
+            productNpc.Running is {Row:DryQaCarryHost.WarehouseProductWalk,Source:TaskSource.Goal}&&TaskStart.OnAiWalk(productWorld.Characters,porterId.Slot)&&
+            ModGoals.Holds(productWorld,porterId.Slot,DryQaCarryHost.WarehouseProductGoal)&&productWorld.Machines.Version==0,"Native held product goal issues only its owned walk, with no stock mutation.");
+    }
+    else Assert(DryQaCarryHost.StartProductWalk(productWorld,porterId.Slot,productPos+new Vector3(40,0,0))==StartResult.NotEligible,"Prospective-only engine cannot start product walk.");
     productDuty.Leave(productMind);productDuty.Step(productWorld,1);
     Assert(productProbe.Ends==1&&!ModGoals.Holds(productWorld,porterId.Slot,DryQaCarryHost.WarehouseProductGoal),"Native product claim correctly leaves");
+    Assert(DryQaCarryHost.StartProductWalk(productWorld,porterId.Slot,productPos+new Vector3(40,0,0))==StartResult.NotEligible,"No owned product movement after native goal loss.");
     productWorld.Characters.Phase=TablePhase.Outside;
 }
 var shortRemaining=DryCarryPlanner.AuditRoute(new PathResult([new(0,0,0),new(60,0,0)]),new(0,0,0),new(60,0,0),_=>true);

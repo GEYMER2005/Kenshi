@@ -57,8 +57,8 @@ internal sealed partial class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoa
 
     // Only private offline tests and a future reviewed host within the overlay assembly can create it.
     // The test authorization bit is not exported to code mods or to vanilla console commands.
-    internal DryQaCarryHost(Mode mode=Mode.Disabled,bool physicalStageApproved=false,Action<string>? log=null,int controlTwoHorizon=0,bool warehouseStage=false,bool warehouseRouteStage=false,bool warehouseIndependentRaw=false)
-    { _mode=mode; _physicalStageApproved=physicalStageApproved; _log=log; _controlTwoHorizon=controlTwoHorizon; _warehouseStage=warehouseStage; _warehouseRouteStage=warehouseRouteStage; _warehouseIndependentRaw=warehouseIndependentRaw; if(Two)_planner=new(twoProof:true); }
+    internal DryQaCarryHost(Mode mode=Mode.Disabled,bool physicalStageApproved=false,Action<string>? log=null,int controlTwoHorizon=0,bool warehouseStage=false,bool warehouseRouteStage=false,bool warehouseIndependentRaw=false,bool warehouseCustodyStage=false)
+    { _mode=mode; _physicalStageApproved=physicalStageApproved; _log=log; _controlTwoHorizon=controlTwoHorizon; _warehouseStage=warehouseStage; _warehouseRouteStage=warehouseRouteStage; _warehouseIndependentRaw=warehouseIndependentRaw; _warehouseCustodyStage=warehouseCustodyStage; if(Two)_planner=new(twoProof:true); }
 
     internal bool WantsRegistration=>Active&&_physicalStageApproved;
     public void Register(ChooserRegistry chooser)
