@@ -219,5 +219,90 @@ public sealed partial class ProductionSystem
             return true;
         }
     }
+    // Generic detached acceptance ledger for one independently produced native item.
+    // It never invokes a game command or writes a native Inventory or ItemInstance.
+    internal sealed class WarehouseReceiptLedger(World world,string town,int owner,string source,string target,string record)
+    {
+        internal readonly record struct Variant(string Record,string Material,string Company,int Level,float Quality,float Charges,
+            float MaxCharges,int Width,int Height,StolenMark Mark);
+        internal sealed record Entry(ItemInstance Item,Variant Variant,int Quantity,string Section,int X,int Y,bool Rotated);
+        internal sealed record Cut(long Tick,long Version,int Stock,Inventory Bag,Inventory Grid,Entry[] Carried,Entry[] Stored);
+        internal enum Stage { Virgin, Produced, Held, Delivered, Refused }
+        internal Stage Current {get;private set;}
+        private Cut? _virgin,_produced,_picked;
+        private CharacterId _carrier=CharacterId.None;
+        private ItemInstance? _unit;
+        internal static Variant Of(ItemInstance i)=>new(i.Record,i.MaterialId,i.CompanyId,i.Level,i.Quality,i.Charges,
+            i.MaxCharges,i.Width,i.Height,i.Mark);
+        internal static Entry Copy(ItemInstance i)=>new(i,Of(i),i.Quantity,i.Section,i.X,i.Y,i.Rotated);
+        internal static Cut Observe(long tick,long version,int stock,Inventory bag,Inventory grid)=>
+            new(tick,version,stock,bag,grid,bag.All().Select(Copy).ToArray(),grid.All().Select(Copy).ToArray());
+        private bool Scoped(World w,string t,int f,string a,string b,string sku,bool exactNativeScope)=>
+            exactNativeScope&&ReferenceEquals(world,w)&&owner>=0&&f==owner&&town==t&&source==a&&target==b&&record==sku&&
+            !string.IsNullOrWhiteSpace(town)&&!string.IsNullOrWhiteSpace(source)&&!string.IsNullOrWhiteSpace(target)&&
+            source!=target&&!string.IsNullOrWhiteSpace(record);
+        private bool Refuse(){Current=Stage.Refused;return false;}
+        private static bool Same(Cut a,Cut b)=>ReferenceEquals(a.Bag,b.Bag)&&ReferenceEquals(a.Grid,b.Grid)&&
+            !ReferenceEquals(a.Bag,a.Grid);
+        private static bool EqualExcept(Entry[] a,Entry[] b,ItemInstance? exclude=null)
+        {
+            var aa=a.Where(x=>!ReferenceEquals(x.Item,exclude)).ToArray();
+            var bb=b.Where(x=>!ReferenceEquals(x.Item,exclude)).ToArray();
+            return aa.Length==bb.Length&&aa.Distinct().Count()==aa.Length&&bb.Distinct().Count()==bb.Length&&
+                aa.ToHashSet().SetEquals(bb);
+        }
+        private bool Plain(ItemInstance i)=>i.Record==record&&i is
+            { Type:FcsRecordType.Item,Quantity:1,Death:false,Unique:false,IsLocked:false,Lock:null,IsFood:false,
+                ItemFunction:0,Contents:null,Buyback:null,Rotated:false }&&i.Mark==StolenMark.None&&
+            i.Width>0&&i.Height>0&&float.IsFinite(i.Quality)&&i.Charges==i.MaxCharges&&i.MaxCharges is 0 or 1;
+        private static bool NativeEdge(Cut a,Cut b)=>Same(a,b)&&a.Tick==b.Tick&&a.Version>=0&&a.Version<long.MaxValue&&
+            b.Version==a.Version+1;
+        private bool NoSku(Entry[] e)=>e.All(x=>x.Variant.Record!=record);
+
+        internal bool Produced(World w,string t,int f,string a,string b,string sku,CharacterId carrier,Cut observed,
+            bool exactNativeScope,bool independentNativeProduction)
+        {
+            if(Current!=Stage.Virgin)return false;
+            if(!Scoped(w,t,f,a,b,sku,exactNativeScope)||carrier.IsNone||!NoSku(observed.Carried)||observed.Stored.Length!=0||
+               ReferenceEquals(observed.Bag,observed.Grid)||observed.Version<0)return Refuse();
+            if(observed.Stock==0)
+            {
+                if(_virgin is not null&&(carrier!=_carrier||!Same(_virgin,observed)||observed.Tick<=_virgin.Tick))
+                    return Refuse();
+                _carrier=carrier;_virgin=observed;return true;
+            }
+            if(observed.Stock!=1||_virgin is not {} prior||carrier!=_carrier||!Same(prior,observed)||
+               observed.Tick!=prior.Tick+1||!independentNativeProduction)return Refuse();
+            _produced=observed;Current=Stage.Produced;return true;
+        }
+
+        internal bool Pickup(World w,string t,int f,string a,string b,string sku,CharacterId carrier,Cut before,Cut after,
+            ItemInstance token,Variant canonical,bool exactNativeScope,bool sourceContact)
+        {
+            if(Current!=Stage.Produced)return false;
+            if(!Scoped(w,t,f,a,b,sku,exactNativeScope)||!sourceContact||carrier!=_carrier||_produced is not {} made||
+               !Same(made,before)||before.Tick<made.Tick||before.Tick-made.Tick>300||before.Version<made.Version||
+               !NativeEdge(before,after)||before.Stock!=1||after.Stock!=0||before.Stored.Length!=0||after.Stored.Length!=0||
+               !NoSku(before.Carried)||after.Carried.Where(x=>x.Variant.Record==record).ToArray() is not [var held]||
+               !ReferenceEquals(held.Item,token)||!Plain(token)||held.Variant!=canonical||held.Section!="main"||
+               !EqualExcept(before.Carried,after.Carried,token))return Refuse();
+            _unit=token;_picked=after;Current=Stage.Held;return true;
+        }
+
+        internal bool Put(World w,string t,int f,string a,string b,string sku,CharacterId carrier,Cut before,Cut after,
+            ItemInstance token,bool exactNativeScope,bool storageContact,bool witnessedOwnedWalk)
+        {
+            if(Current!=Stage.Held)return false;
+            if(!Scoped(w,t,f,a,b,sku,exactNativeScope)||!storageContact||!witnessedOwnedWalk||carrier!=_carrier||
+               !ReferenceEquals(token,_unit)||_picked is not {} pickup||!Same(pickup,before)||before.Tick<=pickup.Tick||
+               before.Tick-pickup.Tick>900||before.Version<pickup.Version||!NativeEdge(before,after)||before.Stock!=0||after.Stock!=0||
+               before.Stored.Length!=0||after.Stored is not [var stored]||!ReferenceEquals(stored.Item,token)||!Plain(token)||
+               before.Carried.Where(x=>x.Variant.Record==record).ToArray() is not [var carried]||
+               !ReferenceEquals(carried.Item,token)||carried.Variant!=stored.Variant||
+               pickup.Carried.Single(x=>ReferenceEquals(x.Item,token)).Variant!=stored.Variant||
+               stored.Section!="main"||!NoSku(after.Carried)||!EqualExcept(before.Carried,after.Carried,token))return Refuse();
+            Current=Stage.Delivered;return true;
+        }
+    }
 }
 #endif

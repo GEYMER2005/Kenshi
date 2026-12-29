@@ -395,6 +395,34 @@ Assert(DryCarryPlanner.RecertificationCutFresh(true,1,1)&&
     !DryCarryPlanner.RecertificationCutFresh(true,0,0)&&
     !DryCarryPlanner.RecertificationCutFresh(true,1,float.NaN),
     "Post-pick recertification must require a stable new snapshot and strict current-origin tolerance.");
+const string warehouseTown="native-test-town",warehouseSource="native-test-producer",warehouseTarget="native-test-nonshop-grid",warehouseProduct="native-product";
+var warehouse=new WarehouseReceiptLedger(labWorld,warehouseTown,9,warehouseSource,warehouseTarget,warehouseProduct);
+var carrierGrid=new Inventory(8,10);var depotGrid=new Inventory(8,10);
+var product=new ItemInstance{Record=warehouseProduct,Type=FcsRecordType.Item,Quantity=1,Charges=1,MaxCharges=1,Width=2,Height=2,Section="main"};
+var unrelatedCargo=new ItemInstance{Record="unrelated",Quantity=1,Width=1,Height=1,Section="main",X=6,Y=6};
+carrierGrid.Items.Add(unrelatedCargo);
+WarehouseReceiptLedger.Cut WarehouseCut(long tick,long version,int stock)=>WarehouseReceiptLedger.Observe(tick,version,stock,carrierGrid,depotGrid);
+bool WarehouseProduced(WarehouseReceiptLedger l,WarehouseReceiptLedger.Cut c,bool proof)=>l.Produced(labWorld,warehouseTown,9,warehouseSource,warehouseTarget,warehouseProduct,who,c,true,proof);
+bool WarehousePickup(WarehouseReceiptLedger l,WarehouseReceiptLedger.Cut b,WarehouseReceiptLedger.Cut a)=>l.Pickup(labWorld,warehouseTown,9,warehouseSource,warehouseTarget,warehouseProduct,who,b,a,product,WarehouseReceiptLedger.Of(product),true,true);
+Assert(WarehouseProduced(warehouse,WarehouseCut(10,10,0),false)&&WarehouseProduced(warehouse,WarehouseCut(11,11,1),true),"Independent native production must precede custody.");
+var beforeTake=WarehouseCut(12,12,1);carrierGrid.Items.Add(product);var afterTake=WarehouseCut(12,13,0);
+Assert(WarehousePickup(warehouse,beforeTake,afterTake),"Exact physical pickup receipt required.");
+var beforePut=WarehouseCut(20,14,0);carrierGrid.Items.Remove(product);depotGrid.Items.Add(product);
+var afterPut=WarehouseCut(20,15,0);
+Assert(warehouse.Put(labWorld,warehouseTown,9,warehouseSource,warehouseTarget,warehouseProduct,who,beforePut,afterPut,product,true,true,true)&&
+    warehouse.Current==WarehouseReceiptLedger.Stage.Delivered&&
+    !warehouse.Put(labWorld,warehouseTown,9,warehouseSource,warehouseTarget,warehouseProduct,who,beforePut,afterPut,product,true,true,true),
+    "Warehouse ledger must prove single actual object transfer and no duplicate deposit.");
+var wrongScope=new WarehouseReceiptLedger(labWorld,warehouseTown,9,warehouseSource,warehouseTarget,warehouseProduct);
+Assert(!wrongScope.Produced(labWorld,warehouseTown,3,warehouseSource,warehouseTarget,warehouseProduct,who,beforeTake,true,true),"Foreign owner must fail.");
+var noFresh=new WarehouseReceiptLedger(labWorld,warehouseTown,9,warehouseSource,warehouseTarget,warehouseProduct);
+Assert(!WarehouseProduced(noFresh,beforeTake,true),"Existing output cannot imply a fresh native produce event.");
+var clonePut=new WarehouseReceiptLedger(labWorld,warehouseTown,9,warehouseSource,warehouseTarget,warehouseProduct);
+Assert(WarehouseProduced(clonePut,beforeTake with{Tick=10,Stock=0},false)&&WarehouseProduced(clonePut,beforeTake with{Tick=11},true)&&
+    WarehousePickup(clonePut,beforeTake,afterTake)&&
+    !clonePut.Put(labWorld,warehouseTown,9,warehouseSource,warehouseTarget,warehouseProduct,who,beforePut,
+        afterPut with{Stored=[WarehouseReceiptLedger.Copy(new ItemInstance{Record=warehouseProduct,Type=FcsRecordType.Item,Quantity=1,Charges=1,MaxCharges=1,Width=2,Height=2,Section="main"})]},product,true,true,true),
+    "A visually identical replacement object must not count as delivered.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal
