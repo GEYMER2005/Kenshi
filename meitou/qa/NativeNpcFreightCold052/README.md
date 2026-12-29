@@ -47,3 +47,11 @@ Use -BindingDiagnostic for the separate pinned API-11 diagnostic package.
 It records first exact live binding and bounded reason buckets, not only the
 final cut. The default pinned package is unchanged. Diagnostics do not
 move NPCs or add inventory and cannot authorize a save without the same cut.
+
+Live D 040008149-watch: the verified native courier first bound at t1140.
+113 live samples passed exact identity, cargo variant, slots and purse checks;
+maximum XZ displacement was zero and logged order queues were empty. The
+watcher closed at the motion gate, no second Save As or cold test. This is
+continuous loaded custody of a stationary prepared NPC, not progress along
+a native route. Do not retry this stationary seed without a valid native
+route assignment. stdout.txt SHA-256 8917E085409006A499396B9358884C4718E73152A20765673A023B0BDDFAA902.
