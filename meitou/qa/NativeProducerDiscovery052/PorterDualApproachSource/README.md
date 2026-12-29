@@ -1,4 +1,4 @@
-# Native owned empty approach to exact real physical donor (source only)
+# Native owned empty approach to exact real physical donor (isolated QA)
 
 Predecessor actual run 012954510 proved separate native miner2.0, porter1.0,
 extant stock4 and chooser Offer/Start/Hold/End, no custody. This independent
@@ -54,4 +54,31 @@ foreign rejected, no unbound actor/offer/start or machine version changes,
 typed native marker/contact/dead-end bindings verified. PureTests 22 synthetic
 path/actual-motion/unmodified-recipient and same-native-model identity negatives.
 Actual loaded-map walking, physical token pickup/deposit and delivery not proven.
-No IMod loader or runner, no package, no live launch/push.
+Separate exact loader/runner sealed below; no live launch/push.
+
+## Separate runnable packet
+
+D:\Kenshi-LEB-Test\CityPorterDualApproach052-Package-Api11\mods, actual
+DLL 515AB1FC5DEE4D79110E1DD10C580927848618F7778A095B46EF2A1EBA094AE2,
+manifest B6D6646E095BB33D38E2651C0FAACDB273DF1E178F45D01B78F75F006A796E0C,
+same four exact authored dual fixture pins and empty code stub. Explicit
+distinct claimed owner and opt-in
+LEB052_PORTERDUAL_APPROACH_OPT=EXACT-AUTHORED-DUAL-PORTER-EMPTY-APPROACH.
+Run-Isolated.ps1 -VerifyOnly checks all seven hashes numeric API11 and physical
+D native assets, no lease or client. Root-only -LaunchApproved uses fresh
+CityPorterDualApproach052-Run profile, exact native Dual Scout, shared D mutex
+and owned port38473, no GPU/Idle <=2 CPUs, bounded fixed ticks and wall time,
+native speed0/step240/quit only. No player movement, save, external order or
+stock. Native goal owns only the empty donor approach. The actual loaded run
+is not read-only in the movement sense; result labels distinguish actual
+owned donor walk from recipient plan only. No pickup/drop.
+
+Exact ordered receipt requires native distinct miner, actual positive stock,
+porter Offer/Start/Hold, donor request and complete exact path, actual native
+owned walk and donor arrival with >=2 movement frames and real native contact,
+then fresh complete recipient plan only (no walking/pickup), approach complete
+and native End plus exact nonce/empty unchanged custody. Reject omitted
+path/foreign actor/nonce/one-frame/false-contact/recipient-walk/pickup.
+Actual mocked runner boot/port/limits/VerifyOnly/allowlist and strict receipt
+controls PASS; native SDK build and scratch registration/getter tests PASS.
+Existing read-only chooser packet/result unchanged.

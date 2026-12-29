@@ -123,6 +123,7 @@ internal sealed class OwnedApproach(Action<string> log):IDisposable
             if(w.Tick-sent>30||Vector3.Distance(at,origin)>1||w.Characters.Next[slot].Task!=(byte)CharacterTask.Idle||
                !NativePath(w,origin,target,out bool waiting))return Stop("native-donor-path-stale-or-incomplete");
             if(waiting)return true;
+            log($"PORTERAPPROACH052_DONOR_PATH tick={w.Tick} actor={actor} site={donor.Key} complete=True exact=True");
             if(!TaskStart.Eligible(w,cold,PorterDualApproach.Goal)||!locks.CanLeave(w,slot,new(target.X,target.Z))||
                !ActualStand(w,target)||TaskStart.Walk(w,slot,target,0,PorterDualApproach.Goal,TaskSource.Goal)!=StartResult.Started)
                 return Stop("owned-native-walk-refused");
