@@ -34,8 +34,15 @@ Reject no-held-walk {Confirm-Dry052Evidence @($prefix;$put;$end) active 5231 $tr
 Reject unclean {Confirm-Dry052Evidence $active active 5231 $false $true}
 Reject saved {Confirm-Dry052Evidence $active active 5231 $true $false}
 Reject mixed-arm {Confirm-Dry052Evidence @($control;$pick) control 6300 $true $true}
+$blocked=Log DRY_CARRY052 END @{Tick=5001;mode='active';pass=$false;actor=$who;terminal='blocked';outcome='no-strict-outdoor-contact-candidates';save=$false;npcOrders=0}
+try {
+    Confirm-Dry052Evidence @($start;(Arm active);$base;$blocked) active 5002 $true $true | Out-Null
+    throw 'Accepted blocked run.'
+} catch {
+    if($_.Exception.Message -cne 'Active stopped before pickup: no-strict-outdoor-contact-candidates.'){throw}
+}
 Reject duplicate {Confirm-Dry052Evidence @($prefix;$walk;$put;$put;$end) active 5231 $true $true}
-'PASS paired marker acceptance and seven refusals (synthetic only, no game).'
+'PASS paired marker acceptance and eight refusals (synthetic only, no game).'
 
 $diagEnd=Log DRY_CARRY052 DIAGNOSTIC @{Tick=18000;mode='diagnose';readOnly=$true;outcome='no-qualified-virgin-edge'}
 $interruption=Log DRY_CARRY052 INTERRUPTION @{Tick=4905;mode='diagnose';readOnly=$true;actor=$who;state=@{Combat=$true}}

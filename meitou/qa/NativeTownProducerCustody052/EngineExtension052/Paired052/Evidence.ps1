@@ -55,7 +55,13 @@ function Confirm-Dry052Evidence {
         }
         return [pscustomobject]@{arm=$Arm;pass=$true;quarryTick=$q.Tick;controlTailTick=$tail.Tick;actor=$q.actor;finalTick=$NativeFinalTick;transfers=0;refineryOutput=0}
     }
-    $pick=One DRY_CARRY052 PICKUP;$put=One DRY_CARRY052 PUT;$end=One DRY_CARRY052 END
+    $end=One DRY_CARRY052 END
+    if($end.pass -ceq $false -and $end.terminal -ceq 'blocked' -and $end.actor -ceq $q.actor -and
+       ($end.Tick+1) -eq $NativeFinalTick -and $end.save -ceq $false -and $end.npcOrders -eq 0 -and
+       $end.outcome -cmatch '^[a-z0-9-]{1,100}$' -and !@($carrier|Where-Object {$_.Code -cin @('PICKUP','PUT')}).Count){
+        throw "Active stopped before pickup: $($end.outcome)."
+    }
+    $pick=One DRY_CARRY052 PICKUP;$put=One DRY_CARRY052 PUT
     foreach($i in @($pick,$put)){
         if($i.actor -cne $q.actor -or $i.source -cne $source -or $i.target -cne $target -or $i.raw -cne $raw -or
            $null -eq $i.token -or $i.before.Tick -ne $i.Tick -or $i.after.Tick -ne $i.Tick -or
@@ -85,7 +91,7 @@ function Confirm-Dry052Diagnosis([string[]]$Lines,[long]$NativeFinalTick,[bool]$
         $prev=$m.Data.Tick
     }
     $carrier=@($marks|Where-Object {$_.Lane -ceq 'DRY_CARRY052'})
-    if(@($carrier|Where-Object {$_.Data.mode -cne 'diagnose' -or $_.Code -cnotin @('ARMED','INTERRUPTION','DIAGNOSTIC')}).Count){
+    if(@($carrier|Where-Object {$_.Data.mode -cne 'diagnose' -or $_.Code -cnotin @('ARMED','INTERRUPTION','GEOMETRY','DIAGNOSTIC')}).Count){
         throw 'Passive arm emitted an invalid/action marker.'
     }
     $trace=@($carrier|Where-Object Code -ceq 'INTERRUPTION')
