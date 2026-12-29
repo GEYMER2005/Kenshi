@@ -357,6 +357,18 @@ public sealed class NativeTownProducerCustody052 : IMod
                     authoredMachineryGroups=rolePackages.Count(x=>x.roles.Contains(TaskType.OperateAutomaticMachinery)||x.roles.Contains(TaskType.OperateMachinery)),
                     activeRows=residents.GroupBy(x=>x?.Ai?.Step.ToString()??"-").OrderByDescending(x=>x.Count()).Take(12)
                         .Select(x=>new{row=x.Key,n=x.Count()}), matching,workSites,readOnly=true});
+                if(holyExact&&currentTarget?.Inputs.Where(x=>x.Takes("1914-gamedata.base")).Take(2).ToArray() is [var water])
+                {
+                    var weather=w.Weather?.At(currentTarget.Position.X,currentTarget.Position.Z);
+                    Note("WATER_STATE",new{w.Tick,gameHours=w.GameHours,donor=donorKey,target=targetKey,
+                        count=water.Count,level=water.Level,capacity=water.Recipe.Capacity,fillRoom=water.FillRoom,
+                        inFillOrder=currentTarget.FillOrder.Contains(water),nativeAnyInputEmpty=currentTarget.HasEmptyInputs,
+                        farmGrowth=currentTarget.Farm?.Growth,wetness=weather?.Wetness,roofed=currentTarget.Roofed,
+                        donorUnits=currentSource?.Output?.Count,targetOperator=currentTarget.Operators,
+                        collectorPlans=residents.Count(x=>x?.Ai?.Step==TaskType.CollectOutputResource&&x.Ai.CollectFrom?.Key==donorKey),
+                        fillPlans=residents.Count(x=>x?.Ai?.Step==TaskType.FillMachine&&x.Ai.FillTo?.Key==targetKey),
+                        fractionalProofSupported=false,readOnly=true});
+                }
                 Note("CENSUS",new{w.Tick,gameHours=w.GameHours,town=townKey,owner=ownerKey,groups=groups.Length,
                     liveResidents=residents.Length,freeAdults=residents.Count(x=>x is {Age:>=0.9f,SlaveState:0,SlaveOwner:<0,IsImprisoned:false}),
                     plan92=residents.Count(x=>x?.Ai?.Step==TaskType.CollectOutputResource),
