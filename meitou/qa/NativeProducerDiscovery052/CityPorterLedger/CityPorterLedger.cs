@@ -114,4 +114,3 @@ public sealed class CityPorterLedger
         return rows.Remove(offer.Slot);
     }
 }
-

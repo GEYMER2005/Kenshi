@@ -59,5 +59,3 @@ var otherLedger=new CityPorterLedger();
 Check(!otherLedger.TryAccept(z,A(13),Cut(13),Start(z,13),13),"foreign ledger epoch");
 Check(z.Nonce!=q!.Nonce&&z.Nonce!=o!.Nonce,"nonrepeating serial nonce");
 Console.WriteLine($"PASS {checks} offline city porter ledger cases; no game, inventory, tasks or transfer.");
-
-

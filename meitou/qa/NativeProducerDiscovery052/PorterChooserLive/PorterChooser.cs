@@ -201,5 +201,3 @@ public sealed class PorterChooser(Action<string> log):ITickSystem,IChooserOwner,
         endSeen=true;endTick=w.Tick;log($"PORTER052_NATIVE_END tick={endTick} actor={id} nonce={h.Offer.Nonce} reason={why}");
     }
 }
-
-
