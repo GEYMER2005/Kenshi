@@ -1,0 +1,25 @@
+using System;
+using System.Numerics;
+using LebProducerDiscovery052;
+using static LebProducerDiscovery052.VolunteerGate;
+int total=0;
+void Check(bool ok,string label){if(!ok)throw new InvalidOperationException(label);total++;}
+var native=new Resident("31.2",Town,Owner,"exact-home",Owner,"Civilian",Well,true,true,true,true,true);
+Check(UniqueVolunteer([native])==native,"exact regular native-role candidate refused");
+Check(UniqueVolunteer([native,native with{Generation="32.3"}]) is null,"picked arbitrary one among two");
+Check(UniqueVolunteer([native with{AdultFree=false}]) is null,"captive or minor");
+Check(UniqueVolunteer([native with{NativeUnassigned=false}]) is null,"forced appointment");
+Check(UniqueVolunteer([native with{HomeOwner="different"}]) is null,"unverified/foreign home");
+Check(UniqueVolunteer([native with{Role="Guard"}]) is null,"other duty role accepted");
+Check(UniqueVolunteer([native with{WorkSite="same record, wrong placement"}]) is null,"wrong natural workplace accepted");
+var a=new Vector3(0,0,0);var b=new Vector3(26,0,0);var c=new Vector3(70,0,0);
+var well=new Marker(Well,b,true,true);var farm=new Marker(Farm,c,true,true);
+var one=new Leg(native.Generation,4,a,b,true,false,[b]);
+var two=new Leg(native.Generation,4,b,c,true,false,[c]);
+Check(PlanOnly(native,a,well,farm,one,two,4,_=>true),"bounded exact route failed");
+Check(!PlanOnly(native,a,well with{ExactNativeWorkMarker=false},farm,one,two,4,_=>true),"center fallback accepted");
+Check(!PlanOnly(native,a,well,farm,one,two with{Provisional=true},4,_=>true),"provisional accepted");
+Check(!PlanOnly(native,a,well,farm,one,two with{Generation="31.3"},4,_=>true),"replaced generation accepted");
+Check(!PlanOnly(native,a,well,farm,one,two with{MeshVersion=3},4,_=>true),"stale mesh accepted");
+Check(!PlanOnly(native,a,well,farm,one,two,4,p=>p.X!=37),"unsafe point between native vertices accepted");
+Console.WriteLine($"PASS {total} detached volunteer/role/contact/native-path controls");
