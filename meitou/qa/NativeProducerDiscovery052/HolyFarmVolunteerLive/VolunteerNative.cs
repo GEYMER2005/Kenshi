@@ -47,6 +47,7 @@ internal sealed class VolunteerNative(Action<string> log):IDisposable
     Discovery.Pair? previous;
     long nextLog;
     string? why;
+    long nextMarkerLog; CharacterId markerActor;
     public void Dispose(){paths?.Dispose();paths=null;}
     internal void Finish(long tick)
     {
@@ -115,6 +116,16 @@ internal sealed class VolunteerNative(Action<string> log):IDisposable
             return Wait(w,"exact-unwrapped-native-navigation-unavailable");
         var a=StandMarker(w,ai,well,at);
         var b=a.HasValue?StandMarker(w,ai,farm,a.Value):null;
+        // Explicit diagnostic switch only. Evaluate both endpoints using the exact
+        // typed native read, but retain the original strict gate unchanged.
+        if(Environment.GetEnvironmentVariable("LEB052_HOLYVOL_MARKER_DETAIL")=="EXACT-ENDPOINT-READ-ONLY"&&
+            (eligible.member!=markerActor||w.Tick>=nextMarkerLog))
+        {
+            markerActor=eligible.member;nextMarkerLog=w.Tick+900;
+            log(MarkerDiagnostics.Describe(w,p.Db,ai,well,eligible.member,i,at,marker(ai,w,well,at),range(ai,well),a,true));
+            var farmFrom=a??at;
+            log(MarkerDiagnostics.Describe(w,p.Db,ai,farm,eligible.member,i,farmFrom,marker(ai,w,farm,farmFrom),range(ai,farm),b,a.HasValue));
+        }
         if(!a.HasValue||!b.HasValue)return Wait(w,"native-marker-center-fallback-or-floor-refused");
         if(paths is null)
         {

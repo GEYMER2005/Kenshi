@@ -1,0 +1,9 @@
+Well 24.25:2948-Newwworld-INGAME, native model 1921-gamedata.base:
+center=(-36031.113,565.84875,-30444.201), yaw=2.73413
+Native scaled use node ids and distance from exact fixture center:
+usenode 27.927063; usenode001 28.839828; usenode002 33.13654; usenode003 24.75144;
+usenode004 21.536003; usenode005 24.223059; usenode006 29.085981; usenode007 27.64972.
+Farm 24.25:2745-Newwworld-INGAME, native model 40548-small_changes_otto.mod:
+center=(-36326.484,571.74677,-29869.574), yaw=0.7784903
+Native scaled use nodes: 0.
+Actual .52 typed internal read-only native methods (no geometry synthesis).

@@ -1,0 +1,134 @@
+{
+  "game": "0.52.0",
+  "town": "18205500-LEBCityPorterDual052QA-INGAME",
+  "townRecord": "18205501-LEBCityPorterDual052QA.mod",
+  "owner": "18205502-LEBCityPorterDual052QA.mod",
+  "source": "44.11:18205503-LEBCityPorterDual052QA-INGAME",
+  "target": "44.11:18205504-LEBCityPorterDual052QA-INGAME",
+  "home": "44.11:18205508-LEBCityPorterDual052QA-INGAME",
+  "minerHome": "44.11:18205513-LEBCityPorterDual052QA-INGAME",
+  "minerWorker": "18205510-LEBCityPorterDual052QA.mod",
+  "minerSquad": "18205511-LEBCityPorterDual052QA.mod",
+  "minerPackage": "18205512-LEBCityPorterDual052QA.mod",
+  "coordinates": [
+    {
+      "Key": "44.11:18205503-LEBCityPorterDual052QA-INGAME",
+      "X": 56295,
+      "Y": 978.6853,
+      "Z": -94085
+    },
+    {
+      "Key": "44.11:18205504-LEBCityPorterDual052QA-INGAME",
+      "X": 56295,
+      "Y": 969.10236,
+      "Z": -93945
+    },
+    {
+      "Key": "44.11:18205508-LEBCityPorterDual052QA-INGAME",
+      "X": 56390,
+      "Y": 959.3554,
+      "Z": -94012
+    },
+    {
+      "Key": "44.11:18205513-LEBCityPorterDual052QA-INGAME",
+      "X": 56195,
+      "Y": 994.08154,
+      "Z": -94012
+    }
+  ],
+  "siteClearance": 1756.1948,
+  "townClearance": 2534.9856,
+  "slope": 3.7772217,
+  "worker": "18205505-LEBCityPorterDual052QA.mod",
+  "squad": "18205506-LEBCityPorterDual052QA.mod",
+  "role": "Leader",
+  "package": "18205507-LEBCityPorterDual052QA.mod",
+  "goal": 37211,
+  "oneVacancyTemplateOnly": true,
+  "minerNativeGoals": {
+    "Squad": [
+      "153:22:10:1",
+      "208:0:24:1",
+      "190:0:24:0,5",
+      "143:0:24:1",
+      "189:0:24:1",
+      "43:0:24:0,25",
+      "36:0:24:0,099999994"
+    ],
+    "Squad2": [
+      "153:10:22:1",
+      "208:0:24:1",
+      "190:0:24:0,5",
+      "143:0:24:1",
+      "189:0:24:1",
+      "43:0:24:0,25",
+      "36:0:24:0,099999994"
+    ],
+    "Leader": [
+      "153:23:8:1",
+      "208:0:24:1",
+      "190:0:24:0,5",
+      "143:0:24:1",
+      "189:0:24:1",
+      "43:0:24:0,25",
+      "36:0:24:0,099999994"
+    ],
+    "Unused": [],
+    "Slave": []
+  },
+  "nativeGoals": {
+    "Squad": [
+      "153:22:10:1",
+      "208:0:24:1",
+      "143:0:24:1",
+      "43:0:24:0,25",
+      "36:0:24:0,099999994"
+    ],
+    "Squad2": [
+      "153:10:22:1",
+      "208:0:24:1",
+      "143:0:24:1",
+      "43:0:24:0,25",
+      "36:0:24:0,099999994"
+    ],
+    "Leader": [
+      "153:23:8:1",
+      "208:0:24:1",
+      "143:0:24:1",
+      "43:0:24:0,25",
+      "36:0:24:0,099999994",
+      "37211:0:24:1"
+    ],
+    "Unused": [],
+    "Slave": []
+  },
+  "sourceRecord": "2073-gamedata.base",
+  "targetRecord": "1863-gamedata.base",
+  "raw": "1515-gamedata.base",
+  "targetProduct": "580-gamedata.base",
+  "targetPower": 0,
+  "nativeHousingResolver": true,
+  "nativeAiDecode": true,
+  "scratchNativeMachineTick": 0,
+  "noAuthoredGoods": true,
+  "noNativeJobInjection": true,
+  "noStartupOverride": true,
+  "permit": {
+    "Town": "18205500-LEBCityPorterDual052QA-INGAME",
+    "Owner": "18205502-LEBCityPorterDual052QA.mod",
+    "Role": "Leader",
+    "Package": "18205507-LEBCityPorterDual052QA.mod",
+    "Goal": "37211",
+    "ExplicitlyAdmitted": true
+  },
+  "actualStockDiscoveryIssued": false,
+  "actualOfferIssued": false,
+  "actualNativeClaimantMounted": false,
+  "runtimeNotVerified": true,
+  "hashes": {
+    "LEBCityPorterDual052QA\\LEBCityPorterDual052QA.mod": "70F3224F44DF7D507F57C84C3959DADF03771A0CA9EE9A6418900560CC966D8B",
+    "LEBCityPorterDual052QA\\leveldata\\leveldata.level": "ED2A7F1C236A733DFFD620E696A69633B33CE9E83106CA14E456E6690201B963",
+    "LEBCityPorterDual052QA\\leveldata\\zone.44.11.zone": "F366A96D01F37509B3874A3B4A1D0F582B19FA6C2A54BF351F8BBCD7081BFB7E",
+    "LEBCityPorterDualStart052QA\\LEBCityPorterDualStart052QA.mod": "6CDD87EA8D6F78980137F502F6363C6C46420ECCC0DD205C1653E688985F610D"
+  }
+}

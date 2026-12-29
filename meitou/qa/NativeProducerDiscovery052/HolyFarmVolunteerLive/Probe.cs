@@ -90,9 +90,19 @@ public sealed class HolyFarmWitness : IMod
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} profile)return;
         try
         {
+            string? detail=Environment.GetEnvironmentVariable("LEB052_HOLYVOL_MARKER_DETAIL");
+            bool markerDetail=detail=="EXACT-ENDPOINT-READ-ONLY";
+            if(detail is not null&&!markerDetail)return;
+            if(markerDetail)
+            {
+                var args=Environment.GetCommandLineArgs();
+                if(!args.Contains("--no-gpu")||args.Contains("--load")||args.Contains("--server")||
+                   args.Count(x=>x=="--new-game")!=1||Array.IndexOf(args,"--new-game")+1>=args.Length||
+                   args[Array.IndexOf(args,"--new-game")+1]!="LEB QA Holy Farm Scout")return;
+            }
             if(!Path.IsPathFullyQualified(game)||!Path.IsPathFullyQualified(profile)||
                Path.GetDirectoryName(profile) is not {} run||Path.GetDirectoryName(run)!=Lab||
-               !Regex.IsMatch(Path.GetFileName(run),@"^HolyFarmVolunteer052-Run-[0-9]{8}-[0-9]{9}$")||
+               !Regex.IsMatch(Path.GetFileName(run),markerDetail?@"^HolyFarmMarker052-Run-[0-9]{8}-[0-9]{9}$":@"^HolyFarmVolunteer052-Run-[0-9]{8}-[0-9]{9}$")||
                Path.GetFileName(profile)!="profile"||game!=Path.Combine(run,"game")||
                !new[]{run,profile,game}.All(Plain)||!VerifiedAssets(game,run))return;
             string save=Path.Combine(profile,"save");
@@ -128,7 +138,12 @@ public sealed class HolyFarmWitness : IMod
         public void Ready(World w,bool fromSave)
         {
             enabled=!fromSave&&w.Settings.Server is null&&w.Players.Seats.Count==1&&string.IsNullOrEmpty(w.Start.SaveFolder);
-            if(enabled)log("HOLYVOL_WATER052_ARMED freshAuthoredStartRequired=True readOnly=True");
+            if(enabled)
+            {
+                log("HOLYVOL_WATER052_ARMED freshAuthoredStartRequired=True readOnly=True");
+                if(Environment.GetEnvironmentVariable("LEB052_HOLYVOL_MARKER_DETAIL")=="EXACT-ENDPOINT-READ-ONLY")
+                    log("HOLYVOL_MARKER052_ARMED strictOriginalRouteGate=True readOnly=True");
+            }
         }
         void Wait(World w,string reason)
         {
