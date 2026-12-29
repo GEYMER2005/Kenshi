@@ -81,3 +81,10 @@ readiness bound stopped cleanly before any route query or door check. Same
 archive and clone hashes unchanged, no commands to actors or stock. This
 distinguishes live carrier restoration from a pending destination mesh;
 no path, access failure or delivery is claimed. RESULT.json SHA-256 81394B1207D6012216B3A5F46AEE80C26C0DCA8FCA448D750E6763B65BE98FD7.
+
+Live same-profile cached restart 041232014: at t750 native READY reported
+the exact live courier/cargo and both usable meshes. Across eight gates
+(t750–4950), the required open and unlocked annex door was not observed.
+The route window exhausted and quit cleanly. No path query was accepted,
+no door command or save occurred, and original evidence/cache/save and
+archive trees passed their pins. RESULT.json SHA-256 635F23659E1C4FD59D4F0F9DE2D1BA782E0A4E4C99E07D146767D20F94DB768B.
