@@ -55,3 +55,27 @@ watcher closed at the motion gate, no second Save As or cold test. This is
 continuous loaded custody of a stationary prepared NPC, not progress along
 a native route. Do not retry this stationary seed without a valid native
 route assignment. stdout.txt SHA-256 8917E085409006A499396B9358884C4718E73152A20765673A023B0BDDFAA902.
+## Optional combined route-only profile
+
+Physical read-only module pair is staged under
+D:\Kenshi-LEB-Test\NpcAnnex052-ReadOnly-Package\game\mods. Copy only those two
+modules with full hash verification into a fresh exact D run ending in -annex
+(same naming prefix as above). The route DLL SHA-256 is
+1B1E5C1E0A261564B8160A7D5E10EEA04170272C17E386455328F159F78E95E3.
+Set PHASE=annex; keep the same OPT and immutable copied Bridge-QA-Freight052
+archive. Exact shell path must be KENSHI_PATH. Allow only fixed native steps
+and quit; **no Save As in annex mode**. Existing second-cold runner is not
+the annex launcher and retains its separate previous pinned DLL. Combined
+package is not in ordinary mod list. See AUTHORED-ROUTE-D.md for known
+geometry and limitations; package staging verifies hashes and not combined
+live loader compatibility.
+
+Route observer uses a dedicated async PathService only, with current NPC
+radius, water cost, road preference and confirmed native carrier. It never
+submits an order, calls the game's route queue, touches inventory, changes
+doors, or saves. A missing/masked town, missing mesh, unopened door,
+unverified surface or failed route has an independent gate. Bound wall
+time/ticks; retain exact terminal state from the run. A PASS would certify
+two native complete path queries and a portal observation, not travelled
+distance, NPC door permission, or custody. AssetTests/Asset.Tests.csproj
+uses the real packaged managed guard on D, no client or SDK process.
