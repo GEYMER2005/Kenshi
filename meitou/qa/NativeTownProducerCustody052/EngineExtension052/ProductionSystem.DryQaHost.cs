@@ -23,7 +23,8 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     private ProductionSystem.DryCarryPlanner _planner=new();
     private ProductionSystem.DryTwoLotLedger? _two;
     private ItemInstance? _twoToken;
-    private long _accumulated=-1;
+    private long _accumulated=-1,_refineryLastTick=-1;
+    private int _twoWalkLot;
     private readonly int _controlTwoHorizon;
     private CharacterId _controlTwoActor=CharacterId.None;
     private long _controlTwoEmpty=-1;
@@ -104,8 +105,12 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         if(_lastState!=state)
         {
             _lastState=state;
-            if(Two&&holds&&TravelThreshold(result.Step,_planner.WalkFrames))
-                NoteTwo("WALK",new{world.Tick,actor=stateActor.ToString(),lot=(_two?.Delivered??0)+1,holdingGoal=true,walkFrames=_planner.WalkFrames});
+            int currentLot=(_two?.Delivered??0)+1;
+            if(Two&&holds&&TravelThreshold(result.Step,_planner.WalkFrames)&&currentLot>_twoWalkLot)
+            {
+                _twoWalkLot=currentLot;
+                NoteTwo("WALK",new{world.Tick,actor=stateActor.ToString(),lot=currentLot,holdingGoal=true,walkFrames=_planner.WalkFrames});
+            }
             if(result.Step==ProductionSystem.DryCarryStep.Candidate&&_chooserNotes++<16||
                result.Step is ProductionSystem.DryCarryStep.Blocked or ProductionSystem.DryCarryStep.CustodyUncertain or ProductionSystem.DryCarryStep.Delivered)
                 NoteChooser(world,stateActor,result);
@@ -208,6 +213,8 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             if((count,level,output)!=_refineryLast)FinishTwo(w,"unattributed-refinery-change");
             return;
         }
+        if(output==1&&!ImmediatelyBefore(_refineryLastTick,w.Tick))
+        {FinishTwo(w,"refinery-output-without-adjacent-operated-frame");return;}
         if(_two is null||!_two.Work(w,worker,w.Tick,count,level,progress,output,true))
         {FinishTwo(w,"refinery-accounting-refused");return;}
         if(output==1||w.Tick%300==0||!_workNoted)
@@ -217,12 +224,14 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         if(output==1)
         {
             NoteTwo("OUTPUT",new{w.Tick,actor=worker.ToString(),site=ProductionSystem.DryQaTarget,raw=ProductionSystem.DryQaRaw,
-                product="580-gamedata.base",countBefore=_refineryLast.Count,countAfter=count,levelBefore=_refineryLast.Level,
+                product="580-gamedata.base",beforeTick=_refineryLastTick,countBefore=_refineryLast.Count,countAfter=count,levelBefore=_refineryLast.Level,
                 levelAfter=level,outputBefore=_refineryLast.Output,outputAfter=output});
             FinishTwo(w,"native-refinery-output",true,output,count+level);
         }
-        _refineryLast=(count,level,output);
+        _refineryLast=(count,level,output);_refineryLastTick=w.Tick;
     }
+
+    internal static bool ImmediatelyBefore(long before,long after)=>before>=0&&after>before&&after-before==1;
 
     private void FinishTwo(World w,string outcome,bool pass=false,int output=0,float residual=0)
     {

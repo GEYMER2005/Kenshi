@@ -363,6 +363,13 @@ using(var twoControl=new DryQaCarryHost(DryQaCarryHost.Mode.ControlTwo,true,cont
         twoControl.PlannerPulses==0&&twoControl.CommitVisits==0,
         "Only physically approved explicit two-lot active can register; control never dispatches.");
 }
+Assert(DryQaCarryHost.ImmediatelyBefore(10,11)&&!DryQaCarryHost.ImmediatelyBefore(10,12)&&
+    !DryQaCarryHost.ImmediatelyBefore(-1,0)&&!DryQaCarryHost.ImmediatelyBefore(long.MaxValue,0),
+    "Only adjacent actual accepted native operator ticks can label OUTPUT.");
+var gapWork=new DryTwoLotLedger(labWorld,who);
+Assert(FeedLot(gapWork,100,0,token1)&&FeedLot(gapWork,200,1,token2)&&
+    gapWork.Work(labWorld,who,206,1,0,.5f,0,true)&&!gapWork.Work(labWorld,who,208,0,.001f,0,1,true),
+    "A skipped native operation frame cannot establish the exact output edge.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal
