@@ -186,5 +186,3 @@ public sealed class HolyFarmWitness : IMod
         }
     }
 }
-
-

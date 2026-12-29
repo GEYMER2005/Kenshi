@@ -16,4 +16,3 @@ var adapter=simulation.GetType("Meitou.Simulation.Navigation.NavAdapter")!;
 var getter=adapter.GetProperty("Navmesh",BindingFlags.Instance|BindingFlags.NonPublic)!;
 if(getter.PropertyType.FullName!="Meitou.Simulation.Navigation.NavmeshWalkability"||getter.SetMethod!=null)throw new Exception("unexpected native nav getter");
 Console.WriteLine("PASS actual packaged managed delegates bind exact installed .52 native read-only methods and adapter getter; no simulation.");
-

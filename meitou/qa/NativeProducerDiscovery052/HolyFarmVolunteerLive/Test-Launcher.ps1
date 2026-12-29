@@ -75,4 +75,3 @@ foreach($rows in @(@(),@($pass,$pass),@('HOLYVOL_WATER052_END discovery=True tra
 }
 if((Volunteer-Status $false @($pass)) -cne 'native-negative'){throw 'unarmed plan accepted'}
 'PASS: exact unique native plan-only receipt, negative missing/duplicate/unarmed/false-walking controls'
-

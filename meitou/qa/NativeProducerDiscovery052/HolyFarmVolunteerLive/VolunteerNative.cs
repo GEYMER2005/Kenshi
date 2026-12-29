@@ -149,6 +149,3 @@ internal sealed class VolunteerNative(Action<string> log):IDisposable
         Dispose();log("HOLYVOL_ROUTE052_END pass=True actor="+chosen+" nativeTwoLegPlanOnly=True walked=False pickupAuthorized=False readOnly=True");return true;
     }
 }
-
-
-
