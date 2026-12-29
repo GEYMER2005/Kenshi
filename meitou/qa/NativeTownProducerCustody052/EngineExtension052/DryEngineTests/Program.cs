@@ -354,6 +354,15 @@ Assert(FeedLot(duplicateToken,100,0,token1)&&!FeedLot(duplicateToken,200,1,token
 var premature=new DryTwoLotLedger(labWorld,who);
 Assert(FeedLot(premature,100,0,token1)&&!premature.Quarry(labWorld,who,200,0,0,0,.5f,.25f,0,false,true)&&
     premature.Current==DryTwoLotLedger.Stage.Refused,"Early partial refining is not a two-lot accumulation proof.");
+using(var twoActive=new DryQaCarryHost(DryQaCarryHost.Mode.ActiveTwo,true))
+using(var twoUnarmed=new DryQaCarryHost(DryQaCarryHost.Mode.ActiveTwo))
+using(var twoControl=new DryQaCarryHost(DryQaCarryHost.Mode.ControlTwo,true,controlTwoHorizon:8000))
+{
+    twoControl.OnDryQaCommit(labWorld);
+    Assert(twoActive.WantsRegistration&&!twoUnarmed.WantsRegistration&&!twoControl.WantsRegistration&&
+        twoControl.PlannerPulses==0&&twoControl.CommitVisits==0,
+        "Only physically approved explicit two-lot active can register; control never dispatches.");
+}
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal
