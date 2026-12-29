@@ -38,3 +38,14 @@ Build EyesocketWater052.csproj against audited native SDK. Offline
 Tests/NativeAccess.Tests.csproj confirms actual packaged .52 delegates bind
 and the native adapter's read-only getter exists without executing simulation.
 The independent 13 detached Volunteer.Tests controls also pass.
+
+Dedicated launcher: use Run-Isolated.ps1 -VerifyOnly to validate exact real
+package and audited source hashes without writing or reserving the D slot.
+Explicit -LaunchApproved owns the shared D lease; fresh prefix and both
+required environment flags, one native authored start data mod and one API11
+observer. Native CLI is new-game only, no GPU, Idle at most two CPUs, exact
+owned loopback PID. Command allowlist contains speed 0, fixed 120/240/300
+step and quit only. The Result records actual clean native exit/no save and
+the unique armed volunteer-plan marker, never treats water discovery alone
+as a route success. Test-Launcher.ps1 uses native command and boot function
+mocks, including missing/duplicate/unarmed terminal checks.
