@@ -38,3 +38,20 @@ System.Console.WriteLine("PASS 11 pure prequalification cases; no delivery claim
 
 if(Prequalifier.Ambiguous([fit,fit with {Geometry=false,Donor="blocked"}])!=0||Prequalifier.Ambiguous([fit,fit with {Donor="standable"}])!=1)throw new System.Exception("Geometry rejection is not ambiguity.");
 System.Console.WriteLine("PASS explicit geometry versus ambiguity test.");
+
+var dryBefore=new DryIntegerGate.Counts(9,0,3);
+var dryCarried=new DryIntegerGate.Counts(7,2,3);
+var dryAfter=new DryIntegerGate.Counts(7,0,4);
+void Dry(bool expected,DryIntegerGate.Counts a,DryIntegerGate.Counts b,DryIntegerGate.Counts c,int uses,bool complete=true,bool others=true)
+{
+    if(DryIntegerGate.Conserves(a,b,c,uses,complete,others)!=expected)throw new System.Exception("Dry integer balance");
+}
+Dry(true,dryBefore,dryCarried,dryAfter,1);
+Dry(true,dryBefore,dryCarried,dryAfter with {Target=5},0);
+Dry(false,dryBefore,dryCarried,dryAfter,0);
+Dry(false,dryBefore,dryCarried,dryAfter,2);
+Dry(false,dryBefore,dryCarried,dryAfter,1,false);
+Dry(false,dryBefore,dryCarried,dryAfter,1,true,false);
+Dry(false,dryBefore,dryCarried with {Target=4},dryAfter,1);
+Dry(false,dryBefore,dryCarried,dryAfter with {Donor=8},1);
+System.Console.WriteLine("PASS 8 offline dry integer conservation checks; no native transfer evidence.");
