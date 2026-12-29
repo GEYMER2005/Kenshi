@@ -148,7 +148,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             Note("DIAGNOSTIC",new{w.Tick,mode=ModeName,outcome="no-qualified-virgin-edge",readOnly=true});
             return;
         }
-        if(!ProductionSystem.DryCarryPlanner.Scope(w,out var cohort,out var donor,out _,out var mine,out var mill))
+        if(!ProductionSystem.DryCarryPlanner.Scope(w,out var cohort,out var donor,out var geometryTarget,out var mine,out var mill))
         {
             ReadInterruption(w,false);
             _diagnostic.Observe(CharacterId.None,-1);
@@ -171,6 +171,9 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             cold.Ai?.WorkOperate?.Key==ProductionSystem.DryQaDonor,cold.Ai?.Step==TaskType.OperateMachinery,cold.Operating,
             ProductionSystem.DryCarryPlanner.ExactQuarryContact(w,slot,donor),ProductionSystem.DryCarryPlanner.NativeNav(w.Walkability) is not null);
         _ended=true;
+        if(edge==1&&reject==0&&pristine)
+            Note("GEOMETRY",new{w.Tick,mode=ModeName,actor=actor.ToString(),readOnly=true,
+                geometry=ProductionSystem.DryCarryPlanner.DiagnoseGeometry(w,slot,geometryTarget,bagEmpty)});
         Note("DIAGNOSTIC",new{w.Tick,mode=ModeName,outcome=edge==1?(reject==0&&pristine?"gate-pass-no-action":"gate-refused"):"stock-without-exact-virgin-edge",
             actor=actor.ToString(),stock,reject,operators=mine.Operators,lastOperators=mine.LastOperators,
             post=cold.Ai?.WorkOperate?.Key,row=cold.Ai?.Step.ToString(),operating=cold.Operating,

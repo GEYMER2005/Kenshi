@@ -219,6 +219,44 @@ public sealed partial class ProductionSystem
             }
             return length>=100;
         }
+        internal static int GeometryBits(bool origin,bool bagEmpty,bool floorFound,bool floorSurface,bool snap,bool distance)=>
+            (origin?0:1)|(bagEmpty?0:2)|(floorFound?0:4)|(floorFound&&!floorSurface?8:0)|
+            (floorFound&&!snap?16:0)|(floorFound&&!distance?32:0);
+
+        private static object? Point(Vector3? v)=>v is {} p&&Finite(p)?new{p.X,p.Y,p.Z}:null;
+        private static float? Range(Vector3 a,Vector3? b)=>
+            b is {} point&&Vector3.Distance(a,point) is var length&&float.IsFinite(length)?length:null;
+        internal static object DiagnoseGeometry(World w,int slot,TownBuilding target,bool bagEmpty)
+        {
+            var native=w.Characters.Next[slot];
+            var origin=native.Position;
+            var center=target.Position;
+            var nav=NativeNav(w.Walkability);
+            Vector3? floor=Finite(center)?nav?.FloorNear(center.X,center.Z,center.Y,8):null;
+            bool originSurface=DrySurface(w,origin);
+            bool floorSurface=floor is {} point&&DrySurface(w,point);
+            float? snap=Range(center,floor),distance=Range(origin,floor);
+            var ai=w.SystemOf<AiSystem>();
+            Vector3? marker=Finite(origin)&&ai is not null?ai.WorkMarker(w,target,origin):null;
+            Vector3? markerFloor=marker is {} mark&&Finite(mark)?nav?.FloorNear(mark.X,mark.Z,mark.Y,8):null;
+            bool? Contact(Vector3? q)
+            {
+                if(q is not {} p||!Finite(p)||ai is null)return null;
+                // Prospective stopped candidate, not an actual arrival or movement.
+                var sample=native;
+                sample.Position=p;sample.Velocity=Vector3.Zero;sample.Task=(byte)CharacterTask.Idle;
+                return ai.AtWorkplace(w,in sample,target);
+            }
+            return new{reject=GeometryBits(originSurface,bagEmpty,floor.HasValue,floorSurface,snap is <=8,distance is >=100 and <=280),
+                origin=Point(origin),targetCenter=Point(center),floor=Point(floor),originSurface,bagEmpty,floorSurface,
+                snap,travel=distance,floorContact=Contact(floor),
+                workerInterior=Finite(origin)?w.Walkability.InteriorNear(origin,4):null,
+                floorInterior=floor is {} f&&Finite(f)?w.Walkability.InteriorNear(f,4):null,
+                marker=Point(marker),markerSurface=marker is {} m&&DrySurface(w,m),markerContact=Contact(marker),
+                markerFloor=Point(markerFloor),markerFloorSurface=markerFloor is {} mf&&DrySurface(w,mf),
+                markerFloorContact=Contact(markerFloor),markerTravel=Range(origin,marker),markerFloorTravel=Range(origin,markerFloor)};
+        }
+
         private static bool Finite(Vector3 q)=>float.IsFinite(q.X)&&float.IsFinite(q.Y)&&float.IsFinite(q.Z);
         private static bool DrySurface(World w,Vector3 q)
         {

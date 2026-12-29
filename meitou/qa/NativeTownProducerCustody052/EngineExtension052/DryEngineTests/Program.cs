@@ -302,6 +302,10 @@ Assert(interruption.Sample(100,working,.9f,out var flatCut)&&!flatCut&&
     !interruption.Sample(400,fighting,.91f,out _)&&interruption.Sample(401,fighting,.91f,out flatCut)&&flatCut&&
     !interruption.Sample(402,fighting,.91f,out _)&&interruption.Sample(403,fighting with{MineAvailable=false,Operators=null},null,out flatCut)&&!flatCut,
     "Diagnosis logs interruption, stalled progress and unavailable views only at transitions.");
+Assert(DryCarryPlanner.GeometryBits(true,true,true,true,true,true)==0&&
+    DryCarryPlanner.GeometryBits(false,false,false,false,false,false)==7&&
+    DryCarryPlanner.GeometryBits(true,true,true,false,false,false)==56,
+    "Geometry telemetry distinguishes absent floor from rejected surface, snap and travel.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal
