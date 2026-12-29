@@ -68,3 +68,29 @@ missing or conflicting terminal markers cannot succeed. Control must cover
 active's complete native horizon. The underlying mutex, staging verification,
 owned loopback, and process ownership checks are shared with the old launcher.
 No packet or runtime acceptance was created by this patch.
+
+### Prospective separate spectator receipt
+
+The archived successful native two-lot output at t27733 is distinct from its
+failed outer run: the final scout Z was 5.7 units from the initial position,
+outside the old guard. The two archived console snapshots cannot explain the
+movement. Do not recalculate them under newer tolerances.
+
+`SpectatorContinuity.ps1` is a detached prospective validator, not yet linked
+to an actual native receipt producer or a launch. A future reviewed native
+read-only system must emit the exact current selected player identity, live
+idle/awake/empty order queue, no active move/follow/combat, exact 44.11 outdoor
+native floor, and measured positions at intervals no greater than 30 native
+ticks. Its independent player-command counter must be bound to the exact
+owned native world. Match near-start and near-terminal native samples to the
+console endpoints; no substitution of console Idle text for internal orders.
+Allow a distinct locally settled anchor only after three stable samples
+within 300 native ticks, individual displacement at most 2, all positions
+within 8 units of the original spawn and within 2 height units. The new
+anchor retains a tighter Euclidean radius 5 guard. This proves sampled
+idle local settling, not its physics cause or lack of motion between
+samples. If any initial movement is unexplained by this receipt, fail.
+The small spawn envelope is independent of the existing 200-unit native
+start placement guard; it is not permission to move. Before runtime, supply
+and review the real native observer's exact field semantics. Synthetic-only
+tests cannot validate historical launch acceptance.
