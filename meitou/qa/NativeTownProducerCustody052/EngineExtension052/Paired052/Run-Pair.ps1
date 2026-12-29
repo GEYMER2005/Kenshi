@@ -11,6 +11,15 @@ $fixture='LEBDryWorkshop052QA';$start='LEBDryWorkshopStart052QA';$hostMod='LEBDr
 $baseline='3F9F2A8A737EC02F7EE706B91A36BFBA5D0F008D1474F09755DFBCF1404B92E4';$port=38463
 $enc=[Text.UTF8Encoding]::new($false)
 . (Join-Path $PSScriptRoot 'Evidence.ps1')
+if($TwoLot){
+    . (Join-Path $PSScriptRoot 'TwoLotEvidence.ps1')
+    . (Join-Path $PSScriptRoot 'TwoLotArmLoop.ps1')
+    foreach($required in 'Confirm-DryTwo052Evidence','Invoke-DryTwo052ArmLoop'){
+        if(!(Get-Command -Name $required -CommandType Function -ErrorAction SilentlyContinue)){
+            throw "Missing two-lot runner dependency: $required"
+        }
+    }
+}
 function Plain([string]$p){$f=Get-Item -LiteralPath $p -Force;if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Redirected QA input: $p"};$f}
 function LabPath([string]$p){
     $p=[IO.Path]::GetFullPath($p)
