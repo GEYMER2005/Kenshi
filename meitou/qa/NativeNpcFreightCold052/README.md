@@ -1,0 +1,22 @@
+# NPC freight read-only watcher
+
+Use the separately documented exact D second-cold protocol. Stage only this mod in
+fresh D files and use the exclusive D slot. Warm profile name:
+NpcFreightCold052-Run-yyyyMMdd-HHmmssfff-watch/profile. Copy exact archived slot
+as Bridge-QA-Freight052; use its pinned quick hash and verify complete tree
+externally. Set LEB052_NPC_COLD_OPT=EXACT-QA-NPC-RUM-TWO-READ-ONLY and
+LEB052_NPC_COLD_PHASE=watch. Absence of movement within 4500 ticks is a valid
+negative. Require NPC_FREIGHT_COLD052_CUT, pause/reconcile XYZ before Save As.
+
+Cold profile name ends in -cold; copy the sole newly saved
+Bridge-QA-Freight052-PostMotion slot. Set LEB052_NPC_COLD_PHASE=cold and suffix
+inputs QUICK (actual quick.save SHA-256), VARIANT, LIVE, X, Y, Z from exact
+CUT (coordinate strings use invariant culture). Require DISK and PASS,
+clean quit, unchanged full tree after cold. No movement or save through the
+watcher; only the outer procedure may issue the single native Save As.
+PASS is native continuity of the prepared NPC cargo, not autonomously acquired
+cargo, a working depot, or unload. Game was not launched to verify the watcher.
+
+Offline: dotnet run --project Offline.Tests.csproj (nine geometry/idle/anchor
+controls). Build against the audited .52 D managed SDK via
+-p:MeitouClientDirectory=D:/Kenshi-LEB-Test/client/0.52.0.
