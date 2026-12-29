@@ -157,15 +157,20 @@ function Await([string]$pattern,[int]$limit){
     return $null
 }
 $tag=Get-Date -Format 'yyyyMMdd-HHmmssfff'
-$package=LabPath (Join-Path $lab 'NpcFreightCold052-Package\LEBNpcFreightCold052QA')
+$package=LabPath (Join-Path $lab 'NpcFreightCold052-Package-Api11\LEBNpcFreightCold052QA')
 $packageHashes=@{
  'LEBNpcFreightCold052QA.mod'='E318467CC13AA0E4F0B5DF48D6EFE8D5E581137A45CFC81B827ECCDF6725B20E'
  'NativeNpcFreightCold052.dll'='FC9DF7C4FB877A51138A68728C0CD393CC36E3150226B03EC7D2E8ECF65C1958'
- 'meitou.json'='047A9A568B1D580D0A7C8087A9FD42B4441D2468D3D4CE034AE82F52847CC3F9'
+ 'meitou.json'='EC41A49956C7D360254FE24FE3C3642521BEF6236EC44215694AF613F2266DB7'
 }
 $all=@(Get-ChildItem -LiteralPath $package -Force)
 if($all.Count -ne $packageHashes.Count -or @($all|Where-Object {$_.PSIsContainer -or !$packageHashes.ContainsKey($_.Name)}).Count){throw 'Unexpected QA package files'}
 foreach($f in $all){GameHash $f.FullName $packageHashes[$f.Name]}
+$manifest=Get-Content -LiteralPath (Join-Path $package 'meitou.json') -Raw|ConvertFrom-Json
+if($manifest.apiVersion -isnot [long] -or $manifest.apiVersion -ne 11 -or
+   $manifest.id -cne 'leb-native-npc-freight-cold-052-qa' -or $manifest.gameVersion -cne '0.52.0' -or
+   $manifest.entry -cne 'LebNpcFreightCold052.Probe' -or @($manifest.assemblies).Count -ne 1 -or
+   $manifest.assemblies[0] -cne 'NativeNpcFreightCold052.dll'){throw 'Exact packaged code-mod API or entry mismatch'}
 $fp=Get-Content -LiteralPath (LabPath (Join-Path $lab 'checkpoint\test-file-fingerprints.json')) -Raw|ConvertFrom-Json
 $null=LabPath $sourceGame;$null=LabPath $sourceClient;Tree $sourceClient
 GameHash (Join-Path $sourceGame 'kenshi_x64.exe') $fp.steamExecutable
