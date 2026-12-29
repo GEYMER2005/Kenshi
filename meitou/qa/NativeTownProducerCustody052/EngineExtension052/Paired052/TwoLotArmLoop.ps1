@@ -1,0 +1,106 @@
+# Separate control loop. Caller owns the approved D process, lease, pinned packet,
+# exact loopback channel and cleanup; this file never opens or starts a process.
+function New-DryTwo052Cursor([string]$Path) {
+    $stream=[IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)
+    @{Stream=$stream;Tail=[Collections.Generic.List[byte]]::new();
+      Lines=[Collections.Generic.List[string]]::new();Terminal=$null;Armed=$false;ConsoleStepTick=-1L}
+}
+function Read-DryTwo052Cursor($Cursor,[string]$Arm) {
+    $s=$Cursor.Stream
+    if($s.Length -lt $s.Position){throw 'Native log truncated during exact arm.'}
+    if($s.Length -gt 33554432){throw 'Native paired stream exceeds 32 MiB.'}
+    $left=$s.Length-$s.Position # one immutable byte horizon; never wait on writer
+    $buffer=[byte[]]::new(8192)
+    $utf=[Text.UTF8Encoding]::new($false,$true)
+    while($left -gt 0){
+        $n=$s.Read($buffer,0,[int][Math]::Min($buffer.Length,$left))
+        if(!$n){throw 'Native log shrank during read.'}
+        $left-=$n
+        for($i=0;$i -lt $n;$i++){
+            $c=$buffer[$i]
+            if($c -ne 10){
+                $Cursor.Tail.Add($c)
+                if($Cursor.Tail.Count -gt 65536){throw 'Native log record exceeds 64 KiB.'}
+                continue
+            }
+            $line=$utf.GetString($Cursor.Tail.ToArray()).TrimEnd([char]13)
+            $Cursor.Tail.Clear()
+            if($line -cmatch '\Aconsole\s+stepped 1 ticks? to (?<tick>[0-9]+)\s*\z'){
+                $Cursor.ConsoleStepTick=[long]$Matches.tick
+            }
+            if($line -cmatch 'DRY2_052 (?<kind>[A-Z]+) (?<json>\{.*\})\s*$'){
+                $kind=$Matches.kind;$d=$Matches.json|ConvertFrom-Json -AsHashtable
+                if($d.Tick -isnot [long] -or $d.Tick -lt 0 -or
+                   ($d.Contains('mode') -and $d.mode -cne $Arm)){throw 'Invalid native clock or mixed arm marker.'}
+                if($Cursor.Terminal){throw 'Native two-lot marker after terminal.'}
+                if($kind -ceq 'ARMED'){
+                    if($Cursor.Armed -or $d.mode -cne $Arm){throw 'Invalid/duplicate exact arm.'}
+                    $Cursor.Armed=$true
+                }elseif(!$Cursor.Armed){throw 'Native event before exact arm.'}
+                if($kind -ceq 'END' -or $kind -ceq 'CONTROL'){
+                    if($kind -ceq 'END' -and $d.pass -isnot [bool]){throw 'END missing explicit boolean disposition.'}
+                    if($kind -ceq 'CONTROL' -and $Arm -cne 'control-two'){throw 'CONTROL in active arm.'}
+                    if($kind -ceq 'END' -and $Arm -ceq 'control-two' -and $d.pass){throw 'Control positive requires exact CONTROL witness.'}
+                    $Cursor.Terminal=@{Kind=$kind;Data=$d;Pass=($kind -ceq 'CONTROL' -or $d.pass -eq $true)}
+                }
+                $Cursor.Lines.Add($line)
+            }elseif($line -cmatch 'DRY2_052 '){throw 'Malformed native two-lot marker.'}
+            elseif($line -cmatch 'WORKSHOP052 OPERATOR '){$Cursor.Lines.Add($line)}
+        }
+    }
+}
+
+# Exact command callback signature: invoke with 'step 1' or 'observe --radius 1800'
+# and return the validated loopback response DATA (not the envelope).
+function Invoke-DryTwo052ArmLoop {
+    param([string]$LogPath,[ValidateSet('active-two','control-two')][string]$Arm,
+          [long]$InitialTick,[long]$AbsoluteTickCap,[long]$ControlHorizonTick,
+          [ValidateRange(1,1800)][int]$WallSeconds,[scriptblock]$Ask)
+    if($InitialTick -lt 0 -or $AbsoluteTickCap -le $InitialTick -or !$Ask -or
+       ($Arm -ceq 'control-two' -and ($ControlHorizonTick -le $InitialTick -or $ControlHorizonTick -ge $AbsoluteTickCap))){
+        throw 'Invalid explicit native arm budget.'
+    }
+    $cursor=New-DryTwo052Cursor $LogPath
+    $time=[Diagnostics.Stopwatch]::StartNew();$tick=$InitialTick
+    try {
+        Read-DryTwo052Cursor $cursor $Arm
+        if(!$cursor.Armed){throw 'Exact arm not present in the owned native stream.'}
+        while(!$cursor.Terminal){
+            if($tick -ge $AbsoluteTickCap -or $time.Elapsed.TotalSeconds -ge $WallSeconds){
+                throw 'No exact terminal within opted-in native/wall budget.'
+            }
+            # Single native step. The callback must return only after native tick
+            # completion. If a partial marker is visible, fail closed, never step.
+            if($cursor.Tail.Count){throw 'Incomplete native stdout record before a new tick.'}
+            $reply=&$Ask 'step 1'
+            if($reply.tick -isnot [long] -or $reply.tick -ne ($tick+1)){
+                throw 'Owned native control did not advance exactly one tick.'
+            }
+            $tick=$reply.tick
+            # Existing stock console stdout after RunTick; a socket response
+            # alone is insufficient while native stdout may still be behind.
+            $flush=[Diagnostics.Stopwatch]::StartNew()
+            do{
+                Read-DryTwo052Cursor $cursor $Arm
+                if($cursor.ConsoleStepTick -eq $tick -and !$cursor.Tail.Count){break}
+                if($cursor.ConsoleStepTick -gt $tick -or $flush.Elapsed.TotalSeconds -ge 3){
+                    throw 'Owned native stdout did not complete the matching one-tick control cut.'
+                }
+                Start-Sleep -Milliseconds 10
+            }while($true)
+        }
+        $terminal=$cursor.Terminal
+        if($tick -ne ($terminal.Data.Tick+1) -or
+           ($terminal.Kind -ceq 'CONTROL' -and $terminal.Data.Tick -ne $ControlHorizonTick)){
+            throw 'Native terminal and no-next-tick or control-horizon boundary disagree.'
+        }
+        $final=&$Ask 'observe --radius 1800'
+        if($final.tick -isnot [long] -or $final.tick -ne $tick -or $final.paused -ne $true){
+            throw 'Exact terminal observation moved the native clock or was not paused.'
+        }
+        Read-DryTwo052Cursor $cursor $Arm
+        if($cursor.Tail.Count){throw 'Incomplete native record at final pause.'}
+        [pscustomobject]@{arm=$Arm;pass=$terminal.Pass;terminal=$terminal;final=$final;
+            elapsedSeconds=$time.Elapsed.TotalSeconds;lines=$cursor.Lines.ToArray()}
+    }finally{$cursor.Stream.Dispose()}
+}

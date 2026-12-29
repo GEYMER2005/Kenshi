@@ -37,3 +37,15 @@ one selected adjacent WORK marker, not generic native telemetry. Its
 protocol is fail-closed until these exact rows are emitted by a live producer.
 `Test-TwoLotEvidence.ps1` exercises synthetic positives and strict denials;
 it cannot establish game acceptance or mod readiness.
+
+`TwoLotArmLoop.ps1` is the separate injectable runner core, not a launcher.
+An approved pinned D harness must own the lease, client, loopback and
+no-save/clean-quit checks before passing its exact command callback.
+It steps one native tick, joins the existing native console stdout
+`stepped 1 tick(s) to N` barrier, reads newline-complete UTF-8 markers
+incrementally, and stops on the first exact control/active outcome.
+Missing or delayed stdout, duplicate or wrong-arm terminal evidence,
+or a partial line across the barrier fails closed without further ticks.
+An active failed END is a legitimate terminal boundary, not a pass.
+Outputs are still provisional until the separate evidence reader gets clean
+quit and no-save confirmation. Default pair staging/launch is untouched.
