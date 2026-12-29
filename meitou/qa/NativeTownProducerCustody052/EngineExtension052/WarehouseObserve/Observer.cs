@@ -130,7 +130,9 @@ public sealed class Observer:IMod
     sealed class Watch(Action<string> log,bool register):ITickSystem,IWorldReady
     {
         bool enabled,done,didRegister;
-        long start;
+        long start,nextGate;
+        string? lastGate;
+        int gateNotes;
         void Note(string code,object v)=>log("WAREHOUSE052 "+code+" "+JsonSerializer.Serialize(v));
         void End(World w,string outcome,bool pass=false){done=true;Note("END",new{w.Tick,outcome,pass,ordersIssued=0,transfers=0,stockStaged=0,didRegister});}
         public void Ready(World w,bool fromSave)
@@ -220,7 +222,52 @@ public sealed class Observer:IMod
                 prospectiveContact=prospective,actualContact,routeProved=false});
             End(w,exterior&&prospective?"native-empty-grid-and-prospective-contact-only":"native-warehouse-contact-refused",exterior&&prospective);
         }
-        static bool Finite(Vector3 q)=>float.IsFinite(q.X)&&float.IsFinite(q.Y)&&float.IsFinite(q.Z);
+        private void Entrance(World w)
+        {
+            if(w.Tick<nextGate||gateNotes>=24)return;
+            nextGate=w.Tick+15;
+            var p=w.SystemOf<PopulationSystem>()?.Data;
+            var sites=p?.Sites.Where(x=>x.InstanceId==Town).Take(2).ToArray()??[];
+            var site=sites.Length==1?sites[0]:null;
+            int owner=site is null||p is null?-1:p.FactionOfSite(site.Index);
+            var building=site?.Buildings.Where(x=>x.Key==Store).Take(2).ToArray()??[];
+            var b=building.Length==1?building[0]:null;
+            var found=new[]{Donor,Target,Store}.Select(key=>
+            {
+                var matches=site?.Buildings.Where(x=>x.Key==key).Take(2).ToArray()??[];
+                var exact=matches.Length==1?matches[0]:null;
+                var m=exact is null?null:ProductionSystem.TownWorkOf(w,exact);
+                var pos=exact?.Position;
+                var z=pos.HasValue?WorldLayout.ZoneOf(pos.Value.X,pos.Value.Z):default;
+                return new{key,count=matches.Length,record=exact?.BuildingId,declaredOwner=exact?.OwnerFactionId,
+                    levelOwner=exact is null||p is null?(int?)null:p.LevelOwnerOf(exact,owner),
+                    shop=exact?.IsShop,house=exact?.CanHouse,interior=exact?.HasInterior,
+                    destroyed=exact is null?(bool?)null:w.Fixtures.IsDestroyed(exact),
+                    active=pos.HasValue&&w.ActiveZones?.Contains(z)==true,loaded=pos.HasValue&&w.LoadedZones?.Contains(z)==true,
+                    awaits=pos.HasValue&&w.Walkability.AwaitsMesh(pos.Value.X,pos.Value.Z),
+                    machine=m?.Site,machineRecord=m?.Data.Id,grid=m?.Storage is not null,
+                    stock=m?.Output?.Count,input=m?.Inputs.FirstOrDefault()?.Count,operators=m?.Operators};
+            }).ToArray();
+            var aliases=w.Fixtures.All.Where(x=>x.Id==Store||x.Building==Store||
+                b is not null&&x.RecordId==b.BuildingId&&Vector3.Distance(x.Position,b.Position)<=4)
+                .Take(8).Select(x=>new{x.Id,x.Building,x.RecordId,x.Owner,kind=x.Kind.ToString(),grid=x.Contents is not null,
+                    width=x.Contents?.Width,height=x.Contents?.Height,units=x.Contents?.Items.Count}).ToArray();
+            var teams=site is null?[]:w.Squads.All.Where(x=>x.TemplateId==Squad&&x.Town==site.Index).Take(2).ToArray();
+            var members=teams.Length==1?teams[0].Members.Take(2).ToArray():[];
+            CharacterCold? cold=null;object? position=null;
+            if(members.Length==1&&w.Characters.TryResolveNext(members[0],out int slot))
+            {cold=w.Characters.Cold(slot);position=Point(w.Characters.Next[slot].Position);}
+            var state=new{population=p is not null,production=w.SystemOf<ProductionSystem>() is not null,
+                ai=w.SystemOf<AiSystem>() is not null,siteCount=sites.Length,townRecord=site?.Town.Id,
+                ownerIndex=owner,owner=owner>=0?p?.FactionId(owner):null,playerFaction=w.Player.Faction,
+                found,aliases,teams=teams.Length,members=members.Length,record=cold?.RecordId,
+                player=cold?.IsPlayer,combat=cold?.InCombat,flee=cold?.Fleeing,dead=cold?.Medical?.Dead,
+                incap=cold?.Medical?.Incapacitated,orders=cold?.OrderQueue.Count};
+            string key=JsonSerializer.Serialize(state);
+            if(key==lastGate)return;
+            lastGate=key;gateNotes++;
+            Note("ENTRANCE",new{w.Tick,state,actorPosition=position,storagePosition=Point(b?.Position),readOnly=true});
+        }        static bool Finite(Vector3 q)=>float.IsFinite(q.X)&&float.IsFinite(q.Y)&&float.IsFinite(q.Z);
         static object? Point(Vector3? q)=>q is {} p&&Finite(p)?new{p.X,p.Y,p.Z}:null;
     }
 }

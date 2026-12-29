@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Package,[switch]$VerifyOnly,[switch]$LaunchApproved,
+param([Parameter(Mandatory)][string]$Package,[switch]$VerifyOnly,[switch]$LaunchApproved,[switch]$EntranceDiagnostic,
       [ValidateRange(35000,49000)][int]$Port=38466,[ValidateRange(3,18)][int]$WallMinutes=12)
 $ErrorActionPreference='Stop'
 if($VerifyOnly -eq $LaunchApproved){throw 'Choose exactly one of VerifyOnly or LaunchApproved.'}
@@ -36,10 +36,10 @@ function Stage {
         "$fixture\leveldata\zone.44.11.zone"='9DCC3E00619429314BE2B4204CE800C96793B126E83817288E17669B26AD2180'
         "$mod\$mod.mod"='F913572728652C78FAF181A9B7805A1AC93F8D2CD49A11F9E1063B287D1C86DF'
         "$mod\meitou.json"='480E716D3C31C15F369DDE95EB16B628C3C13C371C39890DE4BA98952465DDA6'
-        "$mod\LebDryWarehouseObserve052.dll"='10E7BE1277B9B0487C9453E8477C101889F33637A39114A6150D22C9EB5C8FDD'
+        "$mod\LebDryWarehouseObserve052.dll"=$(if($EntranceDiagnostic){'94424DDF8ACCFC9B512115FF7F2ACAFD7B9FE951765D30ECB7BAEDC674D59AE1'}else{'10E7BE1277B9B0487C9453E8477C101889F33637A39114A6150D22C9EB5C8FDD'})
     }
     foreach($key in $pins.Keys){Hash (Confined (Join-Path $pkg $key)) $pins[$key]}
-    Hash (Confined (Join-Path $pkg "OBSERVER-PINS.json")) "D5A4982893BF9D28F12B4DBBCC9471FA5D0AC8909C614A74A03D9B419B893B4E"
+    Hash (Confined (Join-Path $pkg "OBSERVER-PINS.json")) $(if($EntranceDiagnostic){"474B7F0464EE293CDB6CA01435CDDBD981109345C0C5D3F8FCF75DAB61B9F638"}else{"D5A4982893BF9D28F12B4DBBCC9471FA5D0AC8909C614A74A03D9B419B893B4E"})
     $fp=Get-Content -LiteralPath (Confined (Join-Path $lab 'checkpoint\test-file-fingerprints.json')) -Raw|ConvertFrom-Json
     $null=Confined $sourceGame;$null=Confined $sourceClient
     Hash (Confined (Join-Path $sourceGame 'data\gamedata.base')) $fp.steamGameData
@@ -164,7 +164,7 @@ function Marker([string]$name){
     $save=Join-Path $stage.Profile 'save'
     if((Test-Path -LiteralPath $save) -and @(Get-ChildItem -LiteralPath $save -Force).Count){throw 'Unexpected native saves.'}
     @{mode='native-warehouse-empty-observe-only';pass=[bool]$pass;lastTick=$last;arm=$arm;grid=$grid;geometry=$geometry;terminal=$terminal;
-        engineOverlay=$false;transfersIssued=0;npcOrdersIssued=0;saves=0}|ConvertTo-Json -Depth 8|
+        entrance=@(Select-String -LiteralPath $script:stdout -Pattern "WAREHOUSE052 ENTRANCE " | ForEach-Object { $_.Line });engineOverlay=$false;transfersIssued=0;npcOrdersIssued=0;saves=0}|ConvertTo-Json -Depth 8|
         Set-Content -LiteralPath (Join-Path $stage.Run 'WAREHOUSE-OBSERVATION.json') -Encoding utf8NoBOM
     "WAREHOUSE OBSERVATION ONLY: $($stage.Run) | Native authoritative empty fixture admission proof=$([bool]$pass)"}finally{
     try{
