@@ -38,5 +38,27 @@ try{
     try{Invoke-DryTwo052ArmLoop -LogPath $log -Arm active-two -InitialTick 2 -AbsoluteTickCap 12 -WallSeconds 3 -Ask {throw 'No callback allowed'}|Out-Null}
     catch{$blocked=$_.Exception.Message -like 'Incomplete native stdout*'}
     if(!$blocked){throw 'Partial native line did not block next tick.'}
-    'Synthetic control and true/false active terminal step boundaries passed.'
+    foreach($fail in $false,$true){
+        [IO.File]::WriteAllText($log,"DRY2_052 ARMED {`"Tick`":1,`"mode`":`"control-two`"}`n")
+        $script:mockTick=2L
+        $script:stepCuts=[Collections.Generic.List[int]]::new()
+        $batched=Invoke-DryTwo052ArmLoop -LogPath $log -Arm control-two -InitialTick 2 -AbsoluteTickCap 155 -ControlHorizonTick 154 -WallSeconds 3 -Ask {
+            param($cmd)
+            if($cmd -match '^step (1|150)$'){
+                $n=[int]$Matches[1];$script:stepCuts.Add($n);$script:mockTick+=$n
+                if($fail -and $n -eq 150){[IO.File]::AppendAllText($log,"DRY2_052 END {`"Tick`":20,`"pass`":false}`n")}
+                if(!$fail -and $script:mockTick -eq 155){[IO.File]::AppendAllText($log,"DRY2_052 CONTROL {`"Tick`":154}`n")}
+                [IO.File]::AppendAllText($log,"console  stepped $n ticks to $script:mockTick`n")
+            }
+            return @{tick=$script:mockTick;paused=$true}
+        }
+        if($fail){
+            if($batched.pass -or !$batched.terminal.BatchedFailure -or ($script:stepCuts -join ',') -cne '150'){
+                throw 'Negative control event inside batch did not seal failure without a further step.'
+            }
+        }elseif(!$batched.pass -or ($script:stepCuts -join ',') -cne '150,1,1,1'){
+            throw 'Passive batch overshot the sealed horizon or lost final one-tick cut.'
+        }
+    }
+    'Synthetic active one-tick, passive batching and exact terminal boundaries passed.'
 }finally{Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue}

@@ -3,7 +3,7 @@
 function New-DryTwo052Cursor([string]$Path) {
     $stream=[IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)
     @{Stream=$stream;Tail=[Collections.Generic.List[byte]]::new();
-      Lines=[Collections.Generic.List[string]]::new();Terminal=$null;Armed=$false;ConsoleStepTick=-1L}
+      Lines=[Collections.Generic.List[string]]::new();Terminal=$null;Armed=$false;ConsoleStepTick=-1L;ConsoleStepCount=0}
 }
 function Read-DryTwo052Cursor($Cursor,[string]$Arm) {
     $s=$Cursor.Stream
@@ -25,8 +25,8 @@ function Read-DryTwo052Cursor($Cursor,[string]$Arm) {
             }
             $line=$utf.GetString($Cursor.Tail.ToArray()).TrimEnd([char]13)
             $Cursor.Tail.Clear()
-            if($line -cmatch '\Aconsole\s+stepped 1 ticks? to (?<tick>[0-9]+)\s*\z'){
-                $Cursor.ConsoleStepTick=[long]$Matches.tick
+            if($line -cmatch '\Aconsole\s+stepped (?<count>1|150) ticks? to (?<tick>[0-9]+)\s*\z'){
+                $Cursor.ConsoleStepTick=[long]$Matches.tick;$Cursor.ConsoleStepCount=[int]$Matches.count
             }
             if($line -cmatch 'DRY2_052 (?<kind>[A-Z]+) (?<json>\{.*\})\s*$'){
                 $kind=$Matches.kind;$d=$Matches.json|ConvertFrom-Json -AsHashtable
@@ -41,7 +41,7 @@ function Read-DryTwo052Cursor($Cursor,[string]$Arm) {
                     if($kind -ceq 'END' -and $d.pass -isnot [bool]){throw 'END missing explicit boolean disposition.'}
                     if($kind -ceq 'CONTROL' -and $Arm -cne 'control-two'){throw 'CONTROL in active arm.'}
                     if($kind -ceq 'END' -and $Arm -ceq 'control-two' -and $d.pass){throw 'Control positive requires exact CONTROL witness.'}
-                    $Cursor.Terminal=@{Kind=$kind;Data=$d;Pass=($kind -ceq 'CONTROL' -or $d.pass -eq $true)}
+                    $Cursor.Terminal=@{Kind=$kind;Data=$d;BatchedFailure=$false;Pass=($kind -ceq 'CONTROL' -or $d.pass -eq $true)}
                 }
                 $Cursor.Lines.Add($line)
             }elseif($line -cmatch 'DRY2_052 '){throw 'Malformed native two-lot marker.'}
@@ -69,28 +69,36 @@ function Invoke-DryTwo052ArmLoop {
             if($tick -ge $AbsoluteTickCap -or $time.Elapsed.TotalSeconds -ge $WallSeconds){
                 throw 'No exact terminal within opted-in native/wall budget.'
             }
-            # Single native step. The callback must return only after native tick
-            # completion. If a partial marker is visible, fail closed, never step.
+            # Only inert control may batch. Final control handoff, and every
+            # active cut, retain the exactly one-tick native barrier.
             if($cursor.Tail.Count){throw 'Incomplete native stdout record before a new tick.'}
-            $reply=&$Ask 'step 1'
-            if($reply.tick -isnot [long] -or $reply.tick -ne ($tick+1)){
-                throw 'Owned native control did not advance exactly one tick.'
+            $count=if($Arm -ceq 'control-two' -and $tick+150 -le $ControlHorizonTick){150}else{1}
+            $batchStart=$tick
+            $reply=&$Ask "step $count"
+            if($reply.tick -isnot [long] -or $reply.tick -ne ($tick+$count)){
+                throw 'Owned native control did not advance exactly the authorized step size.'
             }
             $tick=$reply.tick
-            # Existing stock console stdout after RunTick; a socket response
-            # alone is insufficient while native stdout may still be behind.
             $flush=[Diagnostics.Stopwatch]::StartNew()
             do{
                 Read-DryTwo052Cursor $cursor $Arm
-                if($cursor.ConsoleStepTick -eq $tick -and !$cursor.Tail.Count){break}
+                if($cursor.ConsoleStepTick -eq $tick -and $cursor.ConsoleStepCount -eq $count -and !$cursor.Tail.Count){break}
                 if($cursor.ConsoleStepTick -gt $tick -or $flush.Elapsed.TotalSeconds -ge 3){
-                    throw 'Owned native stdout did not complete the matching one-tick control cut.'
+                    throw 'Owned native stdout did not complete the matching authorized control cut.'
                 }
                 Start-Sleep -Milliseconds 10
             }while($true)
+            if($cursor.Terminal -and $count -gt 1){
+                $cut=$cursor.Terminal
+                if($cut.Pass -or $cut.Kind -cne 'END' -or
+                   $cut.Data.Tick -lt $batchStart -or $cut.Data.Tick -ge $tick){
+                    throw 'Unexpected early or false-clock terminal in passive batch.'
+                }
+                $cut.BatchedFailure=$true
+            }
         }
         $terminal=$cursor.Terminal
-        if($tick -ne ($terminal.Data.Tick+1) -or
+        if((!$terminal.BatchedFailure -and $tick -ne ($terminal.Data.Tick+1)) -or
            ($terminal.Kind -ceq 'CONTROL' -and $terminal.Data.Tick -ne $ControlHorizonTick)){
             throw 'Native terminal and no-next-tick or control-horizon boundary disagree.'
         }
