@@ -36,8 +36,11 @@ internal sealed class SpectatorReceipt(Action<string> log):ITickSystem,IWorldRea
         var zone=WorldLayout.ZoneOf(pos.X,pos.Z);
         var walk=w.Walkability;
         bool outdoor=walk.InteriorNear(pos,1) is null;
-        bool floor=outdoor&&w.ActiveZones?.Contains(zone)==true&&w.LoadedZones?.Contains(zone)==true&&w.RequestedZones?.Contains(zone)==true&&
-            !walk.AwaitsMesh(pos.X,pos.Z)&&walk.IsOnSurface(pos.X,pos.Z,pos.Y)&&
+        bool? zoneActive=w.ActiveZones?.Contains(zone),zoneLoaded=w.LoadedZones?.Contains(zone),
+            zoneRequested=w.RequestedZones?.Contains(zone);
+        bool meshPending=walk.AwaitsMesh(pos.X,pos.Z);
+        bool navReady=zoneActive==true&&zoneLoaded==true&&zoneRequested==true&&!meshPending;
+        bool floor=outdoor&&navReady&&walk.IsOnSurface(pos.X,pos.Z,pos.Y)&&
             walk.FloorNear(pos.X,pos.Z,pos.Y,4) is {} f&&Finite(f)&&Vector3.Distance(f,pos)<=4;
         bool idle=p.AmIdle&&(p.Running is null||(int)p.Running.Row==14)&&!p.Ordered&&!p.OrderWins;
         log("DRY2_SPECTATOR052 FRAME "+JsonSerializer.Serialize(new{
@@ -48,6 +51,6 @@ internal sealed class SpectatorReceipt(Action<string> log):ITickSystem,IWorldRea
                 p.Carrying.IsNone&&p.CarriedBy.IsNone,
             outdoors=outdoor,nativeIdle=idle,nativeOrderCount=p.OrderQueue.Count,nativeMoveOrder=p.OrderMove,
             nativeFollowOrder=!p.FollowOrder.IsNone,nativePendingWorldCommands=w.Commands.Count,
-            floorAttested=floor,position=new[]{pos.X,pos.Y,pos.Z},writes=false}));
+            zoneActive,zoneLoaded,zoneRequested,meshPending,navReady,floorAttested=floor,position=new[]{pos.X,pos.Y,pos.Z},writes=false}));
     }
 }

@@ -1,10 +1,11 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Packet,
       [Parameter(Mandatory)][ValidatePattern('^[0-9A-F]{64}$')][string]$ReviewedPacketPins,
-      [switch]$VerifyOnly,[switch]$LaunchApproved,[switch]$DiagnoseOnly,[switch]$TwoLot,[switch]$SpectatorReceipt)
+      [switch]$VerifyOnly,[switch]$LaunchApproved,[switch]$DiagnoseOnly,[switch]$TwoLot,[switch]$SpectatorReceipt,[switch]$SpectatorStartup)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 if($VerifyOnly -eq $LaunchApproved){throw 'Select one of VerifyOnly or LaunchApproved.'}
+if($SpectatorStartup -and !$SpectatorReceipt){throw 'Startup receipt requires explicit spectator mode.'}
 if($SpectatorReceipt -and !$TwoLot){throw 'Native spectator receipt is only a separate TwoLot mode.'}
 if($TwoLot -and $DiagnoseOnly){throw 'TwoLot is a separate paired evidence mode.'}
 $lab='D:\Kenshi-LEB-Test';$sourceGame=Join-Path $lab 'game';$sourceClient=Join-Path $lab 'client\0.52.0'
@@ -72,7 +73,7 @@ $exact=@{
  "$hostMod\LebDryWorkshopHost052.dll"=$pin.host
  "$start\LebDryWorkshopObserve052.dll"=$pin.observer
 }
-if($TwoLot){Validate-DryTwo052Seal $pin $baseline $(if($SpectatorReceipt){'DRY2_052/2'}else{'DRY2_052/1'})}
+if($TwoLot){Validate-DryTwo052Seal $pin $baseline $(if($SpectatorStartup){'DRY2_052/3'}elseif($SpectatorReceipt){'DRY2_052/2'}else{'DRY2_052/1'})}
 elseif(@($pin.Keys|Where-Object {$_ -cnotin @('host','observer','simulation')}).Count -or $pin.Count -ne 3 -or $pin.simulation -ceq $baseline){
     throw 'Wrong explicit pair pins.'
 }
@@ -209,7 +210,7 @@ function Run-Arm([string]$mode){
             if($SpectatorReceipt){
                 $frames=@(Read-DryTwo052SpectatorFrames $all)
                 $receipt=Confirm-DryTwo052SpectatorContinuity -Frames $frames -ConsoleActor $spectators[0].id `
-                    -InitialTick $pre.tick -FinalTick $final.tick -InitialPosition $pos -FinalPosition $finalActor[0].position -RunnerCommandScopeVerified
+                    -InitialTick $pre.tick -FinalTick $final.tick -InitialPosition $pos -FinalPosition $finalActor[0].position -RunnerCommandScopeVerified -AllowExactBootstrap:$SpectatorStartup
             }
             $proof=Confirm-DryTwo052Evidence -Lines $all -Arm $mode `
                 -NativeFinalTick $final.tick -ControlHorizonTick $pin.controlHorizonTick -CleanExit -NoSaves

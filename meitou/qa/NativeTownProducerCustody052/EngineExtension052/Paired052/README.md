@@ -111,3 +111,17 @@ and late unexplained drift fail closed, not retroactively cleared by /2.
 `Make-PairPacket.ps1 ... -TwoLot -SpectatorReceipt -ControlHorizonTick 36000
 -WallSeconds 1440` writes only a new pinned D packet and runs VerifyOnly.
 The /1 packet and ordinary one-lot behavior retain the old final anchor rule.
+
+Prospective `-TwoLot -SpectatorReceipt -SpectatorStartup` uses independent
+seal `DRY2_052/3`. Native frames now ship explicit zone-active, zone-loaded,
+zone-requested (nullable if native set missing), mesh-pending and nav-ready
+properties. Only when the initial tick is exactly zero and explicit mesh
+pending or a known false zone flag proves native navigation is not yet ready,
+may its floor flag be false. All other exact player, identity, alive, awake,
+no-order, exterior and command checks are still required. Tick 30 must then
+attest the exact native floor, with all nav conditions true and less than or
+equal to 0.35 position change; this first proven floor starts settlement.
+Any later false floor or failed startup predicate fails. /1 and /2 keep
+their existing rules. The old 011526874 receipt had floor false only at tick
+zero but lacks the new actual stream-readiness reason; no old result is
+rewritten or accepted by /3.

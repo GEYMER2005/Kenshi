@@ -10,5 +10,8 @@ Deny {Validate-DryTwo052Seal @{host='A';observer='B';simulation='C'} ('D'*64)}
 Deny {Validate-DryTwo052Seal $seal $seal.simulation}
 $seal.controlHorizonTick=35999L;Deny {Validate-DryTwo052Seal $seal ('D'*64)};$seal.controlHorizonTick=36000L
 $seal.protocol='unreviewed';Deny {Validate-DryTwo052Seal $seal ('D'*64)};$seal.protocol='DRY2_052/1'
+$seal.protocol='DRY2_052/3';Validate-DryTwo052Seal $seal ('D'*64) 'DRY2_052/3'
+Deny {Validate-DryTwo052Seal $seal ('D'*64)}
+$seal.protocol='DRY2_052/1'
 $seal.wallSeconds=1441L;Deny {Validate-DryTwo052Seal $seal ('D'*64)}
 'Offline two-lot seal/AST tests passed; no stage or lease.'

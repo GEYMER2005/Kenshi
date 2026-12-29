@@ -3,7 +3,7 @@
 # console observations alone cannot be substituted for native queue/floor state.
 function Confirm-DryTwo052SpectatorContinuity {
     param([object[]]$Frames,[string]$ConsoleActor,[long]$InitialTick,[long]$FinalTick,
-          [double[]]$InitialPosition,[double[]]$FinalPosition,[switch]$RunnerCommandScopeVerified)
+          [double[]]$InitialPosition,[double[]]$FinalPosition,[switch]$RunnerCommandScopeVerified,[switch]$AllowExactBootstrap)
     if(!$RunnerCommandScopeVerified){throw 'Unverified owned runner command scope.'}
     if($ConsoleActor -cnotmatch '\Ac:(?:0|[1-9][0-9]{0,9})\.(?:0|[1-9][0-9]{0,9})\z' -or
        $Frames.Count -lt 4 -or $InitialPosition.Count -ne 3 -or $FinalPosition.Count -ne 3){throw 'Missing exact receipt endpoints.'}
@@ -23,7 +23,7 @@ function Confirm-DryTwo052SpectatorContinuity {
     $first=$Frames[0]
     if($first.tick -lt $InitialTick -or $first.tick-$InitialTick -gt 30 -or
        (Dist $first.position $InitialPosition) -gt .5){throw 'No independent near-start native sample.'}
-    $previous=$null;$anchor=$null;$settledTick=$null;$candidate=$null;$stable=0
+    $previous=$null;$anchor=$null;$settledTick=$null;$candidate=$null;$stable=0;$bootstrap=$false;$bootstrapNav=$null;$awaitBootstrapFloor=$false
     foreach($f in $Frames){
         foreach($key in 'player','soleSelected','alive','inCombat','awake','outdoors','nativeIdle',
                       'nativeMoveOrder','nativeFollowOrder','floorAttested'){
@@ -36,8 +36,35 @@ function Confirm-DryTwo052SpectatorContinuity {
            $f.player -ne $true -or $f.soleSelected -ne $true -or $f.alive -ne $true -or
            $f.inCombat -ne $false -or $f.awake -ne $true -or $f.outdoors -ne $true -or
            $f.nativeIdle -ne $true -or $f.nativeOrderCount -ne 0 -or $f.nativeMoveOrder -ne $false -or
-           $f.nativeFollowOrder -ne $false -or $f.nativePendingWorldCommands -ne 0 -or $f.floorAttested -ne $true){
+           $f.nativeFollowOrder -ne $false -or $f.nativePendingWorldCommands -ne 0){
             throw 'Lost exact native identity, availability, outdoor floor or no-order predicate.'
+        }
+        if($AllowExactBootstrap){
+            foreach($key in 'meshPending','navReady'){
+                if($f.$key -isnot [bool]){throw "Missing exact native navigation flag $key."}
+            }
+            foreach($key in 'zoneActive','zoneLoaded','zoneRequested'){
+                if($null -ne $f.$key -and $f.$key -isnot [bool]){throw "Invalid native zone flag $key."}
+            }
+            $expectedNav=$f.zoneActive -eq $true -and $f.zoneLoaded -eq $true -and $f.zoneRequested -eq $true -and !$f.meshPending
+            if($expectedNav -ne $f.navReady -or ($f.floorAttested -and !$expectedNav)){throw 'Inconsistent native navigation receipt.'}
+        }
+        if(!$f.floorAttested){
+            if(!$AllowExactBootstrap -or $previous -or $InitialTick -ne 0 -or $f.tick -ne 0 -or $f.navReady -or
+               !($f.meshPending -or ($f.zoneActive -is [bool] -and !$f.zoneActive) -or
+                 ($f.zoneLoaded -is [bool] -and !$f.zoneLoaded) -or ($f.zoneRequested -is [bool] -and !$f.zoneRequested))){
+                throw 'Unattested native floor outside exact tick-zero navigation bootstrap.'
+            }
+            $bootstrap=$true;$awaitBootstrapFloor=$true
+            $bootstrapNav=[pscustomobject]@{zoneActive=$f.zoneActive;zoneLoaded=$f.zoneLoaded;
+                zoneRequested=$f.zoneRequested;meshPending=$f.meshPending;tick=$f.tick}
+            $previous=$f;continue
+        }
+        if($awaitBootstrapFloor){
+            if($f.tick -ne 30 -or !$f.navReady -or (Dist $f.position $previous.position) -gt .35){
+                throw 'Tick-zero bootstrap did not materialize the same native floor by tick 30.'
+            }
+            $awaitBootstrapFloor=$false
         }
         if($previous){
             if($f.tick -le $previous.tick -or $f.tick-$previous.tick -gt 30){
@@ -56,13 +83,13 @@ function Confirm-DryTwo052SpectatorContinuity {
         }elseif((Dist $f.position $anchor) -gt 5){throw 'Spectator left the separately sampled settled native anchor.'}
         $previous=$f
     }
-    if(!$anchor -or $FinalTick -lt $previous.tick -or $FinalTick-$previous.tick -gt 30 -or
+    if($awaitBootstrapFloor -or !$anchor -or $FinalTick -lt $previous.tick -or $FinalTick-$previous.tick -gt 30 -or
        (Dist $previous.position $FinalPosition) -gt .5 -or (Dist $FinalPosition $anchor) -gt 5){
         throw 'Missing independent final settled spectator receipt.'
     }
     [pscustomobject]@{pass=$true;actor=$ConsoleActor;settledTick=$settledTick;settledAnchor=$anchor;
         firstNativeTick=$first.tick;lastNativeTick=$previous.tick;sampleCount=$Frames.Count;
-        separatelyObserved=$true;mechanismOfDisplacement='not-inferred'}
+        separatelyObserved=$true;bootstrapFloorPending=$bootstrap;bootstrapNav=$bootstrapNav;mechanismOfDisplacement='not-inferred'}
 }
 
 function Read-DryTwo052SpectatorFrames([string[]]$Lines) {

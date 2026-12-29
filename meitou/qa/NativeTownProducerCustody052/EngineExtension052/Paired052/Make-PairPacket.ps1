@@ -2,7 +2,7 @@
 param([Parameter(Mandatory)][string]$HostExport,[Parameter(Mandatory)][string]$ObserverBuild,
       [Parameter(Mandatory)][ValidatePattern('^[0-9A-F]{64}$')][string]$EngineSha,
       [Parameter(Mandatory)][ValidatePattern('^[0-9A-F]{64}$')][string]$HostSha,
-      [Parameter(Mandatory)][ValidatePattern('^[0-9A-F]{64}$')][string]$ObserverSha,[switch]$TwoLot,[long]$ControlHorizonTick=0,[long]$WallSeconds=0,[switch]$SpectatorReceipt)
+      [Parameter(Mandatory)][ValidatePattern('^[0-9A-F]{64}$')][string]$ObserverSha,[switch]$TwoLot,[long]$ControlHorizonTick=0,[long]$WallSeconds=0,[switch]$SpectatorReceipt,[switch]$SpectatorStartup)
 $ErrorActionPreference='Stop'
 $root='D:\Kenshi-LEB-Test'
 function CheckPath([string]$p,[string]$filter){
@@ -37,6 +37,7 @@ $parts=[ordered]@{
   "mods\$hostMod\LebDryWorkshopHost052.dll"=@((Join-Path $hostDir "$hostMod\LebDryWorkshopHost052.dll"),$HostSha)
 }
 foreach($entry in $parts.Values){if((Get-FileHash -LiteralPath (File $entry[0])).Hash -cne $entry[1]){throw "Wrong packet input hash: $($entry[0])"}}
+if($SpectatorStartup -and !$SpectatorReceipt){throw 'Startup receipt requires explicit spectator mode.'}
 if($SpectatorReceipt -and !$TwoLot){throw 'Separate native spectator receipt requires TwoLot.'}
 if($TwoLot -and ($ControlHorizonTick -lt 18000 -or $ControlHorizonTick -gt 36000 -or $WallSeconds -lt 1080 -or $WallSeconds -gt 1440)){
     throw 'Provide matched native horizon 18000–36000 and wall seconds 1080–1440.'
@@ -54,8 +55,8 @@ foreach($name in $parts.Keys){
 }
 $pins=Join-Path $packet 'PINS.json'
 $seal=[ordered]@{host=$HostSha;observer=$ObserverSha;simulation=$EngineSha}
-if($TwoLot){$seal.protocol=if($SpectatorReceipt){'DRY2_052/2'}else{'DRY2_052/1'};$seal.nativeTickCap=$ControlHorizonTick+1;$seal.controlHorizonTick=$ControlHorizonTick;$seal.wallSeconds=$WallSeconds}
+if($TwoLot){$seal.protocol=if($SpectatorStartup){'DRY2_052/3'}elseif($SpectatorReceipt){'DRY2_052/2'}else{'DRY2_052/1'};$seal.nativeTickCap=$ControlHorizonTick+1;$seal.controlHorizonTick=$ControlHorizonTick;$seal.wallSeconds=$WallSeconds}
 $seal|ConvertTo-Json -Compress|Set-Content -LiteralPath $pins -Encoding utf8NoBOM
 $sha=(Get-FileHash -LiteralPath $pins).Hash
-& (Join-Path $PSScriptRoot 'Run-Pair.ps1') -Packet $packet -ReviewedPacketPins $sha -VerifyOnly -TwoLot:$TwoLot -SpectatorReceipt:$SpectatorReceipt|Write-Host
+& (Join-Path $PSScriptRoot 'Run-Pair.ps1') -Packet $packet -ReviewedPacketPins $sha -VerifyOnly -TwoLot:$TwoLot -SpectatorReceipt:$SpectatorReceipt -SpectatorStartup:$SpectatorStartup|Write-Host
 [pscustomobject]@{packet=$packet;pinsSha=$sha;mounted=$false;launched=$false}|ConvertTo-Json -Compress

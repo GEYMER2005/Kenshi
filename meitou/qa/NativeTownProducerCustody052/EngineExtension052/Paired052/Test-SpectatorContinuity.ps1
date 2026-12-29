@@ -23,3 +23,25 @@ if(@(Read-DryTwo052SpectatorFrames @($line)).Count -ne 1){throw 'Native wire fix
 Deny {Read-DryTwo052SpectatorFrames @('DRY2_SPECTATOR052 INVALID {"tick":0}') }
 Deny {Confirm-DryTwo052SpectatorContinuity $f c:0.0 0 211 $start $end}
 'Prospective native spectator receipt synthetic checks passed. No runtime or old result override.'
+
+$bootstrapFrames=@(0,30,60,90,120|ForEach-Object {
+    $q=Frame $_ -94020
+    $q|Add-Member -NotePropertyName zoneActive -NotePropertyValue ($_ -ne 0)
+    $q|Add-Member -NotePropertyName zoneLoaded -NotePropertyValue ($_ -ne 0)
+    $q|Add-Member -NotePropertyName zoneRequested -NotePropertyValue $true
+    $q|Add-Member -NotePropertyName meshPending -NotePropertyValue ($_ -eq 0)
+    $q|Add-Member -NotePropertyName navReady -NotePropertyValue ($_ -ne 0)
+    $q.floorAttested=$_ -ne 0
+    $q
+})
+function Bootstrap($rows){Confirm-DryTwo052SpectatorContinuity -Frames $rows -ConsoleActor c:0.0 -InitialTick 0 -FinalTick 121 -InitialPosition $start -FinalPosition $start -RunnerCommandScopeVerified -AllowExactBootstrap}
+$ok=Bootstrap $bootstrapFrames
+if(!$ok.pass -or !$ok.bootstrapFloorPending -or $ok.settledTick -ne 90){throw 'Expected one tick-zero navigation bootstrap.'}
+Deny {Confirm-DryTwo052SpectatorContinuity -Frames $bootstrapFrames -ConsoleActor c:0.0 -InitialTick 0 -FinalTick 121 -InitialPosition $start -FinalPosition $start -RunnerCommandScopeVerified}
+$bootstrapFrames[1].floorAttested=$false; Deny {Bootstrap $bootstrapFrames};$bootstrapFrames[1].floorAttested=$true
+$bootstrapFrames[1].position=@(56300,972.3,-94020.5);Deny {Bootstrap $bootstrapFrames};$bootstrapFrames[1].position=$start
+$bootstrapFrames[2].floorAttested=$false;Deny {Bootstrap $bootstrapFrames};$bootstrapFrames[2].floorAttested=$true
+$bootstrapFrames[0].actor='1.0';Deny {Bootstrap $bootstrapFrames};$bootstrapFrames[0].actor='0.0'
+$bootstrapFrames[0].meshPending=$false;$bootstrapFrames[0].zoneActive=$true;$bootstrapFrames[0].zoneLoaded=$true;$bootstrapFrames[0].navReady=$true
+Deny {Bootstrap $bootstrapFrames}
+'Synthetic startup-floor allowance and strict denial cases passed; no archived reinterpretation.'
