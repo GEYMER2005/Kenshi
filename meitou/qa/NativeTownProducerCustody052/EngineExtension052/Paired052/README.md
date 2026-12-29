@@ -25,16 +25,14 @@ seed per arm, and pin a comparable horizon before evaluating each arm.
 A fixture-local actor number need not equal the number in a different
 fresh world; each arm binds it independently to the exact native volunteer.
 
-Protocol additions required by this reader: one existing
-`WORKSHOP052 OPERATOR` exact binding, one `DRY2_052 CONTROL` native stock
-cut at the caller-pinned horizon (disabled only), and one `DRY2_052 OUTPUT`
-with `actor,site,raw,product,countBefore,countAfter,levelBefore,levelAfter,
-outputBefore,outputAfter`. The output tick is exactly one after the selected
-strict WORK sample, and its before-count/level equals that sample. The END
-must be the same tick as OUTPUT and final paused observation one tick later.
-The current prototype expects one selected scope-bound WALK marker per lot and
-one selected adjacent WORK marker, not generic native telemetry. Its
-protocol is fail-closed until these exact rows are emitted by a live producer.
+The reviewed host emits one existing `WORKSHOP052 OPERATOR` exact binding,
+one disabled native `MINED` + `CONTROL` at the matched horizon, and active
+serial lot certificates with one latched `WALK` each. Periodic `WORK`
+samples are allowed, with the final exact same-volunteer `WORK` at the
+same native tick as `OUTPUT`. The output event's independently tracked
+`beforeTick` must be exactly one tick earlier. The terminal must be the same
+tick as OUTPUT and final paused observation one tick later. This does not
+replace the independent clean-quit/no-save confirmation.
 `Test-TwoLotEvidence.ps1` exercises synthetic positives and strict denials;
 it cannot establish game acceptance or mod readiness.
 
@@ -64,7 +62,7 @@ separately approved launch uses `-LaunchApproved` instead of `-VerifyOnly`.
 
 The same pinned payload is mounted in both separately owned sequential arms.
 They use `LEB052_DRY_MODE=control-two|active-two` and the sealed absolute
-`LEB052_DRY2_CONTROL_HORIZON` startup value; the host must emit the existing
+`LEB052_DRY_TWO_HORIZON` startup value; the host must emit the existing
 described DRY2 marks. A host without exact ARMED never reaches stepping, and
 missing or conflicting terminal markers cannot succeed. Control must cover
 active's complete native horizon. The underlying mutex, staging verification,

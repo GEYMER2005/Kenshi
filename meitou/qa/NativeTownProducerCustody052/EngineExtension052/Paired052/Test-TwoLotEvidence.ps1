@@ -19,8 +19,9 @@ for($lot=1;$lot -le 2;$lot++){
 $recipe=@{actor=$actor;site=$d;raw=$r;product=$product}
 $chain+=Mark 'DRY2_052 ACCUMULATED' @{Tick=23;actor=$actor;units=2;targetCount=2;targetLevel=0;output=0}
 $chain+=Mark 'DRY2_052 WORK' ($recipe+@{Tick=30;nativeRow='OperateMachinery';operators=1;count=0;level=.01;progress=.99;output=0})
-$chain+=Mark 'DRY2_052 OUTPUT' ($recipe+@{Tick=31;countBefore=0;countAfter=0;levelBefore=.01;levelAfter=.002;outputBefore=0;outputAfter=1})
-$chain+=Mark 'DRY2_052 END' @{Tick=31;pass=$true;outcome='refinery-output';save=$false;npcOrders=0;delivered=2;output=1;residual=.002}
+$chain+=Mark 'DRY2_052 WORK' ($recipe+@{Tick=31;nativeRow='OperateMachinery';operators=1;count=0;level=.002;progress=0;output=1})
+$chain+=Mark 'DRY2_052 OUTPUT' ($recipe+@{Tick=31;beforeTick=30;countBefore=0;countAfter=0;levelBefore=.01;levelAfter=.002;outputBefore=0;outputAfter=1})
+$chain+=Mark 'DRY2_052 END' @{Tick=31;pass=$true;outcome='native-refinery-output';save=$false;npcOrders=0;delivered=2;output=1;residual=.002}
 $pass=Confirm-DryTwo052Evidence $chain active-two 32 -CleanExit -NoSaves
 if(!$pass.pass){throw 'Expected synthetic positive.'}
 function Deny([scriptblock]$probe){try{&$probe|Out-Null}catch{return};throw 'Unexpected invalid acceptance.'}
@@ -31,7 +32,7 @@ Deny {Confirm-DryTwo052Evidence ($chain -replace 'lot-2','lot-1') active-two 32 
 Deny {Confirm-DryTwo052Evidence ($chain -notmatch 'DRY2_052 OUTPUT') active-two 32 -CleanExit -NoSaves}
 Deny {Confirm-DryTwo052Evidence ($chain -replace '0.002','0.003') active-two 32 -CleanExit -NoSaves}
 $armed.mode='control-two'
-$control=@(Mark 'DRY2_052 ARMED' $armed;$op;Mark 'DRY2_052 CONTROL' @{Tick=36;actor=$actor;source=$s;target=$d;raw=$r;product=$product;quarryStock=2;targetCount=0;targetLevel=0;output=0;npcOrders=0})
+$control=@(Mark 'DRY2_052 ARMED' $armed;$op;Mark 'DRY2_052 MINED' @{Tick=10;actor=$actor;lot=1;source=$s;target=$d;raw=$r;stockBefore=0;stockAfter=1;targetCount=0};Mark 'DRY2_052 CONTROL' @{Tick=36;actor=$actor;source=$s;target=$d;raw=$r;product=$product;quarryStock=2;targetCount=0;targetLevel=0;output=0;npcOrders=0})
 $pass=Confirm-DryTwo052Evidence $control control-two 37 -CleanExit -NoSaves -ControlHorizonTick 36
 if(!$pass.pass){throw 'Expected control.'}
 Deny {Confirm-DryTwo052Evidence $control control-two 37 -CleanExit -NoSaves -ControlHorizonTick 35}

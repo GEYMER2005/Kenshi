@@ -129,7 +129,7 @@ function Start-Arm($arm){
     Assert-LEB052DLabIdle $lease
     if(@(Listen).Count){throw "D-only port $port already used."}
     $env:KENSHI_PATH=$arm.Game;$env:MEITOU_DATA_DIR=$arm.Profile;$env:MEITOU_LOG_NAME='dry-workshop-paired052.log'
-    if($TwoLot){$env:LEB052_DRY2_CONTROL_HORIZON=[string]$pin.controlHorizonTick}
+    if($TwoLot){$env:LEB052_DRY_TWO_HORIZON=[string]$pin.controlHorizonTick}
     $env:LEB052_DRY_MODE=$arm.Mode;$env:LEB052_DRY_WORKSHOP='OBSERVE-PAIRED-DRY-CARRY'
     $script:log=Join-Path $arm.Run 'stdout.txt';$err=Join-Path $arm.Run 'stderr.txt'
     $childQuit=if($TwoLot){'2100'}else{'1800'}
@@ -239,7 +239,7 @@ function Run-Arm([string]$mode){
     }
 }
 $lease=$null;$script:owned=$null
-$keys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_DRY_MODE','LEB052_DRY_WORKSHOP','LEB052_DRY2_CONTROL_HORIZON'
+$keys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_DRY_MODE','LEB052_DRY_WORKSHOP','LEB052_DRY_TWO_HORIZON'
 $prev=@{};foreach($k in $keys){$prev[$k]=[Environment]::GetEnvironmentVariable($k)}
 try{
     $lease=Enter-LEB052DLabSlot $lab

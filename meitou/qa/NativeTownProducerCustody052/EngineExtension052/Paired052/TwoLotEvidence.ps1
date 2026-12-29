@@ -56,7 +56,9 @@ function Confirm-DryTwo052Evidence {
     function Identity($d){Exact $d actor $actor;Exact $d source $source;Exact $d target $target;Exact $d raw $raw}
     function Recipe($d){Exact $d actor $actor;Exact $d site $target;Exact $d raw $raw;Exact $d product $product}
     if($Arm -ceq 'control-two'){
-        if($ControlHorizonTick -le $n.Tick -or $rows.Count -ne 2){throw 'Disabled arm missing caller-pinned matched horizon or emitted actions.'}
+        if($ControlHorizonTick -le $n.Tick -or ($rows.Kind -join ',') -cne 'ARMED,MINED,CONTROL'){throw 'Disabled arm missing caller-pinned matched horizon or emitted actions.'}
+        $m=One MINED 1;Identity $m;Exact $m stockBefore 0;Exact $m stockAfter 1;Exact $m targetCount 0
+        if($m.Tick -le $n.Tick -or $m.Tick -ge $ControlHorizonTick){throw 'No independent disabled-arm native quarry edge.'}
         $c=One CONTROL;Identity $c;Exact $c product $product;Exact $c Tick $ControlHorizonTick
         if($NativeFinalTick -ne ($c.Tick+1)){throw 'Control must stop at its complete witnessed boundary.'}
         Exact $c targetCount 0;Exact $c output 0;Exact $c npcOrders 0
@@ -64,15 +66,29 @@ function Confirm-DryTwo052Evidence {
         return [pscustomobject]@{arm=$Arm;pass=$true;actor=$actor;finalTick=$NativeFinalTick;horizon=$ControlHorizonTick;delivered=0;output=0}
     }
     $kinds=@('ARMED','MINED','PICKUP','WALK','PUT','MINED','PICKUP','WALK','PUT','ACCUMULATED','WORK','OUTPUT','END')
-    if(($rows.Kind -join ',') -cne ($kinds -join ',')){throw 'Missing/duplicate/unknown/reordered two-lot boundary.'}
+    $sequence=[Collections.Generic.List[string]]::new()
+    $previousKind=''
+    foreach($row in $rows){
+        if($row.Kind -cne $previousKind -or $row.Kind -cnotin @('WORK')){$sequence.Add($row.Kind)}
+        $previousKind=$row.Kind
+    }
+    if(($sequence -join ',') -cne ($kinds -join ',')){throw 'Missing/duplicate/unknown/reordered two-lot boundary.'}
     $previous=$n.Tick;$version=-1L
     for($lot=1;$lot -le 2;$lot++){
-        $m=One MINED $lot;$p=One PICKUP $lot;$w=One WALK $lot;$u=One PUT $lot
+        $m=One MINED $lot;$p=One PICKUP $lot;$u=One PUT $lot
         foreach($d in @($m,$p,$u)){Identity $d}
         Exact $m stockBefore 0;Exact $m stockAfter 1;Exact $m targetCount ($lot-1)
-        Exact $w actor $actor;Exact $w holdingGoal $true;$null=Num $w walkFrames 2 100000
-        if(!($previous -lt $m.Tick -and $m.Tick -lt $p.Tick -and $p.Tick -lt $w.Tick -and $w.Tick -lt $u.Tick)){
+        $walk=@($rows|Where-Object {$_.Kind -ceq 'WALK' -and $_.D.lot -eq $lot})
+        if($walk.Count -ne 1 -or !($previous -lt $m.Tick -and $m.Tick -lt $p.Tick -and $p.Tick -lt $u.Tick)){
             throw 'Lost independent mine/carry/destination chronology.'
+        }
+        $lastWalk=$p.Tick
+        foreach($row in $walk){
+            $w=$row.D
+            Exact $w lot $lot;Exact $w actor $actor;Exact $w holdingGoal $true
+            $null=Num $w walkFrames 2 100000
+            if($w.Tick -le $lastWalk -or $w.Tick -ge $u.Tick){throw 'Duplicate or non-custody walk witness.'}
+            $lastWalk=$w.Tick
         }
         foreach($action in @($p,$u)){
             Exact $action token "lot-$lot";Exact $action.before Tick $action.Tick;Exact $action.after Tick $action.Tick
@@ -88,22 +104,35 @@ function Confirm-DryTwo052Evidence {
         Exact $u.before Target ($lot-1);Exact $u.after Target $lot
         $previous=$u.Tick
     }
-    $acc=One ACCUMULATED;$work=One WORK;$out=One OUTPUT;$end=One END
+    $acc=One ACCUMULATED;$out=One OUTPUT;$end=One END
     Exact $acc actor $actor;Exact $acc units 2;Exact $acc targetCount 2
     $null=Num $acc targetLevel 0 0;Exact $acc output 0
-    Recipe $work;Exact $work nativeRow OperateMachinery;Exact $work operators 1;Exact $work output 0
-    $workCount=Num $work count 0 2;$workLevel=Num $work level 0 1
-    $null=Num $work progress 0 1
-    if($work.count -isnot [long] -or $workCount+$workLevel -gt 2){throw 'Refinery raw mass outside proof window.'}
+    $works=@($rows|Where-Object Kind -CEQ WORK)
+    if($works.Count -lt 2){throw 'No distinct native refinery work and completion samples.'}
+    $lastWork=$acc.Tick
+    for($i=0;$i -lt $works.Count;$i++){
+        $work=$works[$i].D
+        Recipe $work;Exact $work nativeRow OperateMachinery;Exact $work operators 1
+        $c=Num $work count 0 2;$l=Num $work level 0 1;$null=Num $work progress 0 1
+        if($work.count -isnot [long] -or $c+$l -gt 2 -or $work.Tick -le $lastWork){throw 'Refinery raw mass or work chronology invalid.'}
+        if($i -lt $works.Count-1){Exact $work output 0}else{Exact $work output 1}
+        $lastWork=$work.Tick
+    }
     Recipe $out;Exact $out outputBefore 0;Exact $out outputAfter 1
-    Exact $out countBefore $work.count
-    if((Num $out levelBefore 0 1) -ne $workLevel){throw 'Output cut does not use exact preceding work sample.'}
-    Exact $out countAfter 0;$residual=Num $out levelAfter 0 .0025
+    Exact $out beforeTick ($out.Tick-1)
+    if($out.beforeTick -lt $works[-2].D.Tick -or $out.Tick -ne $work.Tick){throw 'Nonadjacent or wrong native output cut.'}
+    $rawCount=Num $out countBefore 0 2;$rawLevel=Num $out levelBefore 0 1
+    if($out.countBefore -isnot [long] -or $rawCount+$rawLevel -le 0 -or $rawCount+$rawLevel -gt 2){
+        throw 'Adjacent input-before cut lacks native raw material.'
+    }
+    Exact $out countAfter 0;Exact $work count 0
+    $residual=Num $out levelAfter 0 .0025
+    if((Num $work level 0 .0025) -ne $residual){throw 'Output and native final work disagree.'}
     Exact $end pass $true;Exact $end save $false;Exact $end npcOrders 0;Exact $end delivered 2;Exact $end output 1
     if((Num $end residual 0 .0025) -ne $residual){throw 'Terminal residual disagrees with native output cut.'}
-    if($previous -gt $acc.Tick -or $acc.Tick -ge $work.Tick -or $out.Tick -ne ($work.Tick+1) -or
+    if($previous -gt $acc.Tick -or $acc.Tick -ge $works[0].D.Tick -or
        $end.Tick -ne $out.Tick -or $NativeFinalTick -ne ($end.Tick+1) -or
-       $end.outcome -isnot [string] -or $end.outcome -cnotmatch '\A[a-z0-9-]{1,100}\z'){
+       $end.outcome -cne 'native-refinery-output'){
         throw 'Missing adjacent native output and no-next-tick boundaries.'
     }
     [pscustomobject]@{arm=$Arm;pass=$true;actor=$actor;finalTick=$NativeFinalTick;delivered=2;output=1;residual=$residual}
