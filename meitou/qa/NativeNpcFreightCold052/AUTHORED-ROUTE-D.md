@@ -65,3 +65,11 @@ the zone boundary has yet been independently witnessed.
    zone inactive/unmeshed, exact grid ambiguous, door unopened, no full NPC
    route, or unsupported access. The old runtime carrier idle result and
    Annex prior native player arrival remain independent facts.
+
+Live combined D 040829286-annex: both packages passed the native load gate and
+the archive and clone stayed byte-identical after a clean exit. The exact
+carrier never resolved in this combined load (first=-1, live samples=0).
+No verified door/contact or path gate was reached; do not infer a blocked
+door or missing FCS shell from this. Same archive bound at t1140 in the
+observer-only 040008149 run. Investigate the combined native load/identity
+difference before another runtime attempt. RESULT.json SHA-256 EAD3BEB7D7579829DF6C7DAB0ECDA88B011C1BC697F4415CFD88202E060F84EE.
