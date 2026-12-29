@@ -1,8 +1,9 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Package,[switch]$VerifyOnly,[switch]$LaunchApproved,[switch]$EntranceDiagnostic,
+param([Parameter(Mandatory)][string]$Package,[switch]$VerifyOnly,[switch]$LaunchApproved,[switch]$EntranceDiagnostic,[switch]$RegisterEmptyGridOnly,
       [ValidateRange(35000,49000)][int]$Port=38466,[ValidateRange(3,18)][int]$WallMinutes=12)
 $ErrorActionPreference='Stop'
 if($VerifyOnly -eq $LaunchApproved){throw 'Choose exactly one of VerifyOnly or LaunchApproved.'}
+if($RegisterEmptyGridOnly -and $EntranceDiagnostic){throw 'Registration and passive diagnostic are separate modes.'}
 $lab='D:\Kenshi-LEB-Test';$sourceGame=Join-Path $lab 'game';$sourceClient=Join-Path $lab 'client\0.52.0'
 $fixture='LEBDryWarehouse052QA';$mod='LEBDryWarehouseObserve052QA'
 $baseline='3F9F2A8A737EC02F7EE706B91A36BFBA5D0F008D1474F09755DFBCF1404B92E4'
@@ -36,10 +37,10 @@ function Stage {
         "$fixture\leveldata\zone.44.11.zone"='9DCC3E00619429314BE2B4204CE800C96793B126E83817288E17669B26AD2180'
         "$mod\$mod.mod"='F913572728652C78FAF181A9B7805A1AC93F8D2CD49A11F9E1063B287D1C86DF'
         "$mod\meitou.json"='480E716D3C31C15F369DDE95EB16B628C3C13C371C39890DE4BA98952465DDA6'
-        "$mod\LebDryWarehouseObserve052.dll"=$(if($EntranceDiagnostic){'3C8D2B9F50219FB0EB3651A4F9C59EE5DF82501B80433FB998E7E8FBEE9E9DAD'}else{'10E7BE1277B9B0487C9453E8477C101889F33637A39114A6150D22C9EB5C8FDD'})
+        "$mod\LebDryWarehouseObserve052.dll"=$(if($RegisterEmptyGridOnly){'964F3A19687BAA07A571825153A1184E2C4F5D2DC583176975939BD6454E187B'}elseif($EntranceDiagnostic){'3C8D2B9F50219FB0EB3651A4F9C59EE5DF82501B80433FB998E7E8FBEE9E9DAD'}else{'10E7BE1277B9B0487C9453E8477C101889F33637A39114A6150D22C9EB5C8FDD'})
     }
     foreach($key in $pins.Keys){Hash (Confined (Join-Path $pkg $key)) $pins[$key]}
-    Hash (Confined (Join-Path $pkg "OBSERVER-PINS.json")) $(if($EntranceDiagnostic){"1A694CE7E9170838E122456ED7AC14FE2947234FBF6C99C635C5788A982D859C"}else{"D5A4982893BF9D28F12B4DBBCC9471FA5D0AC8909C614A74A03D9B419B893B4E"})
+    Hash (Confined (Join-Path $pkg "OBSERVER-PINS.json")) $(if($RegisterEmptyGridOnly){"2F1EC047C15F1034E1063F15D7E50DD776290B4A3A928490A57FFBFB3758A84A"}elseif($EntranceDiagnostic){"1A694CE7E9170838E122456ED7AC14FE2947234FBF6C99C635C5788A982D859C"}else{"D5A4982893BF9D28F12B4DBBCC9471FA5D0AC8909C614A74A03D9B419B893B4E"})
     $fp=Get-Content -LiteralPath (Confined (Join-Path $lab 'checkpoint\test-file-fingerprints.json')) -Raw|ConvertFrom-Json
     $null=Confined $sourceGame;$null=Confined $sourceClient
     Hash (Confined (Join-Path $sourceGame 'data\gamedata.base')) $fp.steamGameData
@@ -47,7 +48,7 @@ function Stage {
     Hash (Confined (Join-Path $sourceClient 'MeitouClient.exe')) $fp.testClient
     Hash (Confined (Join-Path $sourceClient 'Meitou.Simulation.dll')) $baseline
     if($VerifyOnly){return [pscustomobject]@{Verified=$pkg;NoProcess=$true}}
-    $run=Join-Path $lab ('DryWarehouse052-Run-'+(Get-Date -Format yyyyMMdd-HHmmssfff))
+    $run=Join-Path $lab ($(if($RegisterEmptyGridOnly){"DryWarehouse052-Register-"}else{"DryWarehouse052-Run-"} )+(Get-Date -Format yyyyMMdd-HHmmssfff))
     if(Test-Path -LiteralPath $run){throw 'Nonvirgin D workshop observer run.'}
     $game=Join-Path $run 'game';$profile=Join-Path $run 'profile';$client=Join-Path $run 'client'
     $mods=Join-Path $game 'mods'
@@ -86,7 +87,7 @@ function Start-Stage($item){
     Assert-LEB052DLabIdle $lease
     if(@(Listen).Count){throw "D-only port $Port already used."}
     $env:KENSHI_PATH=$item.Game;$env:MEITOU_DATA_DIR=$item.Profile;$env:MEITOU_LOG_NAME='dry-warehouse-observe052.log'
-    $env:LEB052_DRY_WAREHOUSE='OBSERVE'
+    $env:LEB052_DRY_WAREHOUSE=if($RegisterEmptyGridOnly){'REGISTER-EMPTY-GRID-ONLY'}else{'OBSERVE'}
     $script:stdout=Join-Path $item.Run 'stdout.txt';$err=Join-Path $item.Run 'stderr.txt'
     $script:responses=Join-Path $item.Run 'control.jsonl'
     $arg=@('--no-gpu','--action-log','off','--control-port',"$Port",'--mods-cfg',('"{0}"' -f $item.Config),
@@ -132,7 +133,24 @@ function Test-WarehouseEvidence($arm,$grid,$geometry,$terminal,[bool]$registered
         $terminal.transfers -eq 0 -and $terminal.stockStaged -eq 0 -and $terminal.didRegister -eq $false -and
         !$registered)
 }
-function Marker([string]$name){
+function Test-RegisteredEvidence($arm,$grid,$geometry,$terminal,$absence,$registered){
+    [bool]($arm -and $arm.registerOnly -eq $true -and $grid -and $geometry -and $terminal -and $terminal.pass -eq $true -and
+       $terminal.outcome -ceq 'native-explicit-empty-town-machine-registration-only' -and
+       @($absence).Count -eq 2 -and $registered -and $absence[0].firstTick -eq $absence[0].Tick -and
+       $absence[1].firstTick -eq $absence[0].Tick -and $absence[1].Tick-$absence[0].Tick -ge 30 -and
+       @($absence|Where-Object {$_.storage -cne '44.11:18205540-LEBDryWarehouse052QA-INGAME' -or
+          $_.owner -cne '18205532-LEBDryWarehouse052QA.mod' -or $_.physicalAliases -ne 0 -or $_.machineAliases -ne 0}).Count -eq 0 -and
+       $registered.Tick -eq $absence[1].Tick -and $registered.storage -ceq $absence[1].storage -and
+       $registered.kind -ceq 'native-empty-grid-constructor-only' -and $grid.Tick-$registered.Tick -ge 15 -and
+       $grid.storage -ceq $registered.storage -and $geometry.storage -ceq $grid.storage -and
+       $grid.owner -ceq $absence[1].owner -and $grid.gridKind -ceq 'town-machine' -and
+       !$grid.fixtureAlias -and $grid.machineAlias -ceq ("townwork:"+$grid.storage) -and
+       $grid.Width -eq 6 -and $grid.Height -eq 3 -and $grid.units -eq 0 -and $grid.serializedUnits -eq 0 -and
+       $grid.didRegister -eq $true -and $grid.quarry -eq 0 -and $grid.refinery -eq 0 -and $grid.raw -eq 0 -and
+       $geometry.exterior -eq $true -and $geometry.prospectiveContact -eq $true -and $geometry.routeProved -eq $false -and
+       $grid.Tick -eq $geometry.Tick -and $geometry.Tick -eq $terminal.Tick -and $terminal.ordersIssued -eq 0 -and
+       $terminal.transfers -eq 0 -and $terminal.stockStaged -eq 0 -and $terminal.didRegister -eq $true)
+}function Marker([string]$name){
     $hits=@(Select-String -LiteralPath $script:stdout -Pattern ("WAREHOUSE052 "+$name+" "))
     if($hits.Count -ne 1){return $null}
     $json=$hits[0].Line.Substring($hits[0].Line.IndexOf("WAREHOUSE052 "+$name+" ")+("WAREHOUSE052 "+$name+" ").Length)
@@ -157,13 +175,18 @@ function Marker([string]$name){
         $last=[long]$step.tick
     }
     $arm=Marker 'ARMED';$grid=Marker 'GRID';$geometry=Marker 'GEOMETRY';$terminal=Marker 'END'
-    $pass=Test-WarehouseEvidence $arm $grid $geometry $terminal ([bool](Match 'WAREHOUSE052 REGISTER '))
+    $registered=Marker 'REGISTER'
+    $absence=@(Select-String -LiteralPath $script:stdout -Pattern 'WAREHOUSE052 ABSENCE ' | ForEach-Object {
+        $_.Line.Substring($_.Line.IndexOf('WAREHOUSE052 ABSENCE ')+('WAREHOUSE052 ABSENCE ').Length)|ConvertFrom-Json
+    })
+    $pass=if($RegisterEmptyGridOnly){Test-RegisteredEvidence $arm $grid $geometry $terminal $absence $registered}
+        else{Test-WarehouseEvidence $arm $grid $geometry $terminal ([bool](Match 'WAREHOUSE052 REGISTER '))}
     $null=Ask 'quit'
     if(!$script:owned.WaitForExit(60000)){throw 'Owned isolated child did not quit after 60s.'}
     if($script:owned.ExitCode -ne 0){throw "Owned isolated child exit code $($script:owned.ExitCode)."}
     $save=Join-Path $stage.Profile 'save'
     if((Test-Path -LiteralPath $save) -and @(Get-ChildItem -LiteralPath $save -Force).Count){throw 'Unexpected native saves.'}
-    @{mode='native-warehouse-empty-observe-only';pass=[bool]$pass;lastTick=$last;arm=$arm;grid=$grid;geometry=$geometry;terminal=$terminal;
+    @{mode=if($RegisterEmptyGridOnly){'native-empty-town-machine-registration-only'}else{'native-warehouse-empty-observe-only'};pass=[bool]$pass;lastTick=$last;arm=$arm;grid=$grid;geometry=$geometry;terminal=$terminal;absence=$absence;registration=$registered;
         entrance=@(Select-String -LiteralPath $script:stdout -Pattern "WAREHOUSE052 ENTRANCE " | ForEach-Object { $_.Line });engineOverlay=$false;transfersIssued=0;npcOrdersIssued=0;saves=0}|ConvertTo-Json -Depth 8|
         Set-Content -LiteralPath (Join-Path $stage.Run 'WAREHOUSE-OBSERVATION.json') -Encoding utf8NoBOM
     "WAREHOUSE OBSERVATION ONLY: $($stage.Run) | Native authoritative empty fixture admission proof=$([bool]$pass)"}finally{

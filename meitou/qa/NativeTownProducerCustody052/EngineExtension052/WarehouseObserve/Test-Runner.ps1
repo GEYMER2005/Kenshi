@@ -20,6 +20,21 @@ $grid.gridKind='container-fixture';$grid.serializedUnits=1
 if(Test-WarehouseEvidence $arm $grid $geo $end $false){throw 'Nonempty serialized grid accepted.'}
 $grid.serializedUnits=0;$geo.Tick=16
 if(Test-WarehouseEvidence $arm $grid $geo $end $false){throw 'Unjoined timestamp accepted.'}
+$registerFn=$ast.Find({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Test-RegisteredEvidence'},$true)
+. ([scriptblock]::Create($registerFn.Extent.Text))
+$arm.registerOnly=$true;$grid.gridKind='town-machine';$grid.fixtureAlias=$null;$grid|Add-Member -NotePropertyName machineAlias -NotePropertyValue ("townwork:"+$grid.storage)
+$grid.didRegister=$true;$grid.Tick=60;$geo.Tick=60;$end.Tick=60;$end.didRegister=$true
+$end|Add-Member -NotePropertyName outcome -NotePropertyValue 'native-explicit-empty-town-machine-registration-only'
+$absence=@([pscustomobject]@{Tick=15;firstTick=15;storage=$grid.storage;owner=$grid.owner;physicalAliases=0;machineAliases=0},
+    [pscustomobject]@{Tick=45;firstTick=15;storage=$grid.storage;owner=$grid.owner;physicalAliases=0;machineAliases=0})
+$registration=[pscustomobject]@{Tick=45;storage=$grid.storage;kind='native-empty-grid-constructor-only'}
+if(!(Test-RegisteredEvidence $arm $grid $geo $end $absence $registration)){throw 'Valid explicit registration evidence rejected.'}
+$absence[1].physicalAliases=1
+if(Test-RegisteredEvidence $arm $grid $geo $end $absence $registration){throw 'Registration accepted with physical alias.'}
+$absence[1].physicalAliases=0;$grid.fixtureAlias='late-alias'
+if(Test-RegisteredEvidence $arm $grid $geo $end $absence $registration){throw 'Registration accepted with later physical alias.'}
+$grid.fixtureAlias=$null;$grid.Tick=59;$geo.Tick=59;$end.Tick=59
+if(Test-RegisteredEvidence $arm $grid $geo $end $absence $registration){throw 'Registration accepted before repeated alias check.'}
 & $runner -Package $Package -VerifyOnly
 if($LASTEXITCODE){throw 'VerifyOnly failed.'}
 'PASS pure observation checks, exact package seals and parser; no child/lease/mount.'

@@ -101,10 +101,11 @@ public sealed class Observer:IMod
            !Path.IsPathFullyQualified(rawProfile)||!Path.IsPathFullyQualified(rawGame))return;
         try
         {
+            bool register=Environment.GetEnvironmentVariable("LEB052_DRY_WAREHOUSE")=="REGISTER-EMPTY-GRID-ONLY";
             var profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawProfile));
             var game=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawGame));
             if(Path.GetDirectoryName(profile) is not {} run||!string.Equals(Path.GetDirectoryName(run),Lab,PathCompare)||
-               !Regex.IsMatch(Path.GetFileName(run),@"^DryWarehouse052-Run-[0-9]{8}-[0-9]{9}$")||
+               !Regex.IsMatch(Path.GetFileName(run),register?@"^DryWarehouse052-Register-[0-9]{8}-[0-9]{9}$":@"^DryWarehouse052-Run-[0-9]{8}-[0-9]{9}$")||
                !string.Equals(profile,Path.Combine(run,"profile"),PathCompare)||
                !string.Equals(game,Path.Combine(run,"game"),PathCompare)||
                !string.Equals(Path.GetFullPath(ctx.Folder),Path.Combine(game,"mods",Mod),PathCompare)||
@@ -121,7 +122,6 @@ public sealed class Observer:IMod
             if(args.Count(x=>x=="--new-game")!=1||newAt<0||newAt+1>=args.Length||args[newAt+1]!="LEB QA Dry Warehouse Scout"||
                args.Contains("--load")||args.Contains("--server")||!args.Contains("--no-gpu")||
                Directory.Exists(Path.Combine(profile,"save"))&&Directory.EnumerateFileSystemEntries(Path.Combine(profile,"save")).Any())return;
-            bool register=Environment.GetEnvironmentVariable("LEB052_DRY_WAREHOUSE")=="REGISTER-EMPTY-GRID-ONLY";
             ctx.AddSystem("leb-dry-warehouse-052-observe-only",_=>new Watch(ctx.Log,register),SystemAnchor.End);
         }
         catch(Exception ex) when(ex is IOException or ArgumentException or UnauthorizedAccessException)
@@ -141,12 +141,26 @@ public sealed class Observer:IMod
             markers.Any(x=>x.Contains("\"population\":false",StringComparison.Ordinal))&&
             markers.All(x=>!x.StartsWith("WAREHOUSE052 REGISTER ",StringComparison.Ordinal))&&w.Machines.Version==0;
     }
+    public sealed class NativeAbsenceWindow
+    {
+        public long First{get;private set;}=-1;
+        long last=-1;
+        public bool Sample(long tick)
+        {
+            if(last<0||tick!=last+1)First=tick;
+            last=tick;
+            return tick-First>=30;
+        }
+    }
     sealed class Watch(Action<string> log,bool register):ITickSystem,IWorldReady
     {
         bool enabled,done,didRegister;
         long start,nextGate;
         string? lastGate;
         int gateNotes;
+        readonly NativeAbsenceWindow absence=new();
+        long registeredAt=-1;
+        Machine? registeredMachine;
         void Note(string code,object v)=>log("WAREHOUSE052 "+code+" "+JsonSerializer.Serialize(v));
         void End(World w,string outcome,bool pass=false){done=true;Note("END",new{w.Tick,outcome,pass,ordersIssued=0,transfers=0,stockStaged=0,didRegister});}
         public void Ready(World w,bool fromSave)
@@ -180,6 +194,12 @@ public sealed class Observer:IMod
             var mine=ProductionSystem.TownWorkOf(w,source);var mill=ProductionSystem.TownWorkOf(w,target);
             if(mine is not {Site:"townwork:"+Donor,Data.Id:"2073-gamedata.base",Output:{Recipe.Item:"1515-gamedata.base",Count:0}}||
                mill is not {Site:"townwork:"+Target,Data.Id:"1863-gamedata.base",Inputs:[{Count:0,Level:0,StrayCount:0,Rate:2}],Output:{Recipe.Item:"580-gamedata.base",Count:0},Operators:0})return;
+            if(w.Squads.All.Where(s=>s.TemplateId==Squad&&s.Town==site.Index&&s.Faction==owner&&s.Shop is null&&s.Ai?.Contract is null)
+                   .Take(2).ToArray() is not [var team]||team.Members.Take(2).ToArray() is not [var actor]||
+               !w.Characters.TryResolveNext(actor,out var slot)||w.Characters.Cold(slot) is not
+               {IsPlayer:false,RecordId:Actor,Age:>=.9f,SlaveState:0,SlaveOwner:<0,IsImprisoned:false,InCombat:false,Fleeing:false,
+                   Medical:{Dead:false,Incapacitated:false}} c||
+               c.NpcClass.ToString()!="Civilian"||c.Faction!=owner||c.SquadId!=team.Id||c.OrderQueue.Count!=0)return;
             var aliases=w.Fixtures.All.Where(x=>(x.Id==Store||x.Building==Store)&&x.Contents is not null).Take(2).ToArray();
             if(aliases.Length>1){End(w,"ambiguous-native-container-aliases");return;}
             var fixture=aliases.SingleOrDefault();
@@ -189,11 +209,28 @@ public sealed class Observer:IMod
             var m=ProductionSystem.TownWorkOf(w,storage);
             // Stock native storage is usually a container fixture, not a town machine. Never
             // materialize a second independent grid when an actual authoritative fixture exists.
-            if(m is null&&fixture is null&&register&&!didRegister)
+            var physicalAliases=w.Fixtures.All.Where(x=>x.Id==Store||x.Building==Store||
+                x.RecordId==storage.BuildingId&&Vector3.Distance(x.Position,storage.Position)<=4).Take(2).ToArray();
+            if(register)
             {
-                didRegister=true;
-                m=production.TownWork(w,storage,owner);
-                Note("REGISTER",new{w.Tick,storage=Store,kind="native-empty-grid-constructor-only"});
+                if(physicalAliases.Length!=0){End(w,"registration-physical-alias-present");return;}
+                if(!didRegister)
+                {
+                    if(m is not null||w.Machines.All.Any(x=>x.Site=="townwork:"+Store||x.Data.Id==storage.BuildingId&&Vector3.Distance(x.Position,storage.Position)<=4))
+                    {End(w,"registration-machine-already-present");return;}
+                    bool ready=absence.Sample(w.Tick);
+                    if(absence.First==w.Tick||ready)
+                        Note("ABSENCE",new{w.Tick,storage=Store,owner=Owner,physicalAliases=0,machineAliases=0,firstTick=absence.First});
+                    if(!ready)return;
+                    didRegister=true;registeredAt=w.Tick;
+                    m=registeredMachine=production.TownWork(w,storage,owner);
+                    Note("REGISTER",new{w.Tick,storage=Store,kind="native-empty-grid-constructor-only"});
+                    if(m is null||!ReferenceEquals(ProductionSystem.TownWorkOf(w,storage),m)||
+                       w.Fixtures.All.Any(x=>x.Id==Store||x.Building==Store||
+                           x.RecordId==storage.BuildingId&&Vector3.Distance(x.Position,storage.Position)<=4))
+                    {End(w,"registration-native-alias-created-or-absent");return;}
+                }
+                else if(!ReferenceEquals(m,registeredMachine)){End(w,"registration-native-machine-replaced");return;}
             }
             if(m is not null&&(m.Site!="townwork:"+Store||m.Data.Id!="2940-gamedata.base"||m.Output is not null||
                 m.Inputs.Length!=0||m.Operators!=0||m.Storage is null||production.OwnTownMachineOf(w,Store,owner)!=m.Site||
@@ -211,12 +248,8 @@ public sealed class Observer:IMod
                 if(ContainerSave.Write(grid) is not null){End(w,"native-container-serialized-grid-not-empty");return;}
             }
             else if(Serialized!.Invoke(null,[grid]) is not IEnumerable items||items.Cast<object>().Any())
-            {End(w,"native-machine-serialized-grid-not-empty");return;}            if(w.Squads.All.Where(s=>s.TemplateId==Squad&&s.Town==site.Index&&s.Faction==owner&&s.Shop is null&&s.Ai?.Contract is null)
-                   .Take(2).ToArray() is not [var team]||team.Members.Take(2).ToArray() is not [var actor]||
-               !w.Characters.TryResolveNext(actor,out var slot)||w.Characters.Cold(slot) is not
-               {IsPlayer:false,RecordId:Actor,Age:>=.9f,SlaveState:0,SlaveOwner:<0,IsImprisoned:false,InCombat:false,Fleeing:false,
-                   Medical:{Dead:false,Incapacitated:false}} c||
-               c.NpcClass.ToString()!="Civilian"||c.Faction!=owner||c.SquadId!=team.Id||c.OrderQueue.Count!=0)return;
+            {End(w,"native-machine-serialized-grid-not-empty");return;}
+            if(register&&w.Tick-registeredAt<15)return;
             var origin=w.Characters.Next[slot];
             if(Marker!.Invoke(ai,[w,storage,origin.Position]) is not Vector3 marker||!Finite(marker))return;
             var floor=w.Walkability.FloorNear(marker.X,marker.Z,marker.Y,8);
@@ -236,7 +269,7 @@ public sealed class Observer:IMod
                 Contact!.Invoke(ai,[w,origin,storage]) is true;
             Note("GEOMETRY",new{w.Tick,actor=actor.ToString(),storage=Store,origin=Point(origin.Position),marker=Point(marker),floor=Point(floor),exterior,
                 prospectiveContact=prospective,actualContact,routeProved=false});
-            End(w,exterior&&prospective?"native-empty-grid-and-prospective-contact-only":"native-warehouse-contact-refused",exterior&&prospective);
+            End(w,exterior&&prospective?(register?"native-explicit-empty-town-machine-registration-only":"native-empty-grid-and-prospective-contact-only"):"native-warehouse-contact-refused",exterior&&prospective);
         }
         private void Entrance(World w)
         {
