@@ -427,7 +427,8 @@ public sealed partial class ProductionSystem
                w.Characters.Cold(slot) is not {IsPlayer:false,RecordId:DryQaWorker,Age:>=.9f,SlaveState:0,SlaveOwner:<0,
                    IsImprisoned:false,InCombat:false,Fleeing:false,Inventory:{} inv,Medical:{Dead:false,Incapacitated:false}} c||
                c.NpcClass.ToString()!="Civilian"||c.Faction!=owner||c.SquadId!=team.Id||c.OrderQueue.Count!=0||
-               c.Guarding||!c.Carrying.IsNone||!c.CarriedBy.IsNone)return false;
+               c.Guarding||!c.Carrying.IsNone||!c.CarriedBy.IsNone||
+               DryQaWarehouseFixture&&!DryQaCarryHost.WarehouseRole(w,who,c,false))return false;
             cohort=(who,slot,c,inv);donor=a;target=b;mine=src;mill=dst;return true;
         }
     }

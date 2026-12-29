@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Dotnet)
+param([Parameter(Mandatory)][string]$Dotnet,[switch]$WarehouseSibling)
 $ErrorActionPreference='Stop'
 $lab='D:\Kenshi-LEB-Test'
 $offline=Join-Path $lab 'FoodSaveRead052\MeitouClient-0.52.0'
@@ -47,7 +47,7 @@ try {
     try {
         & $Dotnet build .\DryEngineAssembly.csproj -c Release "-p:SdkDir=$sdk" '-p:DryEnable=false' -m:1
         if($LASTEXITCODE){throw 'Default-compiled Simulation failed.'}
-        & $Dotnet run --project .\DryEngineTests -c Release "-p:SdkDir=$sdk"
+        & $Dotnet run --project .\DryEngineTests -c Release "-p:SdkDir=$sdk" "-p:WarehouseEnable=$($WarehouseSibling.IsPresent.ToString().ToLowerInvariant())"
         if($LASTEXITCODE){throw 'Opt-in native transfer tests failed.'}
     } finally {Pop-Location}
 } finally {

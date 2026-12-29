@@ -10,15 +10,32 @@ namespace Meitou.Simulation.Production;
 public sealed partial class ProductionSystem
 {
     // Private-D research only. No package, loader hook, player command or world registration.
+#if MEITOU_DRY_WAREHOUSE_QA
+    internal const bool DryQaWarehouseFixture = true;
+    internal const string DryQaTown = "18205500-LEBWarehousePorter052QA-INGAME";
+    internal const string DryQaTownRecord = "18205501-LEBWarehousePorter052QA.mod";
+    internal const string DryQaOwner = "18205502-LEBWarehousePorter052QA.mod";
+    internal const string DryQaDonor = "44.11:18205503-LEBWarehousePorter052QA-INGAME";
+    internal const string DryQaTarget = "44.11:18205504-LEBWarehousePorter052QA-INGAME";
+    internal const string DryQaWorker = "18205510-LEBWarehousePorter052QA.mod";
+    internal const string DryQaSquad = "18205511-LEBWarehousePorter052QA.mod";
+    internal const string DryQaDepot = "44.11:18205514-LEBWarehousePorter052QA-INGAME";
+#else
+    internal const bool DryQaWarehouseFixture = false;
+    internal const string DryQaDepot = "";
     internal const string DryQaTown = "18205330-LEBDryWorkshop052QA-INGAME";
     internal const string DryQaTownRecord = "18205331-LEBDryWorkshop052QA.mod";
     internal const string DryQaOwner = "18205332-LEBDryWorkshop052QA.mod";
     internal const string DryQaDonor = "44.11:18205333-LEBDryWorkshop052QA-INGAME";
     internal const string DryQaTarget = "44.11:18205334-LEBDryWorkshop052QA-INGAME";
     internal const string DryQaWorker = "18205335-LEBDryWorkshop052QA.mod";
+
+
+    internal const string DryQaSquad = "18205336-LEBDryWorkshop052QA.mod";
+
+#endif
     internal const string DryQaRaw = "1515-gamedata.base";
     internal const string DryQaMaterial = "1867-gamedata.base";
-    internal const string DryQaSquad = "18205336-LEBDryWorkshop052QA.mod";
 
     internal enum DryUnitLeg { Take, Put }
     internal enum DryUnitReason { Committed, WrongPhase, Stale, NotQa, NotWorker, MissingSites, NoContact, WrongRecipe, NoRoom, WrongUnit }
@@ -52,7 +69,8 @@ public sealed partial class ProductionSystem
             actor.Faction != owner || actor.NpcClass.ToString() != "Civilian" || actor.OrderQueue.Count != 0 ||
             actor.Guarding || !actor.Carrying.IsNone || !actor.CarriedBy.IsNone ||
             world.Squads.Find(actor.SquadId) is not { Shop: null, TemplateId: DryQaSquad } squad || squad.Town != site.Index ||
-            squad.Faction != owner || squad.Ai?.Contract is not null || !squad.Members.Contains(ask.Worker))
+            squad.Faction != owner || squad.Ai?.Contract is not null || !squad.Members.Contains(ask.Worker) ||
+            DryQaWarehouseFixture&&!DryQaCarryHost.WarehouseRole(world,ask.Worker,actor,false))
             return Refuse(DryUnitReason.NotWorker);
         if (site.Buildings.Where(b => b.Key == DryQaDonor).Take(2).ToArray() is not [var donor] ||
             site.Buildings.Where(b => b.Key == DryQaTarget).Take(2).ToArray() is not [var target] ||

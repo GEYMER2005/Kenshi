@@ -1,5 +1,10 @@
 #if MEITOU_DRY_QA
 using System.Text.Json;
+using System.Numerics;
+using Meitou.Data.Fcs;
+using Meitou.Data.World;
+using Meitou.Simulation.Population;
+using Meitou.Simulation.Saving;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Simulation.Ai;
 using Meitou.Simulation.Movement;
@@ -32,6 +37,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     private (int Count,float Level,int Output) _refineryLast=(2,0,0);
     private bool Two=>_mode==Mode.ActiveTwo;
     private bool Active=>_mode is Mode.Active or Mode.ActiveTwo;
+    private readonly bool _warehouseStage;
     private bool _ready,_ended,_disposed,_fault,_controlArmed,_controlClosed;
     private readonly DryQaControlWindow _controlWindow=new();
     private readonly DryQaDiagnosticWindow _diagnostic=new();
@@ -51,8 +57,8 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
 
     // Only private offline tests and a future reviewed host within the overlay assembly can create it.
     // The test authorization bit is not exported to code mods or to vanilla console commands.
-    internal DryQaCarryHost(Mode mode=Mode.Disabled,bool physicalStageApproved=false,Action<string>? log=null,int controlTwoHorizon=0)
-    { _mode=mode; _physicalStageApproved=physicalStageApproved; _log=log; _controlTwoHorizon=controlTwoHorizon; if(Two)_planner=new(twoProof:true); }
+    internal DryQaCarryHost(Mode mode=Mode.Disabled,bool physicalStageApproved=false,Action<string>? log=null,int controlTwoHorizon=0,bool warehouseStage=false)
+    { _mode=mode; _physicalStageApproved=physicalStageApproved; _log=log; _controlTwoHorizon=controlTwoHorizon; _warehouseStage=warehouseStage; if(Two)_planner=new(twoProof:true); }
 
     internal bool WantsRegistration=>Active&&_physicalStageApproved;
     public void Register(ChooserRegistry chooser)
@@ -75,6 +81,71 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             else Note("ARMED",new{world.Tick,mode=ModeName,town=ProductionSystem.DryQaTown,owner=ProductionSystem.DryQaOwner,
                 donor=ProductionSystem.DryQaDonor,target=ProductionSystem.DryQaTarget});
         }
+    }
+
+    internal static bool WarehouseRole(World w,CharacterId actor,CharacterCold c,bool porter)
+    {
+        string name=porter?"18205505-LEBWarehousePorter052QA.mod":ProductionSystem.DryQaWorker;
+        string teamId=porter?"18205506-LEBWarehousePorter052QA.mod":ProductionSystem.DryQaSquad;
+        string package=porter?"18205507-LEBWarehousePorter052QA.mod":"18205512-LEBWarehousePorter052QA.mod";
+        string home=porter?"44.11:18205508-LEBWarehousePorter052QA-INGAME":"44.11:18205513-LEBWarehousePorter052QA-INGAME";
+        return c.RecordId==name&&c.Jobs.Count==0&&w.Squads.Find(c.SquadId) is {} team&&team.TemplateId==teamId&&
+            team.Leader==actor&&team.Members.Count==1&&team.Members.Contains(actor)&&w.Squads.All.Sum(q=>q.Members.Count(m=>m==actor))==1&&
+            team.Shop is null&&team.Ai?.Contract is null&&team.Ai?.Current?.Id==package&&team.HomeBuilding?.Key==home&&
+            AiSystem.RoleOf(w,team,actor,c)==AiRole.Leader;
+    }
+    private long _warehouseAbsent=-1,_warehouseLast=-1,_warehouseRegistered=-1;
+    private Machine? _warehouseMachine;
+    private CharacterId _warehouseMiner=CharacterId.None,_warehousePorter=CharacterId.None;
+    private bool _warehousePassed;
+    internal bool AdmitWarehouse(World w)
+    {
+        if(!_warehouseStage)return true;
+        if(_ended||_disposed||!ReferenceEquals(w,_world)||w.Characters.Phase!=TablePhase.Commit)return false;
+        bool Refuse(string why){FinishTwo(w,"warehouse-"+why);return false;}
+        if(!ProductionSystem.DryQaWarehouseFixture||!_physicalStageApproved||_mode is not(Mode.ActiveTwo or Mode.ControlTwo)||
+           w.Start.FromSave||!string.IsNullOrEmpty(w.Start.SaveFolder)||w.Settings.Server is not null||w.Players.Seats.Count!=1)return Refuse("scope-refused");
+        if(!ProductionSystem.DryCarryPlanner.Scope(w,out var cohort,out _,out _,out var source,out var refinery)||
+           w.SystemOf<PopulationSystem>()?.Data is not {} p||w.SystemOf<ProductionSystem>() is not {} production||
+           p.Sites.Where(t=>t.InstanceId==ProductionSystem.DryQaTown&&t.Town.Id==ProductionSystem.DryQaTownRecord).Take(2).ToArray() is not [var town]||
+           p.FactionOfSite(town.Index) is not (>=0 and var owner)||p.FactionId(owner)!=ProductionSystem.DryQaOwner||
+           town.Buildings.Where(x=>x.Key==ProductionSystem.DryQaDepot&&x.BuildingId=="2940-gamedata.base").Take(2).ToArray() is not [var store]||
+           store.CanHouse||store.HasInterior||store.IsShop||w.Fixtures.IsDestroyed(store)||p.LevelOwnerOf(store,owner)!=owner||
+           w.Squads.All.Where(s=>s.Town==town.Index&&s.Faction==owner&&s.TemplateId=="18205506-LEBWarehousePorter052QA.mod").Take(2).ToArray() is not [var team]||
+           team.Members.Take(2).ToArray() is not [var porter]||porter==cohort.Who||!w.Characters.IsAlive(porter)||!w.Characters.TryResolveNext(porter,out int ps)||
+           w.Characters.Cold(ps) is not {IsPlayer:false,Age:>=.9f,SlaveOwner:<0,SlaveState:0,IsImprisoned:false,Medical:{Dead:false,Incapacitated:false}} pc||
+           pc.NpcClass.ToString()!="Civilian"||pc.Faction!=owner||pc.OrderQueue.Count!=0||pc.Guarding||!pc.Carrying.IsNone||!pc.CarriedBy.IsNone||
+           !WarehouseRole(w,porter,pc,true)||!WarehouseRole(w,cohort.Who,cohort.Cold,false))
+        {
+            _warehouseAbsent=-1;_warehouseLast=-1;
+            return _warehousePassed||w.Tick>1800?Refuse("exact-two-role-scope-unavailable"):false;
+        }
+        var z=WorldLayout.ZoneOf(store.Position.X,store.Position.Z);
+        if(w.ActiveZones?.Contains(z)!=true||w.LoadedZones?.Contains(z)!=true||w.RequestedZones?.Contains(z)!=true||w.Walkability.AwaitsMesh(store.Position.X,store.Position.Z))
+        { _warehouseAbsent=-1;_warehouseLast=-1;return _warehousePassed||w.Tick>1800?Refuse("unloaded"):false; }
+        if(w.Fixtures.All.Any(x=>x.Id==store.Key||x.Building==store.Key||x.RecordId==store.BuildingId&&Vector3.Distance(x.Position,store.Position)<=4))return Refuse("alternate-fixture");
+        var machine=ProductionSystem.TownWorkOf(w,store);
+        var aliases=w.Machines.All.Where(x=>x.Site=="townwork:"+store.Key||x.Data.Id==store.BuildingId&&Vector3.Distance(x.Position,store.Position)<=4).Take(2).ToArray();
+        if(!_warehousePassed&&(source.Output?.Count!=0||refinery.Output?.Count!=0||refinery.Inputs is not [{Count:0,Level:0,StrayCount:0}]||refinery.Output.Progress!=0))return Refuse("not-virgin-production");
+        if(_warehouseRegistered<0)
+        {
+            if(machine is not null||aliases.Length!=0)return Refuse("preexisting-machine");
+            if(_warehouseLast+1!=w.Tick||_warehouseAbsent<0||_warehouseMiner!=cohort.Who||_warehousePorter!=porter){_warehouseAbsent=w.Tick;_warehouseMiner=cohort.Who;_warehousePorter=porter;NoteTwo("WAREHOUSE_ABSENCE",new{w.Tick,miner=cohort.Who.ToString(),porter=porter.ToString(),site=store.Key,aliases=0});}
+            _warehouseLast=w.Tick;
+            if(w.Tick-_warehouseAbsent<30)return false;
+            _warehouseRegistered=w.Tick;_warehouseMachine=production.TownWork(w,store,owner);
+            if(_warehouseMachine is null||!ReferenceEquals(ProductionSystem.TownWorkOf(w,store),_warehouseMachine)||
+                w.Fixtures.All.Any(x=>x.Id==store.Key||x.Building==store.Key||x.RecordId==store.BuildingId&&Vector3.Distance(x.Position,store.Position)<=4))return Refuse("registration-alias-or-null");
+            NoteTwo("WAREHOUSE_REGISTER",new{w.Tick,site=store.Key,owner=ProductionSystem.DryQaOwner,miner=cohort.Who.ToString(),porter=porter.ToString(),kind="native-empty-registration-only"});
+            return false;
+        }
+        if(cohort.Who!=_warehouseMiner||porter!=_warehousePorter||machine is not {Storage:{Width:6,Height:3,Items.Count:0} grid,Inputs:[],Output:null,Operators:0}||
+           !ReferenceEquals(machine,_warehouseMachine)||aliases.Length!=1||!ReferenceEquals(aliases[0],machine)||
+           production.OwnTownMachineOf(w,store.Key,owner)!=machine.Site||production.OwnTownMachineOf(w,store.Key,owner+1)!=null||
+           !machine.Data.Accepts(refinery.Output!.Recipe.Item,FcsRecordType.Item)||MachineSave.StorageItems(grid).Any())return Refuse("native-grid-or-role-changed");
+        if(w.Tick-_warehouseRegistered<15)return false;
+        if(!_warehousePassed){_warehousePassed=true;NoteTwo("WAREHOUSE_GRID",new{w.Tick,site=store.Key,owner=ProductionSystem.DryQaOwner,miner=cohort.Who.ToString(),porter=porter.ToString(),units=0,serializedUnits=0,width=grid.Width,height=grid.Height,product=refinery.Output.Recipe.Item});}
+        return true;
     }
 
     private bool OwnedClaim(World w)=>SimulationExtensions.FactoryOf(this)?.Owner==GoalOwner&&
@@ -259,6 +330,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             NoteTwo("OUTPUT",new{w.Tick,actor=worker.ToString(),site=ProductionSystem.DryQaTarget,raw=ProductionSystem.DryQaRaw,
                 product="580-gamedata.base",beforeTick=_refineryLastTick,countBefore=_refineryLast.Count,countAfter=count,levelBefore=_refineryLast.Level,
                 levelAfter=level,outputBefore=_refineryLast.Output,outputAfter=output});
+            if(_warehouseStage)NoteTwo("WAREHOUSE_OUTPUT",new{w.Tick,miner=worker.ToString(),porter=_warehousePorter.ToString(),site=ProductionSystem.DryQaDepot,units=0,serializedUnits=0,product=ProductionSystem.DryQaWarehouseFixture?"580-gamedata.base":"",transfers=0});
             FinishTwo(w,"native-refinery-output",true,output,count+level);
         }
         _refineryLast=(count,level,output);_refineryLastTick=w.Tick;
@@ -383,6 +455,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         if(w.Tick>=_controlTwoHorizon)
         {
             if(!_controlTwoMined){FinishTwo(w,"control-no-native-production");return;}
+            if(_warehouseStage)NoteTwo("WAREHOUSE_CONTROL",new{w.Tick,miner=actor.ToString(),porter=_warehousePorter.ToString(),site=ProductionSystem.DryQaDepot,units=0,serializedUnits=0,transfers=0});
             _ended=true;
             NoteTwo("CONTROL",new{w.Tick,actor=actor.ToString(),source=ProductionSystem.DryQaDonor,target=ProductionSystem.DryQaTarget,
                 raw=ProductionSystem.DryQaRaw,product="580-gamedata.base",quarryStock=stock,targetCount=0,targetLevel=0,output=0,npcOrders=0});
@@ -623,6 +696,7 @@ public sealed partial class World
     private void ApplyDryQaOptionalCommit()
     {
         if(SystemOf<DryQaCarryHost>() is not {} host)return;
+        if(!host.AdmitWarehouse(this))return;
         host.ReadDiagnostic(this);
         host.ReadControl(this);
         host.ReadControlTwo(this);

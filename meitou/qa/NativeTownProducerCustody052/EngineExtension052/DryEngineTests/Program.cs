@@ -142,6 +142,14 @@ using(var lockedWorld=new World(new WorldSettings(),new OpenGroundWalkability((_
     Assert(!lockedHost.WantsRegistration&&lockedHost.CommitVisits==1&&lockedHost.PlannerPulses==0&&
         lockedWorld.Machines.Version==0,"Active without stage approval dispatched planner.");
 }
+// Actual World dispatch must wait for native warehouse admission, never pulse or register on an unbound scene.
+using(var warehouseHost=new DryQaCarryHost(DryQaCarryHost.Mode.ActiveTwo,physicalStageApproved:true,warehouseStage:true))
+using(var warehouseUnbound=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0),[warehouseHost]))
+{
+    warehouseUnbound.TellReady(false);warehouseUnbound.RunTick(publish:false,views:false);
+    Assert(warehouseHost.PlannerPulses==0&&warehouseHost.CommitVisits==0&&warehouseUnbound.Machines.Version==0,
+        "Warehouse host bypassed its earliest serial Commit admission.");
+}
 var nativeHost=new DryQaCarryHost(DryQaCarryHost.Mode.Active,physicalStageApproved:true);
 var extensions=new SimulationExtensions();
 const string claimOwner=DryQaCarryHost.GoalOwner;

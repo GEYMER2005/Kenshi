@@ -4,6 +4,7 @@
   <Version>0.52.0</Version><AssemblyVersion>0.52.0.0</AssemblyVersion><FileVersion>0.52.0.0</FileVersion>
   <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   <DefineConstants Condition="&apos;$(DryEnable)&apos; != &apos;false&apos;">$(DefineConstants);MEITOU_DRY_QA;MEITOU_DRY_QA_SOURCE_TESTS</DefineConstants>
+  <DefineConstants Condition="&apos;$(DryEnable)&apos; != &apos;false&apos; And &apos;$(WarehouseEnable)&apos; == &apos;true&apos;">$(DefineConstants);MEITOU_DRY_WAREHOUSE_QA</DefineConstants>
   <RestoreSources>$(MSBuildProjectDirectory)/offline-packages</RestoreSources>
   <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
   <EnableNETAnalyzers>false</EnableNETAnalyzers>
