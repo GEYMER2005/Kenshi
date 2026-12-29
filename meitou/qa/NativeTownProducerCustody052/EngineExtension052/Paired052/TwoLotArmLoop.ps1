@@ -3,7 +3,7 @@
 function New-DryTwo052Cursor([string]$Path) {
     $stream=[IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)
     @{Stream=$stream;Tail=[Collections.Generic.List[byte]]::new();
-      Lines=[Collections.Generic.List[string]]::new();Terminal=$null;Armed=$false;ConsoleStepTick=-1L;ConsoleStepCount=0}
+      Lines=[Collections.Generic.List[string]]::new();Terminal=$null;LegacyEnd=$null;Armed=$false;ConsoleStepTick=-1L;ConsoleStepCount=0}
 }
 function Read-DryTwo052Cursor($Cursor,[string]$Arm) {
     $s=$Cursor.Stream
@@ -45,8 +45,26 @@ function Read-DryTwo052Cursor($Cursor,[string]$Arm) {
                 }
                 $Cursor.Lines.Add($line)
             }elseif($line -cmatch 'DRY2_052 '){throw 'Malformed native two-lot marker.'}
+            elseif($Arm -ceq 'active-two' -and $line -cmatch 'DRY_CARRY052 END(?:\s|$)'){
+                if($Cursor.LegacyEnd -or $line -cnotmatch 'DRY_CARRY052 END (?<json>\{.*\})\s*$'){
+                    throw 'Malformed or repeated legacy DRY_CARRY052 END in the two-lot active arm.'
+                }
+                $legacy=$Matches.json|ConvertFrom-Json -AsHashtable
+                if($legacy.Tick -isnot [long] -or $legacy.Tick -lt 0 -or
+                   ($legacy.Contains('mode') -and $legacy.mode -cne $Arm)){
+                    throw 'Invalid legacy DRY_CARRY052 END clock or arm in two-lot active.'
+                }
+                $Cursor.LegacyEnd=$legacy
+            }
             elseif($line -cmatch 'WORKSHOP052 OPERATOR '){$Cursor.Lines.Add($line)}
         }
+    }
+}
+
+function Assert-DryTwo052TerminalPair($Cursor){
+    if($Cursor.LegacyEnd -and (!$Cursor.Terminal -or $Cursor.Terminal.Kind -cne 'END' -or
+        $Cursor.Terminal.Data.Tick -ne $Cursor.LegacyEnd.Tick)){
+        throw "Unexpected legacy DRY_CARRY052 END without same-tick DRY2_052 END at native tick $($Cursor.LegacyEnd.Tick)."
     }
 }
 
@@ -64,6 +82,7 @@ function Invoke-DryTwo052ArmLoop {
     $time=[Diagnostics.Stopwatch]::StartNew();$tick=$InitialTick
     try {
         Read-DryTwo052Cursor $cursor $Arm
+        Assert-DryTwo052TerminalPair $cursor
         if(!$cursor.Armed){throw 'Exact arm not present in the owned native stream.'}
         while(!$cursor.Terminal){
             if($tick -ge $AbsoluteTickCap -or $time.Elapsed.TotalSeconds -ge $WallSeconds){
@@ -88,6 +107,7 @@ function Invoke-DryTwo052ArmLoop {
                 }
                 Start-Sleep -Milliseconds 10
             }while($true)
+            Assert-DryTwo052TerminalPair $cursor
             if($cursor.Terminal -and $count -gt 1){
                 $cut=$cursor.Terminal
                 if($cut.Pass -or $cut.Kind -cne 'END' -or
@@ -107,6 +127,7 @@ function Invoke-DryTwo052ArmLoop {
             throw 'Exact terminal observation moved the native clock or was not paused.'
         }
         Read-DryTwo052Cursor $cursor $Arm
+        Assert-DryTwo052TerminalPair $cursor
         if($cursor.Tail.Count){throw 'Incomplete native record at final pause.'}
         [pscustomobject]@{arm=$Arm;pass=$terminal.Pass;terminal=$terminal;final=$final;
             elapsedSeconds=$time.Elapsed.TotalSeconds;lines=$cursor.Lines.ToArray()}

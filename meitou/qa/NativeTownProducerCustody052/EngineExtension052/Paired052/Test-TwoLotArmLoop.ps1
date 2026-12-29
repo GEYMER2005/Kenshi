@@ -60,5 +60,32 @@ try{
             throw 'Passive batch overshot the sealed horizon or lost final one-tick cut.'
         }
     }
-    'Synthetic active one-tick, passive batching and exact terminal boundaries passed.'
+    foreach($pairKind in 'missing','same','wrong'){
+        [IO.File]::WriteAllText($log,"DRY2_052 ARMED {`"Tick`":1,`"mode`":`"active-two`"}`n")
+        $script:calls=[Collections.Generic.List[string]]::new()
+        $callback={
+            param($cmd)
+            $script:calls.Add($cmd)
+            if($cmd -ceq 'step 1'){
+                if($script:calls.Count -gt 1){throw 'Unexpected step past legacy END'}
+                [IO.File]::AppendAllText($log,"DRY_CARRY052 END {`"Tick`":2,`"mode`":`"active-two`",`"pass`":true}`n")
+                if($pairKind -cne 'missing'){
+                    $t=if($pairKind -ceq 'same'){2}else{1}
+                    [IO.File]::AppendAllText($log,"DRY2_052 END {`"Tick`":$t,`"pass`":false}`n")
+                }
+                [IO.File]::AppendAllText($log,"console  stepped 1 ticks to 3`n")
+            }
+            return @{tick=3L;paused=$true}
+        }
+        try{
+            $r=Invoke-DryTwo052ArmLoop -LogPath $log -Arm active-two -InitialTick 2 -AbsoluteTickCap 12 -WallSeconds 3 -Ask $callback
+            if($pairKind -cne 'same' -or $r.pass -or ($script:calls -join ',') -cne 'step 1,observe --radius 1800'){
+                throw 'Legacy marker unexpectedly overrode the authoritative result.'
+            }
+        }catch{
+            if($pairKind -ceq 'same' -or $_.Exception.Message -notlike '*without same-tick DRY2_052 END*' -or
+               ($script:calls -join ',') -cne 'step 1'){throw}
+        }
+    }
+    'Synthetic active, passive, and legacy END terminal boundaries passed.'
 }finally{Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue}
