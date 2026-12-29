@@ -1,12 +1,21 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Package,[ValidateRange(35000,49000)][int]$Port=38462,
  [ValidateSet(18000,36000,81000)][int]$MaxTicks=36000,[ValidateRange(3,18)][int]$WallMinutes=12,
- [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$PlaceObserver,[switch]$CameraOnly,[switch]$NativeStart,[switch]$ObserveDemand,[switch]$HolyPrequalify,[switch]$HolyContactAnchors)
+ [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$PlaceObserver,[switch]$CameraOnly,[switch]$NativeStart,[switch]$ObserveDemand,[switch]$HolyPrequalify,[switch]$HolyContactAnchors,[switch]$HolyExactCustody)
 $ErrorActionPreference='Stop'
 $enc=[Text.UTF8Encoding]::new($false)
 $lab='D:\Kenshi-LEB-Test';$sourceClient=Join-Path $lab 'client\0.52.0';$sourceGame=Join-Path $lab 'game'
 $mod='LEBTownProducerCustody052QA'
 $case=@{OPT='OBSERVE-NATIVE-92-93-ONLY';TOWN='158-rebirth-INGAME';OWNER='1084-gamedata.base';SOURCE='43.29:2175-Newwworld-INGAME';TARGET='43.29:2299-rebirth-INGAME'}
+if($HolyExactCustody){
+    if($HolyPrequalify -or $HolyContactAnchors -or $NativeStart -or $PlaceObserver -or $CameraOnly -or $ObserveDemand){
+        throw 'HolyExactCustody is an exclusive exact native observation.'
+    }
+    $NativeStart=$true
+    $case.TOWN='7-Newwworld-INGAME';$case.OWNER='1083-gamedata.base'
+    $case.SOURCE='24.25:2948-Newwworld-INGAME';$case.TARGET='24.25:2748-Newwworld-INGAME'
+}
+$case.HOLY_EXACT=if($HolyExactCustody){'1'}else{$null}
 if($HolyContactAnchors -and !$HolyPrequalify){throw 'HolyContactAnchors requires HolyPrequalify.'}
 if($HolyPrequalify){
     if($NativeStart -or $PlaceObserver -or $CameraOnly -or $ObserveDemand){throw 'HolyPrequalify is an exclusive authored native start.'}
@@ -21,7 +30,7 @@ if($CameraOnly -and $PlaceObserver){throw "CameraOnly forbids player placement."
 if($NativeStart -and ($PlaceObserver -or $CameraOnly)){throw "NativeStart forbids placement and camera overrides."}
 if($ObserveDemand -and !$NativeStart){throw 'ObserveDemand requires NativeStart.'}
 $startupCount=[int]$PlaceObserver.IsPresent+[int]$CameraOnly.IsPresent+[int][bool]$NativeStart
-$startName=if($HolyPrequalify){'"LEB QA Holy Farm Scout"'}elseif($NativeStart){'"LEB QA Eyesocket Start"'}else{'"Empire Citizen"'}
+$startName=if($HolyPrequalify -or $HolyExactCustody){'"LEB QA Holy Farm Scout"'}elseif($NativeStart){'"LEB QA Eyesocket Start"'}else{'"Empire Citizen"'}
 if($LaunchApproved -and ($startupCount -ne 1)){throw "Select exactly one live startup: CameraOnly or the single explicit player-only initial placement."}
 $case.CAMERA_ONLY=if($CameraOnly){"1"}else{"0"}
 function Plain([string]$p){$f=Get-Item -LiteralPath $p -Force;if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Redirected QA input: $p"};$f}
@@ -37,9 +46,9 @@ function Stage {
     $null=Plain $lab; $pkg=Confined $Package
     if((Split-Path -Leaf $pkg) -cne $mod -or (Split-Path -Leaf (Split-Path -Parent $pkg)) -cnotmatch '^TownCustody052-Package-[0-9]{8}-[0-9]{9}$'){throw 'Exact isolated D package required.'}
     $expected=@{
-        'LebNativeTownProducerCustody052.dll'=if($HolyContactAnchors){ '1B5DE7A0AA815238681DEDE0593B9C0DD6C4C0ABF8EBA8CFDDF2DB4A5538A865' }elseif($HolyPrequalify){'470A66D54BD3C4A2DC458281837910AB5CAD2EA09EF6BB958422F55CB1E385C2'}elseif($ObserveDemand){'63006A22E41111F1AA5E9870D02E250AB502D28DEDC22751823FD1CD7C69A8CE'}else{'9F7F94E65BA11D71C9AAC774152E1AC8C6AB9F1BCF3E2596F4DE5619565A3726'}
+        'LebNativeTownProducerCustody052.dll'=if($HolyExactCustody){'679F3A4E588C7710F5DC8BD6EF25952842B3A34CD10A6DA257E5A8073D11ABBF'}elseif($HolyContactAnchors){ '1B5DE7A0AA815238681DEDE0593B9C0DD6C4C0ABF8EBA8CFDDF2DB4A5538A865' }elseif($HolyPrequalify){'470A66D54BD3C4A2DC458281837910AB5CAD2EA09EF6BB958422F55CB1E385C2'}elseif($ObserveDemand){'63006A22E41111F1AA5E9870D02E250AB502D28DEDC22751823FD1CD7C69A8CE'}else{'9F7F94E65BA11D71C9AAC774152E1AC8C6AB9F1BCF3E2596F4DE5619565A3726'}
         'meitou.json'='9E399DADA7F303949A34108936C2CDB7E5EE432915E8BE6DEAB0CEF14880F365'
-        'LEBTownProducerCustody052QA.mod'=if($HolyPrequalify){'F1362A320A309EBD0D9DCB7F9B2E4B10AF35C7F81ED781F491638E06F2DFF1CC'}elseif($NativeStart){'36DF4F4850A7C0D493DF1F53CE7C7DE4D9C0F4D5C141B65F84F0187FB481D93B'}else{'1CCCE0BE555CDF92E6F890949D05BCA4D3D04AC2EE55C2A504DB1ABC456DB158'}
+        'LEBTownProducerCustody052QA.mod'=if($HolyPrequalify -or $HolyExactCustody){'F1362A320A309EBD0D9DCB7F9B2E4B10AF35C7F81ED781F491638E06F2DFF1CC'}elseif($NativeStart){'36DF4F4850A7C0D493DF1F53CE7C7DE4D9C0F4D5C141B65F84F0187FB481D93B'}else{'1CCCE0BE555CDF92E6F890949D05BCA4D3D04AC2EE55C2A504DB1ABC456DB158'}
     }
     $files=@(Get-ChildItem -LiteralPath $pkg -Force)
     if($files.Count -ne $expected.Count -or @($files|Where-Object {$_.PSIsContainer -or !$expected.ContainsKey($_.Name)}).Count){throw 'Unexpected package entries.'}
@@ -49,6 +58,10 @@ function Stage {
     Hash (Join-Path $sourceGame 'kenshi_x64.exe') $fp.steamExecutable
     Hash (Join-Path $sourceGame 'data\gamedata.base') $fp.steamGameData
     Hash (Join-Path $sourceClient 'MeitouClient.exe') $fp.testClient
+    if($HolyExactCustody){
+        $qualified=Confined (Join-Path $lab 'TownCustody052-Run-20261229-004635353\stdout.txt')
+        Hash $qualified '12830274CDBD8BD30698829607156CE987319C97B8C144294990E9881A26F5CE'
+    }
     $run=Join-Path $lab ('TownCustody052-Run-'+(Get-Date -Format yyyyMMdd-HHmmssfff))
     if(Test-Path -LiteralPath $run){throw 'Nonvirgin D town-custody run.'}
     $game=Join-Path $run 'game';$profile=Join-Path $run 'profile';$client=Join-Path $run 'client'
@@ -201,7 +214,7 @@ try{
     for($i=0;$i -lt 15;$i++){
         $null=Ask 'step 150';$check=Observe-One;$bind=Match 'TOWN_CUSTODY052 VIEWER (?<json>\{.+\})$'
         if($check.Id -cne $before.Id){throw 'Player actor changed during sole placement.'}
-        $locationOk=if($HolyPrequalify){
+        $locationOk=if($HolyPrequalify -or $HolyExactCustody){
             [Math]::Pow($check.X+36360,2)+[Math]::Pow($check.Z+30060,2) -le 14400
         }elseif($NativeStart){
             [Math]::Pow($check.X-51537.953,2)+[Math]::Pow($check.Z+10402.466,2) -le 640000
@@ -226,13 +239,15 @@ try{
     }
     $terminal=Match 'TOWN_CUSTODY052 (?:DELIVERED|STOP) '
     $census=@(Select-String -LiteralPath $script:out -Pattern 'TOWN_CUSTODY052 CENSUS '|ForEach-Object Line)
-    @{scenario=if($HolyPrequalify){ 'Holy Farm loaded native candidate inventory only' }else{'native-92-to-93 Eyesocket read-only'};onePlayerPlacement=(!$NativeStart);authoredNativeStart=[bool]$NativeStart;placementIsNotTransport=$true;
+    $null=Ask 'quit'
+    $wait=if($HolyExactCustody){60000}else{30000}
+    if(!$script:owned.WaitForExit($wait)){throw "Owned isolated child did not exit within $wait ms after quit."}
+    if($script:owned.ExitCode -ne 0){throw "Owned isolated child exit code $($script:owned.ExitCode)."}
+    if((Test-Path -LiteralPath (Join-Path $stage.Profile 'save')) -and @(Get-ChildItem -LiteralPath (Join-Path $stage.Profile 'save') -Force).Count){throw 'Unexpected native saves appeared in fresh D observation.'}
+    @{scenario=if($HolyExactCustody){'Holy Farm exact native 92-to-93 custody; qualification is not delivery'}elseif($HolyPrequalify){ 'Holy Farm loaded native candidate inventory only' }else{'native-92-to-93 Eyesocket read-only'};onePlayerPlacement=(!$NativeStart);authoredNativeStart=[bool]$NativeStart;placementIsNotTransport=$true;
       landingTick=$initial;lastTick=$lastTick;census=$census;observeDemand=[bool]$ObserveDemand;demand=@(Select-String -LiteralPath $script:out -Pattern 'TOWN_CUSTODY052 DEMAND '|ForEach-Object Line);prequalify=@(Select-String -LiteralPath $script:out -Pattern 'TOWN_CUSTODY052 PREQUALIFY '|ForEach-Object Line);terminal=if($terminal){$terminal.Line}else{'bounded observation ended without custody proof'};
       nativeWindowBuy=$false;npcOrdersIssued=0;createdStock=$false}|
         ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $stage.Run 'OBSERVATION.json') -Encoding utf8NoBOM
-    $null=Ask 'quit'
-    if(!$script:owned.WaitForExit(30000) -or $script:owned.ExitCode -ne 0){throw 'Owned isolated child did not close normally.'}
-    if((Test-Path -LiteralPath (Join-Path $stage.Profile 'save')) -and @(Get-ChildItem -LiteralPath (Join-Path $stage.Profile 'save') -Force).Count){throw 'Unexpected native saves appeared in fresh D observation.'}
     "OBSERVATION ONLY: $($stage.Run)"
 }finally{
     try{

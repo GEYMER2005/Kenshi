@@ -25,6 +25,16 @@ function Start-Process {
     $script:argList=$ArgumentList
     $script:starts++
     $script:bootMode=$env:LEB052_TOWN_CUSTODY_CAMERA_ONLY
+    if($env:LEB052_TOWN_CUSTODY_HOLY_EXACT -ceq '1'){
+        if($env:LEB052_TOWN_CUSTODY_TOWN -cne '7-Newwworld-INGAME' -or
+           $env:LEB052_TOWN_CUSTODY_OWNER -cne '1083-gamedata.base' -or
+           $env:LEB052_TOWN_CUSTODY_SOURCE -cne '24.25:2948-Newwworld-INGAME' -or
+           $env:LEB052_TOWN_CUSTODY_TARGET -cne '24.25:2748-Newwworld-INGAME' -or
+           [Environment]::GetEnvironmentVariables().Contains('LEB052_TOWN_CUSTODY_PREQUALIFY')){
+            throw 'BAD HOLY EXACT ENV'
+        }
+        throw 'MOCK ONLY HOLY EXACT PROCESS INTERCEPT'
+    }
     if($env:LEB052_TOWN_CUSTODY_PREQUALIFY -ceq '1'){
         if($env:LEB052_TOWN_CUSTODY_OPT -cne 'OBSERVE-NATIVE-92-93-ONLY' -or
            $env:LEB052_TOWN_CUSTODY_TOWN -cne '7-Newwworld-INGAME' -or
@@ -126,3 +136,16 @@ Expect 'Exact D QA hash mismatch*' @{Package=$holyPkg;PrepareOnly=$true;HolyPreq
 $out=& $run -Package $anchorsPkg -HolyPrequalify -HolyContactAnchors -PrepareOnly
 if($out -notlike '*PREPARED virgin D native observer*' -or $script:starts -ne 4 -or $script:leases -ne 4){throw 'Contact probe PrepareOnly acquired lease or process'}
 'PASS: prior and contact-based Holy observers have exclusive pinned packages'
+
+$exactPkg="$root\TownCustody052-Package-20261229-004927398\LEBTownProducerCustody052QA"
+Expect 'HolyExactCustody is an exclusive*' @{Package=$exactPkg;PrepareOnly=$true;HolyExactCustody=$true;HolyPrequalify=$true}
+Expect 'HolyExactCustody is an exclusive*' @{Package=$exactPkg;LaunchApproved=$true;HolyExactCustody=$true;PlaceObserver=$true}
+Expect 'Exact D QA hash mismatch*' @{Package=$anchorsPkg;PrepareOnly=$true;HolyExactCustody=$true}
+$out=& $run -Package $exactPkg -HolyExactCustody -PrepareOnly
+if($out -notlike '*PREPARED virgin D native observer*' -or $script:starts -ne 4 -or $script:leases -ne 4){throw 'Holy exact PrepareOnly acquired lease or process'}
+Expect 'MOCK ONLY HOLY EXACT PROCESS INTERCEPT*' @{Package=$exactPkg;LaunchApproved=$true;HolyExactCustody=$true}
+if($script:starts -ne 5 -or $script:leases -ne 5 -or
+   $script:argList[[Array]::IndexOf($script:argList,'--new-game')+1] -cne '"LEB QA Holy Farm Scout"'){
+    throw 'Wrong exact scoped Holy native boot arguments.'
+}
+'PASS: exact Holy pair/witness hash and exclusive native start; no executable launched by mock.'

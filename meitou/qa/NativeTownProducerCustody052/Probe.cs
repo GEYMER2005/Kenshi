@@ -90,12 +90,15 @@ public sealed class NativeTownProducerCustody052 : IMod
     public void Initialize(ModContext ctx)
     {
         var prequalify=Env("PREQUALIFY")=="1";
+        var holyExact=Env("HOLY_EXACT")=="1";
         var source=Env("SOURCE")??"";var target=Env("TARGET")??"";
         if(Env("OPT")!="OBSERVE-NATIVE-92-93-ONLY"||Env("TOWN") is not {} town||!Key(town)||
            Env("OWNER") is not {} owner||!Key(owner)||
            (!prequalify&&(!Key(source)||!Key(target)||source==target))||(prequalify&&(Env("CAMERA_ONLY")=="1"||Env("SOURCE") is not null||Env("TARGET") is not null))||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} rawProfile||!Path.IsPathFullyQualified(rawProfile)||
            Environment.GetEnvironmentVariable("KENSHI_PATH") is not {} rawGame||!Path.IsPathFullyQualified(rawGame))return;
+        if(holyExact&&(prequalify||Env("CAMERA_ONLY")=="1"||town!="7-Newwworld-INGAME"||
+            owner!="1083-gamedata.base"||source!="24.25:2948-Newwworld-INGAME"||target!="24.25:2748-Newwworld-INGAME"))return;
         try
         {
             string profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawProfile));
@@ -106,7 +109,7 @@ public sealed class NativeTownProducerCustody052 : IMod
                !string.Equals(game,Path.Combine(run,"game"),PathCompare)||
                !string.Equals(Path.GetFullPath(ctx.Folder),Path.Combine(game,"mods","LEBTownProducerCustody052QA"),PathCompare)||
                !new[]{run,profile,game,Path.Combine(game,"mods"),ctx.Folder}.All(Plain)||!VerifiedAssets(game,run))return;
-            ctx.AddSystem("leb052-native-town-producer-custody-read-only",_=>new Watch(ctx.Log,town,owner,source,target,Env("CAMERA_ONLY")=="1",prequalify),SystemAnchor.End);
+            ctx.AddSystem("leb052-native-town-producer-custody-read-only",_=>new Watch(ctx.Log,town,owner,source,target,Env("CAMERA_ONLY")=="1",prequalify,holyExact),SystemAnchor.End);
         }
         catch(Exception ex) when(ex is IOException or ArgumentException or UnauthorizedAccessException)
         {ctx.LogError("TOWN_CUSTODY052 refused isolate: "+ex.GetType().Name);}
@@ -123,7 +126,7 @@ public sealed class NativeTownProducerCustody052 : IMod
     static string Digest(ItemInstance x)=>Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
         new{x.Record,x.Type,x.Level,x.Quality,x.ItemFunction,x.MaterialId,x.CompanyId,x.ColourId,x.Charges,x.MaxCharges,
             x.Crafter,x.CrafterClan,x.CrafterPlayers,x.StackLimit,x.Tags,x.ModTag,x.Uniform})));
-    sealed class Watch(Action<string> log,string townKey,string ownerKey,string donorKey,string targetKey,bool cameraOnly,bool prequalify):ITickSystem,IWorldReady,ITradeObserver
+    sealed class Watch(Action<string> log,string townKey,string ownerKey,string donorKey,string targetKey,bool cameraOnly,bool prequalify,bool holyExact):ITickSystem,IWorldReady,ITradeObserver
     {
         State state=new(Verdict.Waiting);
         bool active,done,externalTrade;
@@ -199,7 +202,7 @@ public sealed class NativeTownProducerCustody052 : IMod
                 nextViewer=w.Tick+150;
                 var selected=w.Players.Seats[0].Selection.Take(2).ToArray();
                 if(selected is [var viewer]&&w.Characters.TryResolveNext(viewer,out int vi)&&
-                   w.Characters.Cold(vi) is {IsPlayer:true,RecordId:var viewerRecord,Medical:{Dead:false}} view&&viewerRecord==(prequalify&&townKey=="7-Newwworld-INGAME"?"1534418-rebirth.mod":"1533661-rebirth.mod"))
+                   w.Characters.Cold(vi) is {IsPlayer:true,RecordId:var viewerRecord,Medical:{Dead:false}} view&&viewerRecord==(townKey=="7-Newwworld-INGAME"?"1534418-rebirth.mod":"1533661-rebirth.mod"))
                 {
                     var q=w.Characters.Next[vi].Position;
                     if(Finite(q))
@@ -371,6 +374,7 @@ public sealed class NativeTownProducerCustody052 : IMod
                Array.IndexOf(dest.Inputs,input)<0||Vector3.Distance(donor.Position,target.Position)<=110)
             {Missing(w,"no-existing-distinct-native-producer-recipe");return;}
             sku=product.Recipe.Item;
+            if(holyExact&&sku!="1914-gamedata.base"){Missing(w,"unexpected-holy-donor-sku");return;}
             if(!Key(sku)||input.Level!=0){Missing(w,"unsupported-input-partial-level");return;}
             var chars=w.Characters;
             var people=Enumerable.Range(0,chars.HighWater).Where(i=>chars.IsAlive(chars.IdOf(i))&&chars.Cold(i)?.Inventory is not null).ToArray();
@@ -382,7 +386,8 @@ public sealed class NativeTownProducerCustody052 : IMod
                 var picks=people.Where(i=>chars.Cold(i) is {IsPlayer:false,InCombat:false,IsImprisoned:false,
                    Medical:{Dead:false,Incapacitated:false},Ai:{}} c&&c.Faction==owner&&c.Age>=0.9f&&c.SlaveState==0&&c.SlaveOwner<0&&c.Animal is null&&
                    c.OrderQueue.Count==0&&c.Ai.Step==TaskType.CollectOutputResource&&Uses(c.Ai.CollectFrom,donor)&&
-                   w.Squads.Find(c.SquadId) is {Shop:null} team&&team.Faction==owner&&team.Town==town.Index&&team.Members.Contains(chars.IdOf(i)))
+                   w.Squads.Find(c.SquadId) is {Shop:null} team&&team.Faction==owner&&team.Town==town.Index&&team.Members.Contains(chars.IdOf(i))&&
+                   (!holyExact||(c.NpcClass.ToString()=="Civilian"&&!c.Guarding&&team.Ai?.Contract is null)))
                    .Take(2).ToArray();
                 if(picks is not [var pick]){Missing(w,"no-unique-native-92-collector");return;}
                 var candidate=chars.Cold(pick)!;var point=chars.Next[pick].Position;
@@ -396,6 +401,8 @@ public sealed class NativeTownProducerCustody052 : IMod
                !chars.TryResolveNext(worker,out int slot)||!chars.IsAlive(worker)||
                chars.Cold(slot) is not {IsPlayer:false,InCombat:false,IsImprisoned:false,Ai:{},Inventory:{} inv} cold||
                cold.Faction!=owner||cold.SlaveState!=0||cold.SlaveOwner>=0||cold.OrderQueue.Count!=0||!cold.Carrying.IsNone||!cold.CarriedBy.IsNone||
+               (holyExact&&(cold.NpcClass.ToString()!="Civilian"||cold.Guarding||w.Squads.Find(cold.SquadId) is not {Shop:null} currentTeam||
+                  currentTeam.Faction!=owner||currentTeam.Town!=town.Index||currentTeam.Ai?.Contract is not null||!currentTeam.Members.Contains(worker)))||
                !ReferenceEquals(inv,boundInventory)||w.Player.Money!=baselineCats)
             {Stop(w,"lost-native-actor-scope-inventory-or-money");return;}
             var at=chars.Next[slot].Position;
