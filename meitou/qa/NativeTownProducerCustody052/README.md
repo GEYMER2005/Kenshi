@@ -80,3 +80,14 @@ A separately approved run may replace PrepareOnly with LaunchApproved.
 Report only PREQUALIFY evidence, never pickup/arrival/delivery. NativeStart
 authoring mode --holy-prequalify verifies the clone and unchanged base
 layout offline by round-tripping FCS, no client.
+
+### Optional bounded Holy water-state diagnostic
+
+Use -HolyExactCustody -HolyWaterState with the separately pinned package
+D:/Kenshi-LEB-Test/TownCustody052-Package-20261229-035530824/LEBTownProducerCustody052QA.
+Select PrepareOnly or explicitly LaunchApproved. The prior exact package
+and all default modes remain unchanged; cross-loading either package fails.
+The diagnostic emits WATER_STATE and keeps custody evidence unchanged.
+Prior natural drying at t36150 left .719 level and needs approximately
+14.4 more game hours of uninterrupted dry conditions; no such interval
+was proven. This diagnostic refuses the 81000 cap and is not delivery.

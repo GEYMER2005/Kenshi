@@ -149,3 +149,11 @@ if($script:starts -ne 5 -or $script:leases -ne 5 -or
     throw 'Wrong exact scoped Holy native boot arguments.'
 }
 'PASS: exact Holy pair/witness hash and exclusive native start; no executable launched by mock.'
+$waterPkg="$root\TownCustody052-Package-20261229-035530824\LEBTownProducerCustody052QA"
+Expect 'HolyWaterState requires HolyExactCustody*' @{Package=$waterPkg;PrepareOnly=$true;HolyWaterState=$true}
+Expect 'HolyWaterState is a bounded diagnostic*' @{Package=$waterPkg;PrepareOnly=$true;HolyExactCustody=$true;HolyWaterState=$true;MaxTicks=81000}
+Expect 'Exact D QA hash mismatch*' @{Package=$waterPkg;PrepareOnly=$true;HolyExactCustody=$true}
+Expect 'Exact D QA hash mismatch*' @{Package=$exactPkg;PrepareOnly=$true;HolyExactCustody=$true;HolyWaterState=$true}
+$out=& $run -Package $waterPkg -HolyExactCustody -HolyWaterState -PrepareOnly
+if($out -notlike '*PREPARED virgin D native observer*' -or $script:starts -ne 5 -or $script:leases -ne 5){throw 'Holy Water PrepareOnly acquired lease or process'}
+'PASS: exact distinct Holy water diagnostics pin, finite budget, no process.'
