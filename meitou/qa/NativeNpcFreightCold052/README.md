@@ -42,3 +42,8 @@ qualified continuous live actor/cargo and stationary post-motion cut was
 emitted; this does not prove that the NPC stood still. No Save As, no second
 process, no unload. All archive/copy hashes remained unchanged. stdout.txt
 SHA-256 D4007C5036727CDA259D9A261E5B2EA19538CBFF2BB29EE9C2C385346F944C41.
+
+Use -BindingDiagnostic for the separate pinned API-11 diagnostic package.
+It records first exact live binding and bounded reason buckets, not only the
+final cut. The default pinned package is unchanged. Diagnostics do not
+move NPCs or add inventory and cannot authorize a save without the same cut.

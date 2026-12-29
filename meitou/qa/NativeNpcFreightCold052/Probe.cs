@@ -83,6 +83,10 @@ public sealed class Probe : IMod
         bool enabled;
         long next,first=-1;
         Vector3 prior;
+        float maxXz;
+        int validSamples;
+        string? lastBind;
+        long nextCensus;
         string? liveDigest;
         public void Ready(World w,bool fromSave)=>enabled=fromSave&&w.Settings.Server is null&&w.Players.Seats.Count==1&&
             string.Equals(w.Start.SaveFolder,slot,StringComparison.OrdinalIgnoreCase);
@@ -91,14 +95,34 @@ public sealed class Probe : IMod
         {
             if(!enabled||w.Tick<next)return;
             next=w.Tick+30;
-            if(w.Tick>4500){Stop("bounded no stationary qualifying motion or continuous loaded custody");return;}
+            if(w.Tick>4500){Stop(FormattableString.Invariant($"bounded no stationary qualifying motion or continuous loaded custody reason={(first<0?lastBind:maxXz>25?"moved-without-qualified-settle":"no-qualifying-displacement")} first={first} samples={validSamples} maxXz={maxXz:R}"));return;}
             var id=new LastingId(Durable);var handle=w.LastingIds.Find(id);
-            if(!w.Characters.TryResolveNext(handle,out int i)||w.Characters.Cold(i) is not {IsPlayer:false,Inventory:{} bag} c||
-               c.LastingId!=id||c.RecordId!=Actor||!w.Characters.IsAlive(handle)||
-               w.Squads.Find(c.SquadId) is not {} squad||squad.Leader!=handle||
-               squad.Members.Count!=1||w.Platoons.Find(squad.PlatoonId) is not {State:PlatoonState.Loaded} p||
-               p.SquadId!=squad.Id||w.SystemOf<Meitou.Simulation.Population.PopulationSystem>()?.Data?.FactionId(c.Faction)!=Owner)
-            {if(first>=0)Stop("loaded carrier lost");return;}
+            bool resolved=w.Characters.TryResolveNext(handle,out int i);
+            var candidate=resolved?w.Characters.Cold(i):null;
+            var squad=candidate is not null?w.Squads.Find(candidate.SquadId):null;
+            var p=squad is not null?w.Platoons.Find(squad.PlatoonId):null;
+            var population=w.SystemOf<Meitou.Simulation.Population.PopulationSystem>()?.Data;
+            string bind=handle.IsNone?"stable-id-not-resolved":!resolved?"stable-handle-not-live":
+                candidate is null?"native-cold-record-missing":
+                (candidate.IsPlayer||candidate.RecordId!=Actor||candidate.LastingId!=id)?"foreign-live-record":
+                population is null?"native-population-unavailable":
+                population.FactionId(candidate.Faction)!=Owner?"foreign-native-owner":
+                !w.Characters.IsAlive(handle)?"exact-carrier-not-alive":
+                candidate.Inventory is null?"exact-carrier-no-inventory":
+                (squad is null||squad.Leader!=handle||squad.Members.Count!=1)?"exact-carrier-roster-mismatch":
+                (p is null||p.State!=PlatoonState.Loaded||p.SquadId!=squad.Id)?"exact-platoon-not-loaded":"bound";
+            if(lastBind!=bind||w.Tick>=nextCensus)
+            {
+                lastBind=bind;nextCensus=w.Tick+600;
+                var nearby=w.Squads.All.SelectMany(q=>q.Members).Distinct().Where(x=>w.Characters.TryResolveNext(x,out int slotIndex)&&
+                    w.Characters.Cold(slotIndex) is {IsPlayer:false,RecordId:Actor}&&
+                    Vector3.Distance(w.Characters.Next[slotIndex].Position,anchor)<=250).Take(5).ToArray();
+                var archived=w.Platoons.All.Where(q=>q.State==PlatoonState.Unloaded&&q.Stored is not null)
+                    .Count(q=>q.Stored!.Members.Any(m=>m.Cold.LastingId==id));
+                log($"NPC_FREIGHT_COLD052_BIND tick={w.Tick} result={bind} resolved={resolved} candidate={handle} nearSameRecordCapped={nearby.Length} exactStoredUnloaded={archived} readOnly=True");
+            }
+            if(bind!="bound"||candidate is not {Inventory:{} bag} c||squad is null)
+            {if(first>=0)Stop("loaded carrier lost: "+bind);return;}
             var at=w.Characters.Next[i].Position;
             var items=bag.All().Where(x=>x.Record==Sku).OrderBy(x=>x.X).ThenBy(x=>x.Y).ToArray();
             if(!CustodyGate.Finite(at)||squad.Money!=0||w.Player.Money!=750||
@@ -116,6 +140,10 @@ public sealed class Probe : IMod
                 if(!CustodyGate.ColdAnchor(anchor,at)){Stop("first live position differs from exact disk anchor");return;}
                 first=w.Tick;prior=at;
             }
+            validSamples++;
+            maxXz=Math.Max(maxXz,Vector2.Distance(new(at.X,at.Z),new(anchor.X,anchor.Z)));
+            if(validSamples==1||validSamples%20==0)
+                log(FormattableString.Invariant($"NPC_FREIGHT_COLD052_LIVE tick={w.Tick} first={first} samples={validSamples} maxXz={maxXz:R} x={at.X:R} y={at.Y:R} z={at.Z:R} orders={c.OrderQueue.Count} combat={c.InCombat} surface={w.Walkability.IsOnSurface(at.X,at.Z,at.Y)} readOnly=True"));
             if(cold&&w.Tick-first>=600){enabled=false;log($"NPC_FREIGHT_COLD052_PASS tick={w.Tick} stable={Durable} variant={projection} readOnly=True");return;}
             if(!cold&&w.Tick>first&&CustodyGate.Cut(anchor,prior,at,!c.InCombat&&!c.Fleeing&&
                     c.Medical is {Incapacitated:false}&&c.OrderQueue.Count==0&&w.Walkability.IsOnSurface(at.X,at.Z,at.Y)))

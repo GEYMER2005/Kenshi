@@ -1,4 +1,4 @@
-param([switch]$PrepareOnly,[switch]$LaunchApproved,[ValidateRange(35000,49000)][int]$Port=38459)
+param([switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$BindingDiagnostic,[ValidateRange(35000,49000)][int]$Port=38459)
 $ErrorActionPreference='Stop'
 if($PrepareOnly -eq $LaunchApproved){throw 'Use either PrepareOnly or LaunchApproved.'}
 $lab='D:\Kenshi-LEB-Test';$sourceGame=Join-Path $lab 'game';$sourceClient=Join-Path $lab 'client\0.52.0'
@@ -157,10 +157,10 @@ function Await([string]$pattern,[int]$limit){
     return $null
 }
 $tag=Get-Date -Format 'yyyyMMdd-HHmmssfff'
-$package=LabPath (Join-Path $lab 'NpcFreightCold052-Package-Api11\LEBNpcFreightCold052QA')
+$package=LabPath (Join-Path $lab ($(if($BindingDiagnostic){'NpcFreightCold052-Diagnostic-Package-Api11\LEBNpcFreightCold052QA'}else{'NpcFreightCold052-Package-Api11\LEBNpcFreightCold052QA'})))
 $packageHashes=@{
  'LEBNpcFreightCold052QA.mod'='E318467CC13AA0E4F0B5DF48D6EFE8D5E581137A45CFC81B827ECCDF6725B20E'
- 'NativeNpcFreightCold052.dll'='FC9DF7C4FB877A51138A68728C0CD393CC36E3150226B03EC7D2E8ECF65C1958'
+ 'NativeNpcFreightCold052.dll'=if($BindingDiagnostic){'5E7CB3E0DA91B9B58F8948CB0AC0761207AC1F8301B60B3A7A5E9411D5AAD55A'}else{'FC9DF7C4FB877A51138A68728C0CD393CC36E3150226B03EC7D2E8ECF65C1958'}
  'meitou.json'='EC41A49956C7D360254FE24FE3C3642521BEF6236EC44215694AF613F2266DB7'
 }
 $all=@(Get-ChildItem -LiteralPath $package -Force)
