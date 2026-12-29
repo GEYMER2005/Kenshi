@@ -1,0 +1,7 @@
+# Paired quarry custody test: offline staging only
+
+The independent quarry witness is generated from the exact published vanilla observer source. The build verifies its normalized SHA-256, changes only the admission guards, and verifies that the complete Watch type remains identical. The archived vanilla observer and launch script are not edited.
+
+The generated assembly is restricted to direct physical DryWorkshop052-Paired-*-control and -active D lab runs, with matching LEB052_DRY_MODE and LEB052_DRY_WORKSHOP=OBSERVE-PAIRED-DRY-CARRY. The preflight pins the reviewed rebuilt Simulation DLL, new exact claimed FCS sibling and both unmodified level files, and the original spectator FCS. The source loader still requires the audited D junction targets and game/client fingerprints. This builder only compiles and prints separate observer and engine hashes; it cannot assemble or mount a client.
+
+Smoke build succeeded with the offline 47-check prototype (0 errors/warnings, no execution). That earlier engine DLL is not eligible for paired live intake; compile the observer again against the final reviewed pinned loader package. A control pass must prove independent native quarry stock appeared with no carrying or target deposits. An active pass also needs exact pickup and deposit receipts, genuine held actor and physical movement, clean explicit quit, and verified no further simulation after the accepted first deposit. A single transferred stone is not production at the refinery.
