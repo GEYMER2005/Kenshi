@@ -1,12 +1,22 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Package,[ValidateRange(35000,49000)][int]$Port=38462,
  [ValidateSet(18000,36000,81000)][int]$MaxTicks=36000,[ValidateRange(3,18)][int]$WallMinutes=12,
- [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$PlaceObserver,[switch]$CameraOnly,[switch]$NativeStart,[switch]$ObserveDemand,[switch]$HolyPrequalify,[switch]$HolyContactAnchors,[switch]$HolyExactCustody,[switch]$HolyWaterState)
+ [switch]$PrepareOnly,[switch]$LaunchApproved,[switch]$PlaceObserver,[switch]$CameraOnly,[switch]$NativeStart,[switch]$ObserveDemand,[switch]$HolyPrequalify,[switch]$HolyContactAnchors,[switch]$HolyExactCustody,[switch]$HolyWaterState,[switch]$DryStonePrequalify)
 $ErrorActionPreference='Stop'
 $enc=[Text.UTF8Encoding]::new($false)
 $lab='D:\Kenshi-LEB-Test';$sourceClient=Join-Path $lab 'client\0.52.0';$sourceGame=Join-Path $lab 'game'
 $mod='LEBTownProducerCustody052QA'
 $case=@{OPT='OBSERVE-NATIVE-92-93-ONLY';TOWN='158-rebirth-INGAME';OWNER='1084-gamedata.base';SOURCE='43.29:2175-Newwworld-INGAME';TARGET='43.29:2299-rebirth-INGAME'}
+if($DryStonePrequalify){
+    if($HolyPrequalify -or $HolyContactAnchors -or $HolyExactCustody -or $HolyWaterState -or $NativeStart -or
+       $PlaceObserver -or $CameraOnly -or $ObserveDemand){throw 'DryStonePrequalify is an exclusive authored native diagnostic.'}
+    if(!$PSBoundParameters.ContainsKey('MaxTicks')){$MaxTicks=18000}
+    if($MaxTicks -ne 18000){throw 'DryStonePrequalify is bounded to 18000 ticks.'}
+    $NativeStart=$true
+    $case.TOWN='187-rebirth-INGAME';$case.OWNER='1084-gamedata.base'
+    $case.SOURCE=$null;$case.TARGET=$null
+}
+$case.DRY_MATERIAL=if($DryStonePrequalify){'1'}else{$null}
 if($HolyWaterState){
     if(!$HolyExactCustody){throw 'HolyWaterState requires HolyExactCustody.'}
     if($MaxTicks -gt 36000){throw 'HolyWaterState is a bounded diagnostic; no dry window for the 81000-tick cap is verified.'}
@@ -27,14 +37,14 @@ if($HolyPrequalify){
     $case.TOWN='7-Newwworld-INGAME';$case.OWNER='1083-gamedata.base'
     $case.SOURCE=$null;$case.TARGET=$null
 }
-$case.PREQUALIFY=if($HolyPrequalify){'1'}else{$null}
+$case.PREQUALIFY=if($HolyPrequalify -or $DryStonePrequalify){'1'}else{$null}
 if($PrepareOnly -eq $LaunchApproved){throw 'Use exactly one of PrepareOnly or LaunchApproved.'}
 if($PrepareOnly -and $PlaceObserver){throw 'PrepareOnly may not authorize placement; no client.'}
 if($CameraOnly -and $PlaceObserver){throw "CameraOnly forbids player placement."}
 if($NativeStart -and ($PlaceObserver -or $CameraOnly)){throw "NativeStart forbids placement and camera overrides."}
 if($ObserveDemand -and !$NativeStart){throw 'ObserveDemand requires NativeStart.'}
 $startupCount=[int]$PlaceObserver.IsPresent+[int]$CameraOnly.IsPresent+[int][bool]$NativeStart
-$startName=if($HolyPrequalify -or $HolyExactCustody){'"LEB QA Holy Farm Scout"'}elseif($NativeStart){'"LEB QA Eyesocket Start"'}else{'"Empire Citizen"'}
+$startName=if($DryStonePrequalify){'"LEB QA Stone Camp Scout"'}elseif($HolyPrequalify -or $HolyExactCustody){'"LEB QA Holy Farm Scout"'}elseif($NativeStart){'"LEB QA Eyesocket Start"'}else{'"Empire Citizen"'}
 if($LaunchApproved -and ($startupCount -ne 1)){throw "Select exactly one live startup: CameraOnly or the single explicit player-only initial placement."}
 $case.CAMERA_ONLY=if($CameraOnly){"1"}else{"0"}
 function Plain([string]$p){$f=Get-Item -LiteralPath $p -Force;if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Redirected QA input: $p"};$f}
@@ -50,9 +60,9 @@ function Stage {
     $null=Plain $lab; $pkg=Confined $Package
     if((Split-Path -Leaf $pkg) -cne $mod -or (Split-Path -Leaf (Split-Path -Parent $pkg)) -cnotmatch '^TownCustody052-Package-[0-9]{8}-[0-9]{9}$'){throw 'Exact isolated D package required.'}
     $expected=@{
-        'LebNativeTownProducerCustody052.dll'=if($HolyWaterState){'E93AD00C88C824781928CC6FB672106CBA8E40256BA9237EA49EEED456821DBD'}elseif($HolyExactCustody){'679F3A4E588C7710F5DC8BD6EF25952842B3A34CD10A6DA257E5A8073D11ABBF'}elseif($HolyContactAnchors){ '1B5DE7A0AA815238681DEDE0593B9C0DD6C4C0ABF8EBA8CFDDF2DB4A5538A865' }elseif($HolyPrequalify){'470A66D54BD3C4A2DC458281837910AB5CAD2EA09EF6BB958422F55CB1E385C2'}elseif($ObserveDemand){'63006A22E41111F1AA5E9870D02E250AB502D28DEDC22751823FD1CD7C69A8CE'}else{'9F7F94E65BA11D71C9AAC774152E1AC8C6AB9F1BCF3E2596F4DE5619565A3726'}
+        'LebNativeTownProducerCustody052.dll'=if($DryStonePrequalify){'83031B7DE578612F587555F71099C9DB1001727DA4F694BC547617E53DD2E3F2'}elseif($HolyWaterState){'E93AD00C88C824781928CC6FB672106CBA8E40256BA9237EA49EEED456821DBD'}elseif($HolyExactCustody){'679F3A4E588C7710F5DC8BD6EF25952842B3A34CD10A6DA257E5A8073D11ABBF'}elseif($HolyContactAnchors){ '1B5DE7A0AA815238681DEDE0593B9C0DD6C4C0ABF8EBA8CFDDF2DB4A5538A865' }elseif($HolyPrequalify){'470A66D54BD3C4A2DC458281837910AB5CAD2EA09EF6BB958422F55CB1E385C2'}elseif($ObserveDemand){'63006A22E41111F1AA5E9870D02E250AB502D28DEDC22751823FD1CD7C69A8CE'}else{'9F7F94E65BA11D71C9AAC774152E1AC8C6AB9F1BCF3E2596F4DE5619565A3726'}
         'meitou.json'='9E399DADA7F303949A34108936C2CDB7E5EE432915E8BE6DEAB0CEF14880F365'
-        'LEBTownProducerCustody052QA.mod'=if($HolyPrequalify -or $HolyExactCustody){'F1362A320A309EBD0D9DCB7F9B2E4B10AF35C7F81ED781F491638E06F2DFF1CC'}elseif($NativeStart){'36DF4F4850A7C0D493DF1F53CE7C7DE4D9C0F4D5C141B65F84F0187FB481D93B'}else{'1CCCE0BE555CDF92E6F890949D05BCA4D3D04AC2EE55C2A504DB1ABC456DB158'}
+        'LEBTownProducerCustody052QA.mod'=if($DryStonePrequalify){'0CCC95F1376A016EDF2ABB1D2F93E27DA7BC30783F0D4BAD4763AC12466CF1F1'}elseif($HolyPrequalify -or $HolyExactCustody){'F1362A320A309EBD0D9DCB7F9B2E4B10AF35C7F81ED781F491638E06F2DFF1CC'}elseif($NativeStart){'36DF4F4850A7C0D493DF1F53CE7C7DE4D9C0F4D5C141B65F84F0187FB481D93B'}else{'1CCCE0BE555CDF92E6F890949D05BCA4D3D04AC2EE55C2A504DB1ABC456DB158'}
     }
     $files=@(Get-ChildItem -LiteralPath $pkg -Force)
     if($files.Count -ne $expected.Count -or @($files|Where-Object {$_.PSIsContainer -or !$expected.ContainsKey($_.Name)}).Count){throw 'Unexpected package entries.'}
@@ -110,7 +120,7 @@ function Start-Stage($item){
     }
     if(!$mask){throw 'No CPU mask for test child.'};$script:owned.ProcessorAffinity=[IntPtr]$mask
     if($script:owned.PriorityClass -ne [Diagnostics.ProcessPriorityClass]::Idle -or [long]$script:owned.ProcessorAffinity -ne $mask){throw 'Test child limits readback failed.'}
-    $until=[DateTime]::UtcNow.AddSeconds($(if($HolyExactCustody){360}else{150}))
+    $until=[DateTime]::UtcNow.AddSeconds($(if($HolyExactCustody -or $DryStonePrequalify){360}else{150}))
     do{
         if($script:owned.HasExited -or [DateTime]::UtcNow -gt $until){throw 'Exact isolated child did not boot.'}
         if(Match 'no-gpu\s+world ready'){break};Start-Sleep -Milliseconds 250
@@ -125,6 +135,9 @@ function Start-Stage($item){
 }
 function Ask([ValidatePattern('^(speed [01]|step (?:150|300)|observe --radius 1800|tp 52075 -9675|camera focus 52075 -9675|navnear 52075 -9675 200|town Eyesocket|quit)$')][string]$cmd){
     if(!$LaunchApproved -or $PrepareOnly -or !$lease -or !$script:tcp){throw 'No approved owned live protocol.'}
+    if($DryStonePrequalify -and $cmd -cnotmatch '^(speed 0|step (?:150|300)|observe --radius 1800|quit)$'){
+        throw 'Dry native prequalification only allows bounded read-only observation.'
+    }
     if($NativeStart -and $cmd -match '^(tp|camera) '){throw 'NativeStart forbids post-start relocation.'}
     if($cmd -match "^(camera|navnear|town|speed 1)" -and !$CameraOnly){throw "Camera diagnostic command outside dedicated read-only mode."}
     if($CameraOnly -and $cmd -like "camera focus *"){
@@ -162,6 +175,39 @@ try{
     Start-Stage $stage
     $null=Ask 'speed 0';$null=Ask 'step 150'
     if(!(Match 'TOWN_CUSTODY052 ARMED .*"readOnly":true')){throw 'Observer did not arm in exact fresh run.'}
+    if($DryStonePrequalify){
+        if(!(Match 'TOWN_CUSTODY052 DRY_ARMED .*"townKey":"187-rebirth-INGAME".*"ownerKey":"1084-gamedata.base".*"readOnly":true')){
+            throw 'Exact dry native observer did not arm.'
+        }
+        $first=Observe-One
+        if([Math]::Pow($first.X-46783.832,2)+[Math]::Pow($first.Z+85386.336,2) -gt 640000){
+            throw 'Exact authored Stone Camp native spawn not witnessed; no relocation.'
+        }
+        $wall=[DateTime]::UtcNow.AddMinutes($WallMinutes);$last=$first.Tick;$repeated=$null
+        while([DateTime]::UtcNow -lt $wall -and $last-$first.Tick+300 -le $MaxTicks){
+            $step=Ask 'step 300'
+            if([long]$step.tick -le $last -or [long]$step.tick-$last -gt 300){throw 'Dry native tick continuity lost.'}
+            $last=[long]$step.tick;$now=Observe-One
+            if($now.Id -cne $first.Id -or $now.Tick -ne $last -or [Math]::Abs($now.X-$first.X) -gt 8 -or [Math]::Abs($now.Z-$first.Z) -gt 8){
+                throw 'Dry native observer moved or lost continuity; no correction.'
+            }
+            $repeated=Match 'TOWN_CUSTODY052 DRY_REPEAT .*"repeated":\[\{'
+            if($repeated){break}
+        }
+        $census=@(Select-String -LiteralPath $script:out -Pattern 'TOWN_CUSTODY052 DRY_PREQUALIFY .*"town":"187-rebirth-INGAME".*"owner":"1084-gamedata.base".*"readOnly":true'|ForEach-Object Line)
+        $null=Ask 'quit'
+        if(!$script:owned.WaitForExit(60000)){throw 'Owned dry client did not quit after 60s.'}
+        if($script:owned.ExitCode -ne 0){throw "Owned dry client exit code $($script:owned.ExitCode)."}
+        $save=Join-Path $stage.Profile 'save'
+        if((Test-Path -LiteralPath $save) -and @(Get-ChildItem -LiteralPath $save -Force).Count){throw 'Unexpected native saves in dry prequalification.'}
+        $classification=if($repeated){'repeatable-dry-candidate-only'}elseif($census.Count){'bounded-no-repeatable-dry-candidate'}else{'no-loaded-exact-town-census'}
+        @{mode='dry-native-prequalification-only';classification=$classification;start=$first;lastTick=$last;census=$census;
+          repeated=if($repeated){$repeated.Line}else{$null};authority=$false;pickup=$false;arrival=$false;delivery=$false;
+          saves=0;npcOrdersIssued=0;createdStock=$false}|ConvertTo-Json -Depth 6|
+            Set-Content -LiteralPath (Join-Path $stage.Run 'DRY-OBSERVATION.json') -Encoding utf8NoBOM
+        "DRY OBSERVATION ONLY: $($stage.Run) | $classification"
+        return
+    }
     if($CameraOnly){
         $before=Observe-One
         $null=Ask 'camera focus 52075 -9675'

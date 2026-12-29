@@ -25,6 +25,19 @@ function Start-Process {
     $script:argList=$ArgumentList
     $script:starts++
     $script:bootMode=$env:LEB052_TOWN_CUSTODY_CAMERA_ONLY
+    if($env:LEB052_TOWN_CUSTODY_DRY_MATERIAL -ceq '1'){
+        $vars=[Environment]::GetEnvironmentVariables()
+        if($env:LEB052_TOWN_CUSTODY_OPT -cne 'OBSERVE-NATIVE-92-93-ONLY' -or
+           $env:LEB052_TOWN_CUSTODY_TOWN -cne '187-rebirth-INGAME' -or
+           $env:LEB052_TOWN_CUSTODY_OWNER -cne '1084-gamedata.base' -or
+           $env:LEB052_TOWN_CUSTODY_PREQUALIFY -cne '1' -or
+           $env:LEB052_TOWN_CUSTODY_CAMERA_ONLY -cne '0' -or
+           $vars.Contains('LEB052_TOWN_CUSTODY_HOLY_EXACT') -or
+           $vars.Contains('LEB052_TOWN_CUSTODY_SOURCE') -or $vars.Contains('LEB052_TOWN_CUSTODY_TARGET')){
+            throw 'BAD DRY NATIVE PREQUALIFIER ENV'
+        }
+        throw 'MOCK ONLY DRY PROCESS INTERCEPT'
+    }
     if($env:LEB052_TOWN_CUSTODY_HOLY_EXACT -ceq '1'){
         if($env:LEB052_TOWN_CUSTODY_TOWN -cne '7-Newwworld-INGAME' -or
            $env:LEB052_TOWN_CUSTODY_OWNER -cne '1083-gamedata.base' -or
@@ -157,3 +170,23 @@ Expect 'Exact D QA hash mismatch*' @{Package=$exactPkg;PrepareOnly=$true;HolyExa
 $out=& $run -Package $waterPkg -HolyExactCustody -HolyWaterState -PrepareOnly
 if($out -notlike '*PREPARED virgin D native observer*' -or $script:starts -ne 5 -or $script:leases -ne 5){throw 'Holy Water PrepareOnly acquired lease or process'}
 'PASS: exact distinct Holy water diagnostics pin, finite budget, no process.'
+
+$dryPkg="$root\TownCustody052-Package-20261229-040437453\LEBTownProducerCustody052QA"
+Expect 'DryStonePrequalify is an exclusive*' @{Package=$dryPkg;DryStonePrequalify=$true;NativeStart=$true;PrepareOnly=$true}
+Expect 'DryStonePrequalify is an exclusive*' @{Package=$dryPkg;DryStonePrequalify=$true;PlaceObserver=$true;LaunchApproved=$true}
+Expect 'DryStonePrequalify is an exclusive*' @{Package=$dryPkg;DryStonePrequalify=$true;HolyPrequalify=$true;PrepareOnly=$true}
+Expect 'DryStonePrequalify is bounded*' @{Package=$dryPkg;DryStonePrequalify=$true;PrepareOnly=$true;MaxTicks=36000}
+Expect 'Exact D QA hash mismatch*' @{Package=$dryPkg;PrepareOnly=$true}
+Expect 'Exact D QA hash mismatch*' @{Package=$waterPkg;DryStonePrequalify=$true;PrepareOnly=$true}
+$out=& $run -Package $dryPkg -DryStonePrequalify -PrepareOnly
+if($out -notlike '*PREPARED virgin D native observer*' -or $script:starts -ne 5 -or $script:leases -ne 5){throw 'Dry PrepareOnly reached lease/process'}
+Expect 'MOCK ONLY DRY PROCESS INTERCEPT*' @{Package=$dryPkg;DryStonePrequalify=$true;LaunchApproved=$true}
+if($script:starts -ne 6 -or $script:leases -ne 6 -or
+   $script:argList[[Array]::IndexOf($script:argList,'--new-game')+1] -cne '"LEB QA Stone Camp Scout"'){
+    throw 'Wrong dry native startup interception'
+}
+$DryStonePrequalify=$true;$NativeStart=$true;$CameraOnly=$PlaceObserver=$false;$script:tcp='mock'
+foreach($command in @('tp 52075 -9675','camera focus 52075 -9675','town Eyesocket','speed 1')){
+    try{Ask $command;throw 'Dry command not rejected'}catch{if($_.Exception.Message -notlike 'Dry native prequalification only allows*'){throw}}
+}
+'PASS: exact distinct dry native startup pin, 18000 ticks, no lease or client in PrepareOnly, process intercepted and no relocation/camera/unbounded speed.'
