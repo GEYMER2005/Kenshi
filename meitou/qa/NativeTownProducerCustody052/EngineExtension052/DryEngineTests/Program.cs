@@ -423,6 +423,35 @@ Assert(WarehouseProduced(clonePut,beforeTake with{Tick=10,Stock=0},false)&&Wareh
     !clonePut.Put(labWorld,warehouseTown,9,warehouseSource,warehouseTarget,warehouseProduct,who,beforePut,
         afterPut with{Stored=[WarehouseReceiptLedger.Copy(new ItemInstance{Record=warehouseProduct,Type=FcsRecordType.Item,Quantity=1,Charges=1,MaxCharges=1,Width=2,Height=2,Section="main"})]},product,true,true,true),
     "A visually identical replacement object must not count as delivered.");
+const string nativeWarehouseProduct="580-gamedata.base";
+var nativeProduct=factory.Create(nativeWarehouseProduct,1)??throw new InvalidOperationException("Native building material record absent");
+var producer=new Machine{Site="test-native-producer",Status=2,Data=target.Data,
+    Output=new(new(nativeWarehouseProduct,20)){Count=1,Progress=.004f}};
+var warehouseRegistry=new MachineRegistry();warehouseRegistry.Add(producer);
+var lotBag=new Inventory(8,10);var lotStore=new Inventory(6,3);
+var preparedLot=new PreparedWarehouseLot(producer,lotBag,lotStore,nativeWarehouseProduct);
+var takeCut=new WarehouseCut(10,warehouseRegistry.Version,1,0,0);
+Assert(!preparedLot.TakePrepared(warehouseRegistry,10,takeCut with{Version=takeCut.Version+1},nativeProduct).Committed&&
+    producer.Output.Count==1&&lotBag.Items.Count==0&&lotStore.Items.Count==0&&warehouseRegistry.Version==takeCut.Version,
+    "Stale native source stock cut must leave both inventories and output unchanged.");
+var preparedTake=preparedLot.TakePrepared(warehouseRegistry,10,takeCut,nativeProduct);
+Assert(preparedTake.Committed&&producer.Output.Count==0&&producer.Output.Progress==.004f&&
+    lotBag.Items is [var exact]&&ReferenceEquals(exact,nativeProduct)&&lotStore.Items.Count==0,"Native output debit must create exactly one original physical token.");
+var warehousePutCut=preparedTake.After with{Tick=20};
+var obstruction=new ItemInstance{Record="unrelated-blocker",Width=1,Height=1,Quantity=1,Section="main"};
+lotStore.Items.Add(obstruction);
+Assert(!preparedLot.PutPrepared(warehouseRegistry,20,warehousePutCut,nativeProduct).Committed&&lotStore.Items.Contains(obstruction)&&
+    lotBag.Items.Contains(nativeProduct)&&producer.Output.Count==0&&warehouseRegistry.Version==warehousePutCut.Version,
+    "Refusal after a valid carry must preserve the native token and unrelated grid exactly.");
+lotStore.Items.Remove(obstruction);
+var fakeTwin=factory.Create(nativeWarehouseProduct,1)!;
+Assert(!preparedLot.PutPrepared(warehouseRegistry,20,warehousePutCut,fakeTwin).Committed&&lotBag.Items.Contains(nativeProduct)&&
+    lotStore.Items.Count==0&&warehouseRegistry.Version==warehousePutCut.Version,"Identical variant cannot replace exact reported native token.");
+var preparedPut=preparedLot.PutPrepared(warehouseRegistry,20,warehousePutCut,nativeProduct);
+Assert(preparedPut.Committed&&lotBag.Items.Count==0&&lotStore.Items is [var depositedProduct]&&ReferenceEquals(depositedProduct,nativeProduct)&&
+    preparedPut.After==new WarehouseCut(20,warehousePutCut.Version+1,0,0,1)&&
+    !preparedLot.PutPrepared(warehouseRegistry,20,preparedPut.After,nativeProduct).Committed,
+    "Exact native fixed-cell move must retain object identity and refuse duplicate deposit.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal

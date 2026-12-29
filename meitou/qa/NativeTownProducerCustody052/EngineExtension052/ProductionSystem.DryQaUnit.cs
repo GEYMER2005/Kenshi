@@ -219,6 +219,69 @@ public sealed partial class ProductionSystem
             return true;
         }
     }
+    // Detached serial kernel, deliberately not wired to the World or loaded actor. Native callers
+    // must independently bind the actual container alias/permissions and production/held-goal proof.
+    internal readonly record struct WarehouseCut(long Tick,long Version,int Stock,int Bag,int Grid);
+    internal readonly record struct WarehouseMove(bool Committed,WarehouseCut Before,WarehouseCut After,ItemInstance? Item);
+    internal sealed class PreparedWarehouseLot(Machine source,Inventory bag,Inventory grid,string record)
+    {
+        private ItemInstance? _item;
+        private WarehouseReceiptLedger.Variant? _variant;
+        private long _pickupTick=-1;
+        private bool _delivered;
+        private static WarehouseMove Refused=>new(false,default,default,null);
+        private WarehouseCut Cut(MachineRegistry registry,long tick)=>
+            new(tick,registry.Version,source.Output?.Count??-1,bag.All().Where(i=>i.Record==record).Sum(i=>i.Quantity),
+                grid.All().Where(i=>i.Record==record).Sum(i=>i.Quantity));
+        private bool PlainUnit(ItemInstance i)=>i.Record==record&&i is
+            { Type:FcsRecordType.Item,Quantity:1,Death:false,Unique:false,IsLocked:false,Lock:null,IsFood:false,
+                ItemFunction:0,Contents:null,Buyback:null,Rotated:false }&&i.Mark==StolenMark.None&&
+            i.Width>0&&i.Height>0&&float.IsFinite(i.Quality)&&i.Charges==i.MaxCharges&&i.MaxCharges is 0 or 1;
+        private bool Exact(MachineRegistry registry,long tick,WarehouseCut expected)=>
+            tick>=0&&registry.Version>=0&&registry.Version<long.MaxValue&&!_delivered&&
+            !ReferenceEquals(bag,grid)&&bag.Backpack is null&&grid.Backpack is null&&
+            source.Output is { } output&&output.Recipe.Item==record&&output.Count>=0&&output.Count<=output.Recipe.Capacity&&
+            !string.IsNullOrWhiteSpace(record)&&ReferenceEquals(registry.Find(source.Site),source)&&
+            Cut(registry,tick)==expected;
+
+        internal WarehouseMove TakePrepared(MachineRegistry registry,long tick,WarehouseCut expected,ItemInstance canonical)
+        {
+            if(!Exact(registry,tick,expected)||_item is not null||expected.Stock!=1||expected.Bag!=0||expected.Grid!=0||
+               grid.Items.Count!=0||!PlainUnit(canonical)||bag.All().Any(i=>ReferenceEquals(i,canonical)||i.Record==record)||
+               !grid.FindCell("main",canonical.Width,canonical.Height,out _,out _)||
+               !bag.FindCell("main",canonical.Width,canonical.Height,out int x,out int y)||bag.Items.Count==int.MaxValue)
+                return Refused;
+            // Allocate any List backing capacity before removing material from the actual output.
+            bag.Items.EnsureCapacity(bag.Items.Count+1);
+            canonical.Section="main";canonical.X=x;canonical.Y=y;
+            var variant=WarehouseReceiptLedger.Of(canonical);
+            var receipt=new WarehouseMove(true,expected,expected with{Version=expected.Version+1,Stock=0,Bag=1},canonical);
+            // No callbacks, allocations, inventory merging or fallible validation after this cut.
+            bag.Items.Add(canonical);source.Output!.Count--;if(source.Status==1)source.Status=2;registry.Touch();
+            _item=canonical;_variant=variant;_pickupTick=tick;
+            return receipt;
+        }
+
+        internal WarehouseMove PutPrepared(MachineRegistry registry,long tick,WarehouseCut expected,ItemInstance token)
+        {
+            if(!Exact(registry,tick,expected)||tick<=_pickupTick||tick-_pickupTick>900||
+               expected.Stock!=0||expected.Bag!=1||expected.Grid!=0||grid.Items.Count!=0||
+               !ReferenceEquals(token,_item)||!PlainUnit(token)||_variant!=WarehouseReceiptLedger.Of(token)||
+               token.Section!="main"||bag.Items.Count(i=>ReferenceEquals(i,token))!=1||
+               bag.All().Count(i=>i.Record==record)!=1||
+               !grid.FindCell("main",token.Width,token.Height,out int x,out int y)||grid.Items.Count==int.MaxValue)
+                return Refused;
+            int index=bag.Items.IndexOf(token);
+            if(index<0||!grid.IsFree("main",x,y,token.Width,token.Height))return Refused;
+            // Native fixed-cell MoveIntoGrid shape, but exact top-level index and preallocated
+            // destination guarantee a non-failing finite sequence with no other actor observing it.
+            grid.Items.EnsureCapacity(grid.Items.Count+1);
+            var receipt=new WarehouseMove(true,expected,expected with{Version=expected.Version+1,Bag=0,Grid=1},token);
+            bag.Items.RemoveAt(index);token.Section="main";token.X=x;token.Y=y;grid.Items.Add(token);registry.Touch();
+            _delivered=true;_item=null;
+            return receipt;
+        }
+    }
     // Generic detached acceptance ledger for one independently produced native item.
     // It never invokes a game command or writes a native Inventory or ItemInstance.
     internal sealed class WarehouseReceiptLedger(World world,string town,int owner,string source,string target,string record)
