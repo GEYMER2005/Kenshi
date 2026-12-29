@@ -219,6 +219,107 @@ public sealed partial class ProductionSystem
             return true;
         }
     }
+    // Generic detached dry-material path. No World host calls this; the reviewed future host
+    // must independently derive the two exact native owner/role/contact certificates.
+    internal sealed record NativeLotScope(World World,string Town,int Owner,string Source,string Target,
+        CharacterId Producer,string ProducerPackage,CharacterId Porter,string PorterPackage);
+    internal readonly record struct NativeLotCut(long Tick,long Version,int Stock,int Bag,int Target,float Level);
+    internal readonly record struct NativeLotReceipt(bool Committed,NativeLotCut Before,NativeLotCut After,ItemInstance? Unit);
+    internal sealed class PreparedNativeConsumerLot
+    {
+        private readonly NativeLotScope _scope;
+        private readonly Machine _source,_target;
+        private readonly InputSlot _input;
+        private readonly Inventory _bag;
+        private readonly string _record;
+        private long _emptyTick=-1,_minedTick=-1,_pickupTick=-1;
+        private ItemInstance? _unit;
+        private WarehouseReceiptLedger.Variant? _variant;
+        private bool _certified,_terminal;
+        private PreparedNativeConsumerLot(NativeLotScope scope,Machine source,Machine target,Inventory bag,string record,InputSlot input)
+        { _scope=scope;_source=source;_target=target;_bag=bag;_record=record;_input=input; }
+        internal string Record=>_record;
+
+        internal static PreparedNativeConsumerLot? Prepare(NativeLotScope scope,Machine source,Machine target,Inventory bag,
+            bool independentlyVerifiedOwnerAndRoles)
+        {
+            if(!independentlyVerifiedOwnerAndRoles||scope.World.Characters.Phase!=TablePhase.Commit||scope.Owner<0||
+               scope.Producer.IsNone||scope.Porter.IsNone||scope.Producer==scope.Porter||
+               string.IsNullOrWhiteSpace(scope.ProducerPackage)||string.IsNullOrWhiteSpace(scope.PorterPackage)||
+               string.IsNullOrWhiteSpace(scope.Town)||scope.Source!=source.Site||scope.Target!=target.Site||scope.Source==scope.Target||
+               !IsTownWork(scope.Source)||!IsTownWork(scope.Target)||ReferenceEquals(source,target)||source.Farm is not null||
+               target.Farm is not null||source.Storage is not null||target.Storage is not null||source.Craft is not null||target.Craft is not null||
+               source.Output is not { Count:0,Recipe.Item:{Length:>0} record }||
+               target.Output is not { Full:false }||target.Output.Recipe.Item==record||
+               target.Inputs.Where(x=>x.Item==record).Take(2).ToArray() is not [var matched]||
+               !EligibleSlot(target,matched)||bag.Backpack is not null||bag.All().Any(x=>x.Record==record)||
+               !ReferenceEquals(scope.World.Machines.Find(source.Site),source)||!ReferenceEquals(scope.World.Machines.Find(target.Site),target))return null;
+            return new(scope,source,target,bag,record,matched);
+        }
+
+        // Initial dry whole-unit lane deliberately excludes crops, partial native Level,
+        // strays and duplicate SKU inputs. Recipe rate is not interpreted as transferred count.
+        private static bool EligibleSlot(Machine target,InputSlot slot)=>
+            float.IsFinite(slot.Rate)&&slot.Rate>0&&slot.Count>=0&&slot.Count<slot.Recipe.Capacity&&
+            slot.Level==0&&slot.StrayCount==0&&slot.FillRoom>0&&target.FillOrder.Contains(slot);
+
+        private bool Exact(NativeLotScope context)=>!_terminal&&context==_scope&&context.World.Characters.Phase==TablePhase.Commit&&
+            ReferenceEquals(context.World.Machines.Find(_source.Site),_source)&&ReferenceEquals(context.World.Machines.Find(_target.Site),_target)&&
+            _source.Output is { } o&&o.Recipe.Item==_record&&o.Count>=0&&o.Count<=o.Recipe.Capacity&&
+            _target.Output is {Full:false}&&_target.Inputs.Where(x=>x.Item==_record).Take(2).ToArray() is [var input]&&
+            ReferenceEquals(input,_input)&&EligibleSlot(_target,_input)&&_bag.Backpack is null;
+        private NativeLotCut Cut(NativeLotScope s)=>new(s.World.Tick,s.World.Machines.Version,_source.Output!.Count,
+            _bag.All().Where(x=>x.Record==_record).Sum(x=>x.Quantity),_input.Count,_input.Level);
+        private bool Refuse(){_terminal=true;return false;}
+        private NativeLotReceipt Stop(){_terminal=true;return new(false,default,default,null);}
+        internal bool ObserveProduced(NativeLotScope context,CharacterId exactProducer,bool nativeOperationAndContact)
+        {
+            if(!Exact(context)||exactProducer!=context.Producer||_certified||Cut(context).Bag!=0)return Refuse();
+            var cut=Cut(context);
+            if(cut.Stock==0){_emptyTick=cut.Tick;return true;}
+            if(cut.Stock!=1||_emptyTick<0||cut.Tick!=_emptyTick+1||!nativeOperationAndContact)return Refuse();
+            _minedTick=cut.Tick;_certified=true;return true;
+        }
+
+        private bool Plain(ItemInstance i)=>i.Record==_record&&i is
+            { Type:FcsRecordType.Item,Quantity:1,Death:false,Unique:false,IsLocked:false,Lock:null,IsFood:false,
+                ItemFunction:0,Contents:null,Buyback:null,Rotated:false }&&i.Mark==StolenMark.None&&
+            i.Width>0&&i.Height>0&&float.IsFinite(i.Quality)&&i.Charges==i.MaxCharges&&i.MaxCharges is 0 or 1;
+
+        internal NativeLotReceipt Take(NativeLotScope context,CharacterId exactPorter,NativeLotCut expected,ItemFactory factory,
+            bool actualOwnedGoalAndSourceContact)
+        {
+            if(!Exact(context)||exactPorter!=context.Porter||!actualOwnedGoalAndSourceContact||!_certified||_unit is not null||
+               expected!=Cut(context)||expected.Tick<_minedTick||expected.Tick-_minedTick>300||expected.Stock!=1||expected.Bag!=0||
+               expected.Version<0||expected.Version==long.MaxValue||factory.Create(_record,1) is not {} canonical||!Plain(canonical)||
+               ! _bag.FindCell("main",canonical.Width,canonical.Height,out int x,out int y)||_bag.Items.Count==int.MaxValue)
+                return Stop();
+            _bag.Items.EnsureCapacity(_bag.Items.Count+1);
+            canonical.Section="main";canonical.X=x;canonical.Y=y;
+            var variant=WarehouseReceiptLedger.Of(canonical);
+            var receipt=new NativeLotReceipt(true,expected,expected with{Version=expected.Version+1,Stock=0,Bag=1},canonical);
+            _bag.Items.Add(canonical);_source.Output!.Count--;if(_source.Status==1)_source.Status=2;context.World.Machines.Touch();
+            _unit=canonical;_variant=variant;_pickupTick=expected.Tick;
+            return receipt;
+        }
+
+        internal NativeLotReceipt Put(NativeLotScope context,CharacterId exactPorter,NativeLotCut expected,ItemInstance token,
+            bool actualOwnedGoalAndTargetContact,bool witnessedNativeWalk)
+        {
+            if(!Exact(context)||exactPorter!=context.Porter||!actualOwnedGoalAndTargetContact||!witnessedNativeWalk||
+               !_certified||!ReferenceEquals(_unit,token)||!Plain(token)||_variant!=WarehouseReceiptLedger.Of(token)||
+               expected!=Cut(context)||expected.Stock!=0||expected.Bag!=1||expected.Level!=0||expected.Tick<=_pickupTick||
+               expected.Tick-_pickupTick>900||expected.Version<0||expected.Version==long.MaxValue||
+               token.Section!="main"||_bag.Items.Count(x=>ReferenceEquals(x,token))!=1||_bag.All().Count(x=>x.Record==_record)!=1)
+                return Stop();
+            int index=_bag.Items.IndexOf(token);
+            if(index<0||_input.Count==int.MaxValue)return Stop();
+            var receipt=new NativeLotReceipt(true,expected,expected with{Version=expected.Version+1,Bag=0,Target=expected.Target+1},null);
+            _bag.Items.RemoveAt(index);_input.Count++;context.World.Machines.Touch();
+            _terminal=true;_unit=null;
+            return receipt;
+        }
+    }
     // Detached serial kernel, deliberately not wired to the World or loaded actor. Native callers
     // must independently bind the actual container alias/permissions and production/held-goal proof.
     internal readonly record struct WarehouseCut(long Tick,long Version,int Stock,int Bag,int Grid);

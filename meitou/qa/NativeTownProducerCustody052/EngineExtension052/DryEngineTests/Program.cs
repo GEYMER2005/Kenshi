@@ -459,6 +459,39 @@ Assert(shortRemaining.WholeLengthBelow100&&shortRemaining.RemainingLengthCouldQu
 var unsafeRemaining=DryCarryPlanner.AuditRoute(new PathResult([new(0,0,0),new(60,0,0)]),new(0,0,0),new(60,0,0),p=>p.X!=8);
 Assert(!unsafeRemaining.RemainingLengthCouldQualify&&unsafeRemaining.SurfaceReject=="segment:1:1",
     "Route detail must identify the first unsafe interpolated point.");
+using(var genericWorld=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0)))
+{
+    var mineActor=new CharacterId(11,0);var portActor=new CharacterId(12,0);
+    const string inputRecord="1515-gamedata.base";
+    var source2=new Machine{Site="townwork:generic-source",Status=2,Data=source.Data,Output=new(new(inputRecord,10))};
+    var target2=new Machine{Site="townwork:generic-target",Status=2,Data=target.Data,
+        Inputs=[new(new(inputRecord,10,2))],Output=new(new("580-gamedata.base",10))};
+    genericWorld.Machines.Add(source2);genericWorld.Machines.Add(target2);
+    var scope=new NativeLotScope(genericWorld,"generic-town",9,source2.Site,target2.Site,mineActor,"native-miner-role",portActor,"native-porter-role");
+    var bag2=new Inventory(8,10);
+    genericWorld.Characters.Phase=TablePhase.Commit;
+    Assert(PreparedNativeConsumerLot.Prepare(scope with{Porter=mineActor},source2,target2,bag2,true) is null&&
+        PreparedNativeConsumerLot.Prepare(scope,source2,target2,bag2,false) is null,"Separate exact authorized roles and owner certificate required.");
+    target2.Inputs[0].Level=.5f;
+    Assert(PreparedNativeConsumerLot.Prepare(scope,source2,target2,bag2,true) is null,"Fractional native level cannot pass dry lot.");
+    target2.Inputs[0].Level=0;
+    var candidate=PreparedNativeConsumerLot.Prepare(scope,source2,target2,bag2,true)??throw new InvalidOperationException("Native generic dry lot shape rejected");
+    Assert(candidate.Record==inputRecord&&candidate.ObserveProduced(scope,mineActor,false),"Virgin edge must derive record from same native recipe.");
+    genericWorld.Characters.Phase=TablePhase.Outside;genericWorld.RunTick(publish:false,views:false);genericWorld.Characters.Phase=TablePhase.Commit;
+    source2.Output.Count=1;
+    Assert(candidate.ObserveProduced(scope,mineActor,true),"Adjacent native production certificate required.");
+    var expected=new NativeLotCut(genericWorld.Tick,genericWorld.Machines.Version,1,0,0,0);
+    var receipt=candidate.Take(scope,portActor,expected,factory,true);
+    Assert(receipt.Committed&&receipt.Unit is {} exactProduct&&ReferenceEquals(bag2.Items.Single(),exactProduct)&&source2.Output.Count==0&&
+        target2.Inputs[0].Count==0,"Exact distinct porter takes one actual native canonical token, not assignment to miner.");
+    genericWorld.Characters.Phase=TablePhase.Outside;genericWorld.RunTick(publish:false,views:false);genericWorld.Characters.Phase=TablePhase.Commit;
+    var targetCut=receipt.After with{Tick=genericWorld.Tick};
+    var placedNative=candidate.Put(scope,portActor,targetCut,receipt.Unit!,true,true);
+    Assert(placedNative.Committed&&source2.Output.Count==0&&bag2.Items.Count==0&&target2.Inputs[0].Count==1&&target2.Inputs[0].Level==0&&
+        !candidate.Put(scope,portActor,placedNative.After,receipt.Unit!,true,true).Committed,
+        "One exact native whole ingredient conserved, duplicate native lot forbidden.");
+    genericWorld.Characters.Phase=TablePhase.Outside;
+}
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal
