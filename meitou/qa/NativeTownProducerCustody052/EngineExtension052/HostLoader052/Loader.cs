@@ -75,7 +75,7 @@ public sealed class Loader:IMod
     public void Initialize(ModContext ctx)
     {
         var mode=Environment.GetEnvironmentVariable("LEB052_DRY_MODE");
-        if(mode is not ("control" or "active" or "diagnose")||
+        if(mode is not ("control" or "active" or "diagnose" or "active-two" or "control-two")||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} rawProfile||
            Environment.GetEnvironmentVariable("KENSHI_PATH") is not {} rawGame||
            !Path.IsPathFullyQualified(rawProfile)||!Path.IsPathFullyQualified(rawGame))return;
@@ -107,14 +107,17 @@ public sealed class Loader:IMod
                Array.IndexOf(args,"--new-game")+1>=args.Length||args[Array.IndexOf(args,"--new-game")+1]!="LEB QA Dry Workshop Scout"||
                Directory.Exists(Path.Combine(profile,"save"))&&Directory.EnumerateFileSystemEntries(Path.Combine(profile,"save")).Any())
                 return;
-            if(mode=="active")
+            int horizon=0;
+            if(mode=="control-two"&&(!int.TryParse(Environment.GetEnvironmentVariable("LEB052_DRY_TWO_HORIZON"),out horizon)||
+               horizon is <7000 or >36000))return;
+            if(mode is "active" or "active-two")
             {
                 ctx.AddGoalType(ProductionSystem.DryCarryGoal,"QA dry workshop carry");
                 ctx.AddGoalType(ProductionSystem.DryCarryWalk,"QA dry workshop walk");
                 ctx.AddGoalType(DryQaCarryHost.WaitRow,"QA dry workshop wait");
             }
             ctx.AddSystem("leb-dry-workshop-private-host",_=>new DryQaCarryHost(
-                mode switch {"active"=>DryQaCarryHost.Mode.Active,"diagnose"=>DryQaCarryHost.Mode.Diagnose,_=>DryQaCarryHost.Mode.Disabled},true,ctx.Log),SystemAnchor.End);
+                mode switch {"active"=>DryQaCarryHost.Mode.Active,"active-two"=>DryQaCarryHost.Mode.ActiveTwo,"control-two"=>DryQaCarryHost.Mode.ControlTwo,"diagnose"=>DryQaCarryHost.Mode.Diagnose,_=>DryQaCarryHost.Mode.Disabled},true,ctx.Log,horizon),SystemAnchor.End);
         }
         catch(Exception ex) when(ex is IOException or ArgumentException or UnauthorizedAccessException)
         {ctx.LogError("DRY_CARRY052 refused physical stage: "+ex.GetType().Name);}

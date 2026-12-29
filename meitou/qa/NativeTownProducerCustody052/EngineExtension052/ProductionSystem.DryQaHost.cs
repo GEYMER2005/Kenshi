@@ -14,7 +14,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
 {
     internal const TaskType WaitRow=(TaskType)37203;
     internal const string GoalOwner="leb-private-dry-carry-052-qa";
-    internal enum Mode { Disabled, Active, Diagnose, ActiveTwo }
+    internal enum Mode { Disabled, Active, Diagnose, ActiveTwo, ControlTwo }
     private sealed record Offer(CharacterId Actor,long Published,float Desire);
     private Offer? _offer;
     private World? _world;
@@ -24,6 +24,10 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     private ProductionSystem.DryTwoLotLedger? _two;
     private ItemInstance? _twoToken;
     private long _accumulated=-1;
+    private readonly int _controlTwoHorizon;
+    private CharacterId _controlTwoActor=CharacterId.None;
+    private long _controlTwoEmpty=-1;
+    private bool _controlTwoMined;
     private (int Count,float Level,int Output) _refineryLast=(2,0,0);
     private bool Two=>_mode==Mode.ActiveTwo;
     private bool Active=>_mode is Mode.Active or Mode.ActiveTwo;
@@ -34,7 +38,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     private string? _lastState;
     private readonly DryQaChooserTrace _chooserTrace=new();
     private int _chooserNotes;
-    private string ModeName=>_mode switch {Mode.Active=>"active", Mode.Diagnose=>"diagnose",Mode.ActiveTwo=>"active-two", _=>"control"};
+    private string ModeName=>_mode switch {Mode.Active=>"active", Mode.Diagnose=>"diagnose",Mode.ActiveTwo=>"active-two",Mode.ControlTwo=>"control-two", _=>"control"};
     private DryQaReceiptBarrier _receiptBarrier = new();
     internal ProductionSystem.DryUnitReceipt? TerminalReceipt => _receiptBarrier.Receipt;
     internal int CommitVisits { get; private set; }
@@ -45,8 +49,8 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
 
     // Only private offline tests and a future reviewed host within the overlay assembly can create it.
     // The test authorization bit is not exported to code mods or to vanilla console commands.
-    internal DryQaCarryHost(Mode mode=Mode.Disabled,bool physicalStageApproved=false,Action<string>? log=null)
-    { _mode=mode; _physicalStageApproved=physicalStageApproved; _log=log; if(Two)_planner=new(twoProof:true); }
+    internal DryQaCarryHost(Mode mode=Mode.Disabled,bool physicalStageApproved=false,Action<string>? log=null,int controlTwoHorizon=0)
+    { _mode=mode; _physicalStageApproved=physicalStageApproved; _log=log; _controlTwoHorizon=controlTwoHorizon; if(Two)_planner=new(twoProof:true); }
 
     internal bool WantsRegistration=>Active&&_physicalStageApproved;
     public void Register(ChooserRegistry chooser)
@@ -64,7 +68,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
            _physicalStageApproved&&(!Active||_ready))
         {
             _controlArmed=_mode==Mode.Disabled;
-            if(Two)NoteTwo("ARMED",new{world.Tick,mode=ModeName,town=ProductionSystem.DryQaTown,owner=ProductionSystem.DryQaOwner,
+            if(Two||_mode==Mode.ControlTwo)NoteTwo("ARMED",new{world.Tick,mode=ModeName,town=ProductionSystem.DryQaTown,owner=ProductionSystem.DryQaOwner,
                 source=ProductionSystem.DryQaDonor,target=ProductionSystem.DryQaTarget,raw=ProductionSystem.DryQaRaw,product="580-gamedata.base",rate=2});
             Note("ARMED",new{world.Tick,mode=ModeName,town=ProductionSystem.DryQaTown,owner=ProductionSystem.DryQaOwner,
                 donor=ProductionSystem.DryQaDonor,target=ProductionSystem.DryQaTarget});
@@ -298,6 +302,47 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             post=cold.Ai?.WorkOperate?.Key,row=cold.Ai?.Step.ToString(),operating=cold.Operating,
             task=((CharacterTask)w.Characters.Next[slot].Task).ToString(),walk=w.Walkability.GetType().Name,
             pristine,bagEmpty,readOnly=true});
+    }
+
+    internal void ReadControlTwo(World w)
+    {
+        if(_mode!=Mode.ControlTwo||!_physicalStageApproved||_ended||_disposed||
+           !ReferenceEquals(w,_world)||w.Characters.Phase!=TablePhase.Commit||w.Start.FromSave||
+           !string.IsNullOrEmpty(w.Start.SaveFolder)||w.Settings.Server is not null||w.Players.Seats.Count!=1||
+           _controlTwoHorizon is <7000 or >36000)return;
+        if(!ProductionSystem.DryCarryPlanner.Scope(w,out var cohort,out var donor,out _,out var mine,out var mill))
+        {
+            if(w.Tick>=_controlTwoHorizon||_controlTwoMined)FinishTwo(w,"control-scope-unavailable");
+            return;
+        }
+        var (actor,slot,cold,inventory)=cohort;
+        int stock=mine.Output!.Count;
+        var input=mill.Inputs[0];
+        if(input.Count!=0||input.Level!=0||input.StrayCount!=0||input.Rate!=2||mill.Output!.Count!=0||
+           mill.Output.Progress!=0||mill.Operators!=0||inventory.Searched(carriedBags:false).Any(i=>i.Record==ProductionSystem.DryQaRaw)||
+           !_controlTwoActor.IsNone&&actor!=_controlTwoActor)
+        {FinishTwo(w,"control-custody-changed");return;}
+        if(!_controlTwoMined)
+        {
+            if(stock==0){_controlTwoActor=actor;_controlTwoEmpty=w.Tick;}
+            else if(stock==1&&actor==_controlTwoActor&&_controlTwoEmpty>=0&&w.Tick==_controlTwoEmpty+1&&mine.Operators==1&&
+                cold.Ai?.WorkOperate?.Key==ProductionSystem.DryQaDonor&&cold.Ai.Step==TaskType.OperateMachinery&&
+                cold.Operating&&ProductionSystem.DryCarryPlanner.ExactQuarryContact(w,slot,donor))
+            {
+                _controlTwoMined=true;
+                NoteTwo("MINED",new{w.Tick,actor=actor.ToString(),lot=1,source=ProductionSystem.DryQaDonor,
+                    target=ProductionSystem.DryQaTarget,raw=ProductionSystem.DryQaRaw,stockBefore=0,stockAfter=1,targetCount=0});
+            }
+            else{FinishTwo(w,"control-mine-unattributed");return;}
+        }
+        else if(stock<1){FinishTwo(w,"control-source-depleted");return;}
+        if(w.Tick>=_controlTwoHorizon)
+        {
+            if(!_controlTwoMined){FinishTwo(w,"control-no-native-production");return;}
+            _ended=true;
+            NoteTwo("CONTROL",new{w.Tick,actor=actor.ToString(),source=ProductionSystem.DryQaDonor,target=ProductionSystem.DryQaTarget,
+                raw=ProductionSystem.DryQaRaw,product="580-gamedata.base",quarryStock=stock,targetCount=0,targetLevel=0,output=0,npcOrders=0});
+        }
     }
 
     internal void ReadControl(World w)
@@ -536,6 +581,7 @@ public sealed partial class World
         if(SystemOf<DryQaCarryHost>() is not {} host)return;
         host.ReadDiagnostic(this);
         host.ReadControl(this);
+        host.ReadControlTwo(this);
         host.OnDryQaCommit(this);
     }
     private void DisposeDryQaOptionalHost() => SystemOf<DryQaCarryHost>()?.Dispose();
