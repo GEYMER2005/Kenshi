@@ -26,3 +26,16 @@ fabricating a result or forcing the shopper. Exact predicates intentionally
 may refuse all candidates. Nothing here proves NPC purchase on every SKU,
 autonomous warehouse resupply or production. Synthetic receipt tests are
 not runtime evidence. A new sealed package is required for launch.
+
+Pinned source 75d111b; package
+`D:\Kenshi-LEB-Test\NpcShopExit052-Package-75d111b`, PINS SHA
+`E3A7242F46C0AE7AD2E65286BCAE552D3CDAA7C0D5A143EF18EEDA0B64BDA6D4`,
+DLL SHA `556C42636D7DA3762DD879F47148C5736DF7C524E2040C1B97B7C3AEC2D1CD44`.
+The actual API11 source-pin launcher is `Run-Isolated.ps1 -VerifyOnly`;
+this already passed without a lease or client. Root-only later optional
+`-LaunchApproved` would create a new D run, enable only the one read-only
+observer, use no-gpu with limited CPU and only pause/fixed native steps/quit.
+Default test caps 30,000 native ticks and 720 wall seconds. No native run has
+been performed. A bounded negative is an admissible outcome; this must not
+be promoted to an NPC procurement/delivery claim unless positive callback,
+cash/physical retention and exit all really qualify.
