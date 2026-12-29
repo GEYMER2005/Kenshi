@@ -95,3 +95,11 @@ and awaiting mesh at t1800. Own native caches finalized on shutdown. This
 does not show the exterior route is blocked. Do not copy caches across
 packages; any replay must retain this profile and only use its pin-verified
 cache. RESULT.json SHA-256 5C006736FFF010FADA8CA494FD1E23D39032E8D52F0AA0AC7460D5F26C6F2125.
+
+Live exterior same-profile replay 042337627: exact courier, cargo and native
+mesh READY at t1230. The independent native query found a complete
+817.49475-unit exterior path from the real courier position to the exact
+stand point outside, two points, zero endpoint residual; the observer's
+exterior active-mesh sample checks passed. No actor moved, no door was
+queried or changed, no interior leg ran, no custody was authorized. Clean
+exit, archive and clone unchanged. RESULT.json SHA-256 67154CCDD432CACE7A9E67EC26ADC17B8516544253B758F53DE995EF062CC7ED.
