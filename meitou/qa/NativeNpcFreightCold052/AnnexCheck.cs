@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Meitou.Data.World;
 using Meitou.Simulation;
 using Meitou.Simulation.Combat;
@@ -23,6 +24,22 @@ internal sealed class AnnexCheck(Action<string> log):IDisposable
         (@"leveldata\leveldata.level","EB6704D6B91D674A8BCDA73821CC60E60AC4606933ABB946BBD705AF45FA3CE6"),
         (@"leveldata\zone.44.11.zone","055142DB663BF7E268992A9091821A4D5182E3EC506357BF81FB71152CF3ACE2")
     ];
+    internal static bool Manifest(Stream stream)
+    {
+        try
+        {
+            using var json=JsonDocument.Parse(stream);
+            var j=json.RootElement;
+            return j.ValueKind==JsonValueKind.Object&&j.TryGetProperty("apiVersion",out var api)&&
+                api.ValueKind==JsonValueKind.Number&&api.TryGetInt32(out int n)&&n==11&&
+                j.TryGetProperty("entry",out var entry)&&entry.ValueKind==JsonValueKind.String&&entry.GetString()=="LebNpcFreightCold052.Probe"&&
+                j.TryGetProperty("id",out var id)&&id.ValueKind==JsonValueKind.String&&id.GetString()=="leb-native-npc-freight-cold-052-qa"&&
+                j.TryGetProperty("gameVersion",out var version)&&version.ValueKind==JsonValueKind.String&&version.GetString()=="0.52.0"&&
+                j.TryGetProperty("assemblies",out var a)&&a.ValueKind==JsonValueKind.Array&&a.GetArrayLength()==1&&
+                a[0].ValueKind==JsonValueKind.String&&a[0].GetString()=="NativeNpcFreightCold052.dll";
+        }
+        catch(JsonException){return false;}
+    }
     internal static bool Assets(string game)
     {
         if(Environment.GetEnvironmentVariable("KENSHI_PATH")!=game)return false;
@@ -40,7 +57,12 @@ internal sealed class AnnexCheck(Action<string> log):IDisposable
             using var stream=File.OpenRead(file);
             if(Convert.ToHexString(SHA256.HashData(stream))!=sha)return false;
         }
-        return true;
+        string manifest=Path.Combine(mods,"LEBNpcFreightCold052QA","meitou.json");
+        if(!Plain(Path.GetDirectoryName(manifest)!)||!Plain(manifest))return false;
+        using var meta=File.OpenRead(manifest);
+        if(Convert.ToHexString(SHA256.HashData(meta))!="EC41A49956C7D360254FE24FE3C3642521BEF6236EC44215694AF613F2266DB7")return false;
+        meta.Position=0;
+        return Manifest(meta);
     }
     PathService? service;
     long sent, nextLog, request;

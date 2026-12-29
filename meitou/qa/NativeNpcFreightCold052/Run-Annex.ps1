@@ -141,22 +141,32 @@ function Stage([string]$name,[string]$slot){
     [IO.File]::WriteAllLines($cfg,[string[]]@('LEBAuthoredDepot052QA.mod','LEBNpcFreightCold052QA.mod'),$utf)
     [pscustomobject]@{Run=$run;Name=$name;Game=$game;Profile=$profile;Client=$client;Exe=$exe;Config=$cfg;Slot=(Join-Path $profile "save\$slot")}
 }
+function Validate-AnnexManifest([string]$json){
+    $m=ConvertFrom-Json -InputObject $json -AsHashtable
+    if(($m.apiVersion -isnot [int] -and $m.apiVersion -isnot [long]) -or $m.apiVersion -ne 11 -or
+       $m.entry -cne 'LebNpcFreightCold052.Probe' -or $m.id -cne 'leb-native-npc-freight-cold-052-qa' -or
+       $m.gameVersion -cne '0.52.0' -or $m.assemblies -isnot [array] -or
+       $m.assemblies.Count -ne 1 -or $m.assemblies[0] -cne 'NativeNpcFreightCold052.dll'){
+        throw 'Exact annex numeric API 11 manifest/entry required.'
+    }
+}
 function Pin-Package([string]$root){
     $files=@(Get-ChildItem -LiteralPath $root -Recurse -File -Force)
     if($files.Count -ne $packageHashes.Count){throw 'Unexpected annex package file count'}
     Tree $root
     foreach($part in $packageHashes.Keys){GameHash (Join-Path $root $part) $packageHashes[$part]}
+    Validate-AnnexManifest (Get-Content -LiteralPath (Join-Path $root 'LEBNpcFreightCold052QA\meitou.json') -Raw)
 }
 $tag=Get-Date -Format 'yyyyMMdd-HHmmssfff'
-$package=LabPath (Join-Path $lab 'NpcAnnex052-ReadOnly-Package\game\mods')
+$package=LabPath (Join-Path $lab 'NpcAnnex052-ReadOnly-Package-Api11\game\mods')
 $packageHashes=@{
  'LEBAuthoredDepot052QA\LEBAuthoredDepot052QA.mod'='CCDB2F5CC17874A1DB94CF24F25CF824E8E7FB24264900F538E20FD778233D5F'
  'LEBAuthoredDepot052QA\leveldata\interiors.level'='A5C7B2242B8FED4DB3C61948C4595F255365154BD51DE998ED004FF1135BECD0'
  'LEBAuthoredDepot052QA\leveldata\leveldata.level'='EB6704D6B91D674A8BCDA73821CC60E60AC4606933ABB946BBD705AF45FA3CE6'
  'LEBAuthoredDepot052QA\leveldata\zone.44.11.zone'='055142DB663BF7E268992A9091821A4D5182E3EC506357BF81FB71152CF3ACE2'
  'LEBNpcFreightCold052QA\LEBNpcFreightCold052QA.mod'='E318467CC13AA0E4F0B5DF48D6EFE8D5E581137A45CFC81B827ECCDF6725B20E'
- 'LEBNpcFreightCold052QA\NativeNpcFreightCold052.dll'='1B1E5C1E0A261564B8160A7D5E10EEA04170272C17E386455328F159F78E95E3'
- 'LEBNpcFreightCold052QA\meitou.json'='047A9A568B1D580D0A7C8087A9FD42B4441D2468D3D4CE034AE82F52847CC3F9'
+ 'LEBNpcFreightCold052QA\NativeNpcFreightCold052.dll'='23F1E3511D36F3DD547272101F5EB7FF14227910624D702A4BC80EBDBF41CDE3'
+ 'LEBNpcFreightCold052QA\meitou.json'='EC41A49956C7D360254FE24FE3C3642521BEF6236EC44215694AF613F2266DB7'
 }
 Pin-Package $package
 $fp=Get-Content -LiteralPath (LabPath (Join-Path $lab 'checkpoint\test-file-fingerprints.json')) -Raw|ConvertFrom-Json

@@ -68,3 +68,13 @@ try{
 }finally{
     if(Test-Path -LiteralPath $script:responses){Remove-Item -LiteralPath $script:responses}
 }
+$manifestNode=$a.Find({param($n)$n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Validate-AnnexManifest'},$true)
+. ([scriptblock]::Create($manifestNode.Extent.Text))
+$manifest=Get-Content 'D:\Kenshi-LEB-Test\NpcAnnex052-ReadOnly-Package-Api11\game\mods\LEBNpcFreightCold052QA\meitou.json' -Raw
+Validate-AnnexManifest $manifest
+foreach($bad in @($manifest.Replace(':11',':"11"'),$manifest.Replace('"apiVersion":11,',''),$manifest.Replace('LebNpcFreightCold052.Probe','Wrong.Entry'))){
+    $refused=$false
+    try{Validate-AnnexManifest $bad}catch{if($_.Exception.Message -notlike 'Exact annex numeric API 11*'){throw};$refused=$true}
+    if(!$refused){throw 'Runner accepted wrong preflight API contract'}
+}
+'PASS: exact real package API 11 preflight and numeric-string/absent/wrong-entry controls'

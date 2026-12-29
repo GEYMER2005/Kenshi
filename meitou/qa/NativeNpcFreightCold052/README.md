@@ -58,10 +58,10 @@ route assignment. stdout.txt SHA-256 8917E085409006A499396B9358884C4718E73152A20
 ## Optional combined route-only profile
 
 Physical read-only module pair is staged under
-D:\Kenshi-LEB-Test\NpcAnnex052-ReadOnly-Package\game\mods. Copy only those two
+D:\Kenshi-LEB-Test\NpcAnnex052-ReadOnly-Package-Api11\game\mods. Copy only those two
 modules with full hash verification into a fresh exact D run ending in -annex
 (same naming prefix as above). The route DLL SHA-256 is
-1B1E5C1E0A261564B8160A7D5E10EEA04170272C17E386455328F159F78E95E3.
+23F1E3511D36F3DD547272101F5EB7FF14227910624D702A4BC80EBDBF41CDE3.
 Set PHASE=annex; keep the same OPT and immutable copied Bridge-QA-Freight052
 archive. Exact shell path must be KENSHI_PATH. Allow only fixed native steps
 and quit; **no Save As in annex mode**. Existing second-cold runner is not
