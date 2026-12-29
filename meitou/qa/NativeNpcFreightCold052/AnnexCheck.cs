@@ -7,6 +7,7 @@ using System.Text.Json;
 using Meitou.Data.World;
 using Meitou.Simulation;
 using Meitou.Simulation.Combat;
+using Meitou.Simulation.Locks;
 using Meitou.Simulation.Movement;
 using Meitou.Simulation.Population;
 
@@ -66,7 +67,8 @@ internal sealed class AnnexCheck(Action<string> log):IDisposable
     }
     PathService? service;
     long sent, nextLog, request;
-    string? last;
+    string? last,lastDoor;
+    long nextDoor;
     Vector3 origin;
     int leg;
     object? portal;
@@ -109,10 +111,31 @@ internal sealed class AnnexCheck(Action<string> log):IDisposable
            w.Squads.All.Any(s=>Alias(s.HomeBuilding?.Key)||Alias(s.AssignedHome)||
              (s.Shop is {} shop&&(Alias(shop.Building)||ReferenceEquals(shop.Stock,grid)||shop.Containers.Contains(Fixture)))))
             return Wait(w,"exact-empty-native-grid-or-alias-unconfirmed");
-        if(w.Fixtures.DoorsByBuilding[home.Key].Concat(w.Fixtures.DoorsByBuilding[home.RuntimeKey??home.Key])
-            .Distinct().Where(x=>x.Id==Full+"#0").Take(2).ToArray() is not [var door]||
-           w.Fixtures.DoorSpotOf(door) is not {} spot||door.Lock is {EffectivelyLocked:true} or {IsBroken:true}||door.Motion.ToString()!="Open")
-            return Wait(w,"exact-door-not-observed-open-unlocked");
+        var choices=w.Fixtures.DoorsByBuilding[home.Key].Concat(w.Fixtures.DoorsByBuilding[home.RuntimeKey??home.Key])
+            .Distinct().Take(5).ToArray();
+        if(choices.Where(x=>x.Id==Full+"#0").Take(2).ToArray() is not [var door])
+            return Wait(w,$"exact-door-missing-or-ambiguous candidates={choices.Length}");
+        if(door.Kind!=FixtureKind.Door||door.Owner!=owner)
+            return Wait(w,"native-door-kind-or-owner-mismatch");
+        if(w.Fixtures.DoorSpotOf(door) is not {} spot||!Mesh(w,door.Position))
+            return Wait(w,"exact-door-spot-or-mesh-unavailable");
+        bool locked=door.Lock?.EffectivelyLocked==true,broken=door.Lock?.IsBroken==true;
+        int place=w.Sight.PlaceAtPoint(Contact);
+        string? room=place>=0?w.Sight.PlaceKey(place):null;
+        bool? candidateCanEnter=null;
+        if(!locked&&!broken&&Alias(room)&&Alias(w.Walkability.InteriorNear(Contact,1))&&Stand(w,Contact)&&
+           w.SystemOf<LockSystem>() is {} locks&&w.Characters.TryResolveNext(actor,out var ix)&&
+           !Alias(w.Sight.BuildingOf(ix)))
+            candidateCanEnter=locks.CanEnter(w,ix,Contact);
+        string facts=$"key={door.Id} kind={door.Kind} owner={door.Owner} motion={door.Motion} locked={locked} broken={broken} sightRoom={room??"-"} nativeCanEnter={candidateCanEnter?.ToString()??"unqualified"}";
+        if(lastDoor!=facts||w.Tick>=nextDoor)
+        {
+            lastDoor=facts;nextDoor=w.Tick+600;
+            log($"NPC_ANNEX052_DOOR tick={w.Tick} {facts} canEnterIsClassifierOnly=True noDoorAction=True readOnly=True");
+        }
+        if(broken)return Wait(w,"exact-door-broken");
+        if(locked)return Wait(w,"exact-door-locked");
+        if(door.Motion!=DoorMotion.Open)return Wait(w,"exact-door-motion-"+door.Motion);
         var walk=w.Walkability;
         if(!Stand(w,actual)||!Stand(w,Approach)||!Stand(w,Contact)||
            !string.IsNullOrEmpty(walk.InteriorNear(actual,1))||!string.IsNullOrEmpty(walk.InteriorNear(Approach,1))||
