@@ -118,6 +118,25 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     internal static bool TravelThreshold(ProductionSystem.DryCarryStep step,int frames)=>
         step==ProductionSystem.DryCarryStep.Travelling&&frames>=2;
 
+    private CharacterId _diagnosticActor=CharacterId.None;
+    private Func<World,Machine?>? _diagnosticMine;
+    private readonly DryQaInterruptionWindow _interruptions=new();
+
+    private void ReadInterruption(World w,bool fullScope)
+    {
+        if(_diagnosticActor.IsNone)return;
+        CharacterCold? cold=null;
+        if(w.Characters.TryResolveNext(_diagnosticActor,out int found)&&w.Characters.Cold(found) is
+           {IsPlayer:false,RecordId:ProductionSystem.DryQaWorker} exact)cold=exact;
+        var machine=_diagnosticMine?.Invoke(w);
+        var progress=machine?.Output?.Progress;
+        var task=cold is null?null:((CharacterTask)w.Characters.Next[found].Task).ToString();
+        var state=new DryQaInterruptionWindow.State(fullScope,cold is not null,cold?.InCombat,cold?.Fleeing,
+            cold?.Medical?.Dead,cold?.Medical?.Incapacitated,machine is not null,machine?.Operators,cold?.Ai?.WorkOperate?.Key,task);
+        if(!_interruptions.Sample(w.Tick,state,progress,out bool plateau))return;
+        Note("INTERRUPTION",new{w.Tick,mode=ModeName,actor=_diagnosticActor.ToString(),state,progress,plateau,readOnly=true});
+    }
+
     internal void ReadDiagnostic(World w)
     {
         if(_mode!=Mode.Diagnose||!_physicalStageApproved||_ended||_disposed||
@@ -131,11 +150,18 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         }
         if(!ProductionSystem.DryCarryPlanner.Scope(w,out var cohort,out var donor,out _,out var mine,out var mill))
         {
+            ReadInterruption(w,false);
             _diagnostic.Observe(CharacterId.None,-1);
             return;
         }
         var (actor,slot,cold,inventory)=cohort;
         int stock=mine.Output!.Count;
+        if(_diagnosticActor.IsNone&&stock==0)
+        {
+            _diagnosticActor=actor;
+            _diagnosticMine=world=>ProductionSystem.DryCarryPlanner.SameLoadedDiagnosticMine(world,donor,mine)?mine:null;
+        }
+        ReadInterruption(w,actor==_diagnosticActor);
         int edge=_diagnostic.Observe(actor,stock);
         if(edge==0)return;
         var input=mill.Inputs[0];
@@ -247,6 +273,25 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         if(_disposed)return;
         _disposed=true;Interlocked.Exchange(ref _offer,null);
         _planner.Dispose();
+    }
+}
+
+internal sealed class DryQaInterruptionWindow
+{
+    internal sealed record State(bool FullScope,bool ActorAvailable,bool? Combat,bool? Fleeing,bool? Dead,bool? Incapacitated,
+        bool MineAvailable,int? Operators,string? Post,string? Task);
+    private State? _last;
+    private float? _progress;
+    private long _changedAt;
+    private bool _plateau;
+    private int _emitted;
+    internal bool Sample(long tick,State state,float? progress,out bool plateau)
+    {
+        if(progress!=_progress){_progress=progress;_changedAt=tick;}
+        plateau=progress.HasValue&&tick-_changedAt>=300;
+        if(_last==state&&plateau==_plateau)return false;
+        _last=state;_plateau=plateau;
+        return ++_emitted<=64;
     }
 }
 

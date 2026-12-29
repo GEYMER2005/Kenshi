@@ -294,6 +294,14 @@ meshWalk.SetWorld(meshCut.With(new Meitou.Simulation.Navigation.ZoneNavMesh
     BoundsMin=System.Numerics.Vector2.Zero, BoundsMax=System.Numerics.Vector2.One
 }));
 Assert(!DryCarryPlanner.NativeNavIsFresh(adapter,adapter,meshWalk,meshCut,doorCut),"Mesh replacement must invalidate route.");
+var interruption=new DryQaInterruptionWindow();
+var working=new DryQaInterruptionWindow.State(true,true,false,false,false,false,true,1,"quarry","Idle");
+var fighting=working with{FullScope=false,Combat=true,Operators=0};
+Assert(interruption.Sample(100,working,.9f,out var flatCut)&&!flatCut&&
+    !interruption.Sample(101,working,.91f,out _)&&interruption.Sample(102,fighting,.91f,out _)&&
+    !interruption.Sample(400,fighting,.91f,out _)&&interruption.Sample(401,fighting,.91f,out flatCut)&&flatCut&&
+    !interruption.Sample(402,fighting,.91f,out _)&&interruption.Sample(403,fighting with{MineAvailable=false,Operators=null},null,out flatCut)&&!flatCut,
+    "Diagnosis logs interruption, stalled progress and unavailable views only at transitions.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal

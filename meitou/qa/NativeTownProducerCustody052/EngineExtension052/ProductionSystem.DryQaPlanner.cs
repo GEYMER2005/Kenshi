@@ -227,6 +227,8 @@ public sealed partial class ProductionSystem
             return z.ToString()=="44.11"&&w.ActiveZones?.Contains(z)==true&&w.LoadedZones?.Contains(z)==true&&
                 !w.Walkability.AwaitsMesh(q.X,q.Z)&&w.Walkability.InteriorNear(q,4) is null&&w.Walkability.IsOnSurface(q.X,q.Z,q.Y);
         }
+        internal static bool SameLoadedDiagnosticMine(World w,TownBuilding donor,Machine mine)=>
+            !w.Fixtures.IsDestroyed(donor)&&ReferenceEquals(TownWorkOf(w,donor),mine)&&DryLoaded(w,mine);
         internal static bool ExactQuarryContact(World w,int slot,TownBuilding b)=>AtTownWork(w,slot,b,0);
         internal static bool Scope(World w,
             out (CharacterId Who,int Slot,CharacterCold Cold,Inventory Inv) cohort,
