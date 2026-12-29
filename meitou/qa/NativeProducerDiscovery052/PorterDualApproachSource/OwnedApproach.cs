@@ -108,7 +108,12 @@ internal sealed class OwnedApproach(Action<string> log):IDisposable
         if(State==Stage.None&&Environment.GetEnvironmentVariable("LEB052_PORTERDUAL_APPROACH_DETAIL")=="EXACT-PER-GATE-READ-ONLY")
         {
             var qualified=WorkPoint(w,ai,donor,w.Characters.Next[slot],at);
-            log(ApproachDiagnostics.Describe(w,ai,locks,who,slot,cold,donor,marker(ai,w,donor,at),qualified,Nav(w.Walkability)));
+            var nativeNav=Nav(w.Walkability);
+            bool original=ActualStand(w,at)&&w.Characters.Next[slot].Task==(byte)CharacterTask.Idle&&nativeNav is not null&&qualified.HasValue;
+            log(ApproachDiagnostics.Describe(w,ai,locks,who,slot,cold,donor,marker(ai,w,donor,at),qualified,nativeNav,original));
+            // Diagnostic entrypoint never submits a path and never starts a walk,
+            // even if the original route preparation gate would pass.
+            return Stop(original?"diagnostic-only-original-gate-qualified":"diagnostic-only-original-gate-refused");
         }
         if(!ActualStand(w,at))return Stop("actual-actor-nav-surface-lost");
         if(State==Stage.None)

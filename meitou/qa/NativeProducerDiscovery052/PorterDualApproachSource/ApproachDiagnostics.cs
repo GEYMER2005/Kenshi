@@ -47,7 +47,7 @@ internal static class ApproachDiagnostics
             onSurface=w.Walkability.IsOnSurface(at.X,at.Z,at.Y),tryStand=stand,standY=stand?(float?)y:null,standDelta=stand?(float?)MathF.Abs(y-at.Y):null};
     }
     internal static string Describe(World w,AiSystem ai,LockSystem locks,CharacterId who,int slot,CharacterCold cold,TownBuilding b,
-        Vector3 raw,Vector3? qualified,NavmeshWalkability? nav)
+        Vector3 raw,Vector3? qualified,NavmeshWalkability? nav,bool originalInitialGateQualified)
     {
         var actor=w.Characters.Next[slot];
         var db=w.SystemOf<PopulationSystem>()?.Data.Db;
@@ -80,6 +80,6 @@ internal static class ApproachDiagnostics
             nodeDetails=all.Select(n=>new{index=n.i,id=ids![n.i],local=Vec(n.n.At),world=Vec(n.at),surface=Surface(w,n.at)}),
             rawSurface=Surface(w,raw),floor=floor.HasValue?Surface(w,floor.Value):null,floorOffset=snap,actorDistanceToFloor=distance,
             nativeActualContact=Contact?.Invoke(ai,w,in actor,b),hypotheticalDetachedContact=prospective,nativeCanLeaveClassifier=canLeave,
-            originalWorkPointQualified=qualified.HasValue,originalGateUnchanged=true,diagnosticOnly=true},Trace);
+            originalWorkPointQualified=qualified.HasValue,originalInitialGateQualified,originalGateUnchanged=true,diagnosticOnly=true},Trace);
     }
 }

@@ -56,6 +56,8 @@ public sealed class PorterDualApproach(Action<string> log):ITickSystem,IChooserO
         world=w;
         enabled=!fromSave&&string.IsNullOrEmpty(w.Start.SaveFolder)&&w.Settings.Server is null&&w.Players.Seats.Count==1&&Claimed(w);
         log(enabled?"PORTERAPPROACH052_ARMED nativeChoiceOnly=True custody=False":"PORTERAPPROACH052_REFUSED exact native owner/fresh scope");
+        if(enabled&&Environment.GetEnvironmentVariable("LEB052_PORTERDUAL_APPROACH_DETAIL")=="EXACT-PER-GATE-READ-ONLY")
+            log("PORTERAPPROACH052_DETAIL_ARMED originalGateUnchanged=True noPathOrWalk=True custody=False");
     }
     static bool Surface(World w,Vector3 at)
     {

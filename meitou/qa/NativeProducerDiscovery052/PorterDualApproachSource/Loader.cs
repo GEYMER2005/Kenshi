@@ -86,9 +86,12 @@ public sealed class PorterApproachWitness : IMod
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} profile)return;
         try
         {
+            string? detail=Environment.GetEnvironmentVariable("LEB052_PORTERDUAL_APPROACH_DETAIL");
+            bool diagnostic=detail=="EXACT-PER-GATE-READ-ONLY";
+            if(detail is not null&&!diagnostic)return;
             if(!Path.IsPathFullyQualified(game)||!Path.IsPathFullyQualified(profile)||
                Path.GetDirectoryName(profile) is not {} run||Path.GetDirectoryName(run)!=Lab||
-               !Regex.IsMatch(Path.GetFileName(run),@"^CityPorterDualApproach052-Run-[0-9]{8}-[0-9]{9}$")||
+               !Regex.IsMatch(Path.GetFileName(run),diagnostic?@"^CityPorterDualApproachDetail052-Run-[0-9]{8}-[0-9]{9}$":@"^CityPorterDualApproach052-Run-[0-9]{8}-[0-9]{9}$")||
                Path.GetFileName(profile)!="profile"||game!=Path.Combine(run,"game")||
                !new[]{run,profile,game}.All(Plain)||!VerifiedAssets(game,run))return;
             string save=Path.Combine(profile,"save");
