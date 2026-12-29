@@ -73,3 +73,11 @@ No verified door/contact or path gate was reached; do not infer a blocked
 door or missing FCS shell from this. Same archive bound at t1140 in the
 observer-only 040008149 run. Investigate the combined native load/identity
 difference before another runtime attempt. RESULT.json SHA-256 EAD3BEB7D7579829DF6C7DAB0ECDA88B011C1BC697F4415CFD88202E060F84EE.
+
+Live paced D 041232014-annex: exact carrier bound at t1080. At t1200 and
+t1800 the player/carrier zone 43.11 was loaded and active; 44.11 was
+requested but not loaded or active and still awaited mesh. The paced
+readiness bound stopped cleanly before any route query or door check. Same
+archive and clone hashes unchanged, no commands to actors or stock. This
+distinguishes live carrier restoration from a pending destination mesh;
+no path, access failure or delivery is claimed. RESULT.json SHA-256 81394B1207D6012216B3A5F46AEE80C26C0DCA8FCA448D750E6763B65BE98FD7.
