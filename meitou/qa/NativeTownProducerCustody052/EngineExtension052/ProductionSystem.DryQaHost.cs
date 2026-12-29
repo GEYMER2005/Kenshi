@@ -14,7 +14,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     internal const TaskType WaitRow=(TaskType)37203;
     internal const string GoalOwner="leb-private-dry-carry-052-qa";
     internal enum Mode { Disabled, Active, Diagnose }
-    private sealed record Offer(CharacterId Actor,long Published);
+    private sealed record Offer(CharacterId Actor,long Published,float Desire);
     private Offer? _offer;
     private World? _world;
     private readonly Mode _mode;
@@ -117,7 +117,12 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             return;
         }
         var actor=_planner.OfferedActor;
-        Volatile.Write(ref _offer,actor.IsNone?null:new(actor,world.Tick));
+        var incumbent=!actor.IsNone&&world.Characters.TryResolveNext(actor,out int offeredSlot)
+            ?world.Characters.Cold(offeredSlot)?.Ai:null;
+        float desire=FairQuarryDesire(result.Step==ProductionSystem.DryCarryStep.Candidate,
+            incumbent?.Goal?.Task.Type,incumbent?.WorkOperate?.Key==ProductionSystem.DryQaDonor,
+            world.SystemOf<AiSystem>()?.Settings.Continuity);
+        Volatile.Write(ref _offer,actor.IsNone?null:new(actor,world.Tick,desire));
     }
 
     internal static bool TravelThreshold(ProductionSystem.DryCarryStep step,int frames)=>
@@ -256,8 +261,13 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         bool positive=ask.Role==AiRole.Leader&&!ask.PlayerSide&&!ask.IsAnimal&&!ask.InCombat&&
             ask.Carrying.IsNone&&ask.Tick>=token.Published&&ask.Tick-token.Published<=1;
         _chooserTrace.Ask(positive);
-        return positive?1f:0f;
+        return positive?token.Desire:0f;
     }
+
+    // Native row 189 and the private sibling have the same tier and authored weight.
+    // Budget one stock continuity factor plus a bounded margin; no forced replan or priority tier change.
+    internal static float FairQuarryDesire(bool candidate,TaskType? incumbent,bool exactPost,float? continuity)=>
+        candidate&&incumbent==TaskType.AutoLabouringMines&&exactPost&&continuity==1.25f?1.251f:1f;
 
     public bool Start(World world,in ModGoalStart ask)
     {

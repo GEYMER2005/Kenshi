@@ -322,6 +322,12 @@ Assert(chooserCut.Asked==840&&chooserCut.Positive==420&&chooserCut.Starts.All(n=
     "Chooser trace must preserve disjoint attempts and accepted desire counts across partitions.");
 Assert(!chooserTrace.Start(5)&&chooserTrace.Start(6),
     "Tracing native Start must not change its result.");
+Assert(DryQaCarryHost.FairQuarryDesire(true,TaskType.AutoLabouringMines,true,1.25f)==1.251f&&
+    DryQaCarryHost.FairQuarryDesire(false,TaskType.AutoLabouringMines,true,1.25f)==1f&&
+    DryQaCarryHost.FairQuarryDesire(true,TaskType.AutoLabouringMines,false,1.25f)==1f&&
+    DryQaCarryHost.FairQuarryDesire(true,TaskType.StayInHome,true,1.25f)==1f&&
+    DryQaCarryHost.FairQuarryDesire(true,TaskType.AutoLabouringMines,true,1.5f)==1f,
+    "The stock continuity budget is confined to the exact certified candidate and stock quarry incumbent.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal
