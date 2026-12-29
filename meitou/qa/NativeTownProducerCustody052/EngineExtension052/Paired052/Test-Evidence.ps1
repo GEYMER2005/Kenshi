@@ -53,3 +53,10 @@ Reject diag-early {Confirm-Dry052Diagnosis $passive 17999 $true $true}
 Reject diag-save {Confirm-Dry052Diagnosis $passive 18001 $true $false}
 Reject diag-missing {Confirm-Dry052Diagnosis @($start;(Arm diagnose)) 18001 $true $true}
 'PASS passive diagnostic record and four refusals (synthetic only, no game).'
+
+$geo=Log DRY_CARRY052 GEOMETRY @{Tick=5709;mode='diagnose';readOnly=$true;actor=$who;geometry=@{reject=4}}
+$geoEnd=Log DRY_CARRY052 DIAGNOSTIC @{Tick=5709;mode='diagnose';readOnly=$true;actor=$who;outcome='gate-pass-no-action'}
+if(!(Confirm-Dry052Diagnosis @($start;(Arm diagnose);$geo;$geoEnd) 5851 $true $true).geometryRecorded){throw 'Expected exact geometry witness.'}
+Reject diag-geometry-duplicate {Confirm-Dry052Diagnosis @($start;(Arm diagnose);$geo;$geo;$geoEnd) 5851 $true $true}
+Reject diag-geometry-no-edge {Confirm-Dry052Diagnosis @($start;(Arm diagnose);$geo;$diagEnd) 18001 $true $true}
+'PASS live-bound geometry schema (synthetic only, no game).'

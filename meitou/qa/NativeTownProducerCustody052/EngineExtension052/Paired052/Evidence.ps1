@@ -112,6 +112,16 @@ function Confirm-Dry052Diagnosis([string[]]$Lines,[long]$NativeFinalTick,[bool]$
        $done[0].Data.outcome -cnotin @('no-qualified-virgin-edge','gate-pass-no-action','gate-refused','stock-without-exact-virgin-edge')){
         throw 'Missing or invalid exact passive terminal marker.'
     }
-    [pscustomobject]@{arm='diagnose';diagnosticRecorded=$true;outcome=$done[0].Data.outcome;markerTick=$done[0].Data.Tick;
+    $geometry=@($carrier|Where-Object Code -ceq 'GEOMETRY')
+    if($geometry.Count -gt 1){throw 'Duplicate native geometry marker.'}
+    if($geometry.Count -eq 1){
+        $m=$geometry[0].Data
+        if($m.readOnly -cne $true -or $m.actor -cnotmatch '^[0-9]+\.[0-9]+$' -or
+           $m.actor -cne $done[0].Data.actor -or $m.Tick -ne $done[0].Data.Tick -or
+           $done[0].Data.outcome -cne 'gate-pass-no-action' -or
+           $m.geometry -isnot [System.Collections.IDictionary] -or $m.geometry.reject -isnot [long] -or
+           $m.geometry.reject -lt 0 -or $m.geometry.reject -gt 63){throw 'Invalid native geometry marker.'}
+    }
+    [pscustomobject]@{arm='diagnose';diagnosticRecorded=$true;geometryRecorded=($geometry.Count -eq 1);outcome=$done[0].Data.outcome;markerTick=$done[0].Data.Tick;
         finalTick=$NativeFinalTick;readOnly=$true;transfers=0;transferProof=$false}
 }
