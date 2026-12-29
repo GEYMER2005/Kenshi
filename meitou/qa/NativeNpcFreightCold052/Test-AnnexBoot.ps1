@@ -138,3 +138,16 @@ $null=Exact-NativeCacheStage
 try{$null=Exact-NativeCacheStage;throw 'Accepted repeat attempt'}catch{if($_.Exception.Message -notlike '*already been attempted*'){throw}}
 if($script:mkdir -ne 1){throw 'Expected one exterior receipt'}
 'PASS: exact distinct exterior-cache source/phase and receipt in actual stage mock'
+$BakeryPortal=$true;$UseExactExteriorNativeCache=$false;$ExteriorOnly=$false
+$stage.Name='bakery';$stage.Receipt=$null;$stage.Cached=$false
+$script:startedNow=$false;$script:mode='good';$script:countChecked=$false
+function Log([string]$p){
+    if($p -match 'enabled, .* loaded'){
+        if($p -cne '1 enabled, 1 loaded, 0 problems'){throw 'Bakery loaded wrong mod count'}
+        $script:countChecked=$true
+    }
+    return $true
+}
+Start-Stage $stage
+if(!$script:countChecked -or $env:LEB052_NPC_COLD_PHASE -cne 'bakery'){throw 'Wrong exact bakery-only boot selection'}
+'PASS: exact mocked bakery boot, native load-only, single code mod, no data layer'

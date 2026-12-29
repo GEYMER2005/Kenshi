@@ -34,17 +34,18 @@ public sealed class Probe : IMod
 
     public void Initialize(ModContext ctx)
     {
-        if(Env("OPT")!="EXACT-QA-NPC-RUM-TWO-READ-ONLY"||Env("PHASE") is not ("watch" or "cold" or "annex" or "exterior")||
+        if(Env("OPT")!="EXACT-QA-NPC-RUM-TWO-READ-ONLY"||Env("PHASE") is not ("watch" or "cold" or "annex" or "exterior" or "bakery")||
            Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} raw)return;
         try{
-            bool cold=Env("PHASE")=="cold",annex=Env("PHASE") is "annex" or "exterior",exterior=Env("PHASE")=="exterior";
+            bool cold=Env("PHASE")=="cold",annex=Env("PHASE") is "annex" or "exterior",exterior=Env("PHASE")=="exterior",bakery=Env("PHASE")=="bakery";
             string profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
             string run=Path.GetDirectoryName(profile)!;
-            if(Path.GetDirectoryName(run)!=Lab||!Regex.IsMatch(Path.GetFileName(run),@"^NpcFreightCold052-Run-[0-9]{8}-[0-9]{9}-(watch|cold|annex|exterior)$")||
+            if(Path.GetDirectoryName(run)!=Lab||!Regex.IsMatch(Path.GetFileName(run),@"^NpcFreightCold052-Run-[0-9]{8}-[0-9]{9}-(watch|cold|annex|exterior|bakery)$")||
                Path.GetFileName(profile)!="profile"||Environment.ProcessPath is not {} exe||
                !exe.StartsWith(Path.Combine(run,"client")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||
                !new[]{Lab,run,profile,Path.Combine(run,"client"),exe}.All(Plain))return;
             if(annex&&!AnnexCheck.Assets(Path.Combine(run,"game")))return;
+            if(bakery&&!MarketPortal.Assets(Path.Combine(run,"game")))return;
             string slot=Path.Combine(profile,"save",cold?"Bridge-QA-Freight052-PostMotion":"Bridge-QA-Freight052");
             if(!Plain(Path.GetDirectoryName(slot)!)||!Plain(slot))return;
             CheckTree(slot);
@@ -71,7 +72,7 @@ public sealed class Probe : IMod
                 if(!CustodyGate.ColdAnchor(cut,p)||!CustodyGate.Cut(new(54573.793f,1093.1307f,-94795.984f),cut,cut,true))return;
             }
             ctx.Log(FormattableString.Invariant($"NPC_FREIGHT_COLD052_DISK phase={Env("PHASE")} quick={quick} variant={projection} x={p.X:R} y={p.Y:R} z={p.Z:R} readOnly=True"));
-            ctx.AddSystem("leb-npc-freight-second-cold-read",_=>new Watch(ctx.Log,slot,cold,p,projection,annex,exterior),SystemAnchor.End);
+            ctx.AddSystem("leb-npc-freight-second-cold-read",_=>new Watch(ctx.Log,slot,cold,p,projection,annex,exterior,bakery),SystemAnchor.End);
         }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {ctx.Log("NPC_FREIGHT_COLD052_REFUSED exact archive unavailable");}
     }
@@ -80,10 +81,11 @@ public sealed class Probe : IMod
         JsonSerializer.Serialize(new{sku,material=material??"",company=company??"",colour=colour??"",mod=mod??"",level,quality,
             crafter=crafter??"",clan=clan??"",players=players??"",uniform=uniform??"",function,section,x,y,qty,charges});
 
-    sealed class Watch(Action<string> log,string slot,bool cold,Vector3 anchor,string projection,bool annex,bool exterior):IWorldReady
+    sealed class Watch(Action<string> log,string slot,bool cold,Vector3 anchor,string projection,bool annex,bool exterior,bool bakery):IWorldReady
     {
         bool enabled;
         AnnexCheck? route;
+        MarketPortal? market;
         long next,first=-1,readyAt=-1;
         Vector3 prior;
         float maxXz;
@@ -93,7 +95,7 @@ public sealed class Probe : IMod
         string? liveDigest;
         public void Ready(World w,bool fromSave)=>enabled=fromSave&&w.Settings.Server is null&&w.Players.Seats.Count==1&&
             string.Equals(w.Start.SaveFolder,slot,StringComparison.OrdinalIgnoreCase);
-        void Stop(string reason){enabled=false;route?.Dispose();log("NPC_FREIGHT_COLD052_STOP "+reason);}
+        void Stop(string reason){enabled=false;route?.Dispose();market?.Dispose();log("NPC_FREIGHT_COLD052_STOP "+reason);}
         public void SlowWorld(World w)
         {
             if(!enabled||w.Tick<next)return;
@@ -161,6 +163,12 @@ public sealed class Probe : IMod
             maxXz=Math.Max(maxXz,Vector2.Distance(new(at.X,at.Z),new(anchor.X,anchor.Z)));
             if(validSamples==1||validSamples%20==0)
                 log(FormattableString.Invariant($"NPC_FREIGHT_COLD052_LIVE tick={w.Tick} first={first} samples={validSamples} maxXz={maxXz:R} x={at.X:R} y={at.Y:R} z={at.Z:R} orders={c.OrderQueue.Count} combat={c.InCombat} surface={w.Walkability.IsOnSurface(at.X,at.Z,at.Y)} readOnly=True"));
+            if(bakery)
+            {
+                market??=new MarketPortal(log);
+                if(market.Observe(w,handle,c,at))enabled=false;
+                return;
+            }
             if(annex)
             {
                 if(readyAt<0){

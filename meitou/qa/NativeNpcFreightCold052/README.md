@@ -122,3 +122,24 @@ No profile, save or native nav file is copied. The older annex cached mode
 still belongs only to 041232014. This changes neither route query nor evidence
 criteria. Original two native cache hashes, source slot and evidence are
 independently checked before and after the replay.
+
+## Separate naturally open vanilla shop portal diagnostic
+
+Run-Annex.ps1 -BakeryPortal -PrepareOnly stages a fresh vanilla Sho-Battai
+copy with exactly one API11 code mod; the operator may use -LaunchApproved
+under the shared D lease. No native cache/profile/old receipt is reused and
+no V3 data mod is staged. Package NpcBakeryPortal052-Package-Api11,
+DLL SHA 136F2843F5417AD39170BD22B1D0A6609611543DE11C85A0194365CEBD596A37.
+The bakery is not an authorized warehouse, and the prepared carrier's rum
+must remain unchanged. Actual prior native player shop interaction touched
+this standing interior position in a separately authorized paid QA run;
+that does not certify this NPC can enter.
+
+Require exact vanilla Bakery 43.11:12-Newwworld-INGAME, native owner and
+available live bakery vendor, same exact disk/cold rum carrier, independently
+standing carrier and exact interior point, only one intact unlocked observed
+Open door and one complete read-only native route crossing it. Never open
+doors, move actors, offer a purchase, transfer inventory or save. A negative
+native room/merchant/door/route gate is valid. Even pass certifies a route
+query in a naturally observed condition, not actual walking, entry permission,
+autonomous freight, or unloading. No client has run this package yet.
