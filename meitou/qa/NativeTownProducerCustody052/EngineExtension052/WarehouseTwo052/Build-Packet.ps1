@@ -1,5 +1,5 @@
 [CmdletBinding()]param([Parameter(Mandatory)][string]$Dotnet,[Parameter(Mandatory)][string]$EngineBuild)
-$ErrorActionPreference='Stop'; $lab='D:\Kenshi-LEB-Test'; $root=Split-Path -Parent $PSScriptRoot; $pair=Join-Path $root 'Paired052';$hostDir=Join-Path $root 'HostLoader052'
+$ErrorActionPreference='Stop'; . (Join-Path $PSScriptRoot 'WarehouseMarkerProtocol.ps1'); $lab='D:\Kenshi-LEB-Test'; $root=Split-Path -Parent $PSScriptRoot; $pair=Join-Path $root 'Paired052';$hostDir=Join-Path $root 'HostLoader052'
 $fixture=Join-Path $lab 'WarehousePorter052-DataOnly-20261230-020339389'
 & (Join-Path $root '..\..\NativeProducerDiscovery052\PorterDualRoleAuthor\Verify-WarehouseSibling.ps1') -Package $fixture -VerifyOnly
 $engine=Join-Path $EngineBuild 'bin\Release\net11.0\Meitou.Simulation.dll';$sha=(Get-FileHash -LiteralPath $engine).Hash
@@ -42,6 +42,7 @@ $observer=$observerRaw|Select-Object -Last 1|ConvertFrom-Json
 # Reuse independent native quarry/spectator validation and physical launch bounds, under a distinct D name+asset seals only.
 foreach($f in 'Evidence.ps1','TwoLotEvidence.ps1','SpectatorContinuity.ps1','TwoLotArmLoop.ps1','ObserverReceiptMetadata.ps1','Run-Pair.ps1','Make-PairPacket.ps1'){
     $s=Map ([IO.File]::ReadAllText((Join-Path $pair $f)))
+    if($f -cin @('TwoLotArmLoop.ps1','TwoLotEvidence.ps1')){$s=Convert-WarehouseMarkerReader $s $f}
     if($f -eq 'Run-Pair.ps1'){
         $s=Once $s 'Set-StrictMode -Version Latest' ('Set-StrictMode -Version Latest'+"`n"+'if(!$TwoLot -or !$SpectatorReceipt -or !$SpectatorStartup -or $DiagnoseOnly){throw ''Exact warehouse /two /3 only''}')
         $s=Once $s "'..\..\..\Shared052\DLabSlot.ps1'" "'DLabSlot.ps1'"
