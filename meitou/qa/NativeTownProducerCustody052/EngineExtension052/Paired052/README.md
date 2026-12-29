@@ -49,3 +49,24 @@ or a partial line across the barrier fails closed without further ticks.
 An active failed END is a legitimate terminal boundary, not a pass.
 Outputs are still provisional until the separate evidence reader gets clean
 quit and no-save confirmation. Default pair staging/launch is untouched.
+
+### Reviewed longer opt-in wrapper (no packet supplied)
+
+`Run-Pair.ps1 -TwoLot -Packet <exact D packet> -ReviewedPacketPins <sha256>
+-VerifyOnly` validates without leasing, staging or starting a client. The
+packet is a virgin independent `DryWorkshop052-TwoLotPacket-yyyyMMdd-HHmmssfff`
+direct D lab child with the existing three modules and audited native overlay.
+Its manually reviewed PINS.json extends original host/observer/simulation SHA
+pins with `protocol:"DRY2_052/1"`, integer `nativeTickCap` (18001–36001),
+`controlHorizonTick` (exactly cap minus one) and `wallSeconds` (1080–1440).
+There is no automatic conversion from a single-lot packet. The later
+separately approved launch uses `-LaunchApproved` instead of `-VerifyOnly`.
+
+The same pinned payload is mounted in both separately owned sequential arms.
+They use `LEB052_DRY_MODE=control-two|active-two` and the sealed absolute
+`LEB052_DRY2_CONTROL_HORIZON` startup value; the host must emit the existing
+described DRY2 marks. A host without exact ARMED never reaches stepping, and
+missing or conflicting terminal markers cannot succeed. Control must cover
+active's complete native horizon. The underlying mutex, staging verification,
+owned loopback, and process ownership checks are shared with the old launcher.
+No packet or runtime acceptance was created by this patch.

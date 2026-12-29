@@ -1,10 +1,11 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Packet,
       [Parameter(Mandatory)][ValidatePattern('^[0-9A-F]{64}$')][string]$ReviewedPacketPins,
-      [switch]$VerifyOnly,[switch]$LaunchApproved,[switch]$DiagnoseOnly)
+      [switch]$VerifyOnly,[switch]$LaunchApproved,[switch]$DiagnoseOnly,[switch]$TwoLot)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 if($VerifyOnly -eq $LaunchApproved){throw 'Select one of VerifyOnly or LaunchApproved.'}
+if($TwoLot -and $DiagnoseOnly){throw 'TwoLot is a separate paired evidence mode.'}
 $lab='D:\Kenshi-LEB-Test';$sourceGame=Join-Path $lab 'game';$sourceClient=Join-Path $lab 'client\0.52.0'
 $fixture='LEBDryWorkshop052QA';$start='LEBDryWorkshopStart052QA';$hostMod='LEBDryWorkshopHost052QA'
 $baseline='3F9F2A8A737EC02F7EE706B91A36BFBA5D0F008D1474F09755DFBCF1404B92E4';$port=38463
@@ -26,8 +27,20 @@ function Entries([string]$where,[string[]]$expected){
         throw "Unexpected QA packet entries in $where"
     }
 }
+function Validate-DryTwo052Seal($seal,[string]$nativeBaseline){
+    $keys=@('host','observer','simulation','protocol','nativeTickCap','controlHorizonTick','wallSeconds')
+    if($seal.Count -ne $keys.Count -or @($seal.Keys|Where-Object {$_ -cnotin $keys}).Count -or
+       $seal.protocol -cne 'DRY2_052/1' -or
+       $seal.nativeTickCap -isnot [long] -or $seal.nativeTickCap -lt 18001 -or $seal.nativeTickCap -gt 36001 -or
+       $seal.controlHorizonTick -isnot [long] -or $seal.controlHorizonTick -ne ($seal.nativeTickCap-1) -or
+       $seal.wallSeconds -isnot [long] -or $seal.wallSeconds -lt 1080 -or $seal.wallSeconds -gt 1440 -or
+       $seal.simulation -ceq $nativeBaseline){
+        throw 'Missing reviewed exact two-lot protocol, matched native horizon or bounded wall cap.'
+    }
+}
 $packet=LabPath $Packet
-if((Split-Path -Parent $packet) -ine $lab -or (Split-Path -Leaf $packet) -cnotmatch '^DryWorkshop052-PairPacket-[0-9]{8}-[0-9]{9}$'){throw 'Exact isolated D pair packet required.'}
+$packetPattern=if($TwoLot){'^DryWorkshop052-TwoLotPacket-[0-9]{8}-[0-9]{9}$'}else{'^DryWorkshop052-PairPacket-[0-9]{8}-[0-9]{9}$'}
+if((Split-Path -Parent $packet) -ine $lab -or (Split-Path -Leaf $packet) -cnotmatch $packetPattern){throw 'Exact isolated D pair packet required.'}
 $pr=Join-Path $packet 'mods'
 Entries $packet @('mods','Meitou.Simulation.QA-REVIEW-ONLY.dll','PINS.json')
 Entries $pr @($fixture,$start,$hostMod)
@@ -48,7 +61,8 @@ $exact=@{
  "$hostMod\LebDryWorkshopHost052.dll"=$pin.host
  "$start\LebDryWorkshopObserve052.dll"=$pin.observer
 }
-if(@($pin.Keys|Where-Object {$_ -cnotin @('host','observer','simulation')}).Count -or $pin.Count -ne 3 -or $pin.simulation -ceq $baseline){
+if($TwoLot){Validate-DryTwo052Seal $pin $baseline}
+elseif(@($pin.Keys|Where-Object {$_ -cnotin @('host','observer','simulation')}).Count -or $pin.Count -ne 3 -or $pin.simulation -ceq $baseline){
     throw 'Wrong explicit pair pins.'
 }
 foreach($key in $exact.Keys){Hash (Join-Path $pr $key) $exact[$key]}
@@ -68,7 +82,8 @@ if($pin.simulation -ceq '7DAC9F92721C974863A9267E430BFF2E72B9336F6DA1A04C7887139
 }
 . (Join-Path $PSScriptRoot '..\..\..\Shared052\DLabSlot.ps1')
 function Stage([string]$arm){
-    if($arm -cnotin @('control','active','diagnose')){throw 'Wrong phase.'}
+    $validArms=if($TwoLot){@('control-two','active-two')}else{@('control','active','diagnose')}
+    if($arm -cnotin $validArms){throw 'Wrong phase.'}
     $run=Join-Path $lab ('DryWorkshop052-Paired-'+(Get-Date -Format yyyyMMdd-HHmmssfff)+'-'+$arm)
     if(Test-Path -LiteralPath $run){throw 'Nonvirgin paired run.'}
     $game=Join-Path $run 'game';$profile=Join-Path $run 'profile';$client=Join-Path $run 'client'
@@ -114,10 +129,12 @@ function Start-Arm($arm){
     Assert-LEB052DLabIdle $lease
     if(@(Listen).Count){throw "D-only port $port already used."}
     $env:KENSHI_PATH=$arm.Game;$env:MEITOU_DATA_DIR=$arm.Profile;$env:MEITOU_LOG_NAME='dry-workshop-paired052.log'
+    if($TwoLot){$env:LEB052_DRY2_CONTROL_HORIZON=[string]$pin.controlHorizonTick}
     $env:LEB052_DRY_MODE=$arm.Mode;$env:LEB052_DRY_WORKSHOP='OBSERVE-PAIRED-DRY-CARRY'
     $script:log=Join-Path $arm.Run 'stdout.txt';$err=Join-Path $arm.Run 'stderr.txt'
+    $childQuit=if($TwoLot){'2100'}else{'1800'}
     $arg=@('--no-gpu','--action-log','off','--control-port',"$port",'--mods-cfg',('"{0}"' -f $arm.Config),
-          '--new-game','"LEB QA Dry Workshop Scout"','--quit-after','1800')
+          '--new-game','"LEB QA Dry Workshop Scout"','--quit-after',$childQuit)
     $script:owned=Start-Process -FilePath $arm.Exe -WorkingDirectory $arm.Profile -ArgumentList $arg -WindowStyle Hidden -RedirectStandardOutput $script:log -RedirectStandardError $err -PassThru
     $script:owned.PriorityClass=[Diagnostics.ProcessPriorityClass]::Idle
     $allowed=[long]$script:owned.ProcessorAffinity;$mask=[long]0
@@ -126,12 +143,13 @@ function Start-Arm($arm){
     }
     if(!$mask){throw 'No CPU mask for test child.'};$script:owned.ProcessorAffinity=[IntPtr]$mask
     if($script:owned.PriorityClass -ne [Diagnostics.ProcessPriorityClass]::Idle -or [long]$script:owned.ProcessorAffinity -ne $mask){throw 'Test child limits readback failed.'}
+    $armMarker=if($TwoLot){'DRY2_052'}else{'DRY_CARRY052'}
     $until=[DateTime]::UtcNow.AddSeconds(480)
     do{
         if($script:owned.HasExited -or [DateTime]::UtcNow -gt $until){throw 'Exact paired native child did not boot.'}
         Start-Sleep -Milliseconds 500;$ports=@(Listen)
     }until($ports.Count -and (Has '3 enabled, 3 loaded, 0 problems') -and (Has '2 code mod\(s\) enabled') -and
-             (Has 'WORKSHOP052 ARMED ') -and (Has ('DRY_CARRY052 ARMED .*"mode":"'+$arm.Mode+'"')))
+             (Has 'WORKSHOP052 ARMED ') -and (Has ($armMarker+' ARMED .*"mode":"'+$arm.Mode+'"')))
     if(@($ports|Where-Object {$_.OwningProcess -ne $script:owned.Id}).Count){throw 'Wrong loopback owner.'}
     $script:tcp=[Net.Sockets.TcpClient]::new('127.0.0.1',$port)
     $stream=$script:tcp.GetStream();$stream.ReadTimeout=45000
@@ -147,6 +165,37 @@ function Run-Arm([string]$mode){
         if($spectators.Count -ne 1 -or $pre.squadCount -ne 1 -or !$spectators[0].selected -or $pre.score.alive -ne 1){throw 'Unexpected QA spectator.'}
         $pos=$spectators[0].position
         if(@($pos).Count -ne 3 -or ([Math]::Pow($pos[0]-56300,2)+[Math]::Pow($pos[2]+94020,2)) -gt 40000){throw 'Non-native spectator placement.'}
+        if($TwoLot){
+            if($pre.tick -isnot [long] -or $pre.paused -ne $true -or $spectators[0].state -cne 'alive' -or
+               $spectators[0].inCombat -or $spectators[0].id -cnotmatch '\Ac:[0-9]+\.[0-9]+\z'){
+                throw 'Exact two-lot spectator not paused, healthy and typed.'
+            }
+            $loop=Invoke-DryTwo052ArmLoop -LogPath $script:log -Arm $mode -InitialTick $pre.tick `
+                -AbsoluteTickCap $pin.nativeTickCap -ControlHorizonTick $pin.controlHorizonTick `
+                -WallSeconds $pin.wallSeconds -Ask {param($cmd) Ask $cmd}
+            $final=$loop.final
+            $finalActor=@($final.squad)
+            if($finalActor.Count -ne 1 -or $final.squadCount -ne 1 -or $final.score.alive -ne 1 -or
+               $finalActor[0].state -cne 'alive' -or !$finalActor[0].selected -or $finalActor[0].inCombat -or
+               $finalActor[0].id -cne $spectators[0].id -or @($finalActor[0].position).Count -ne 3){
+                throw 'Original exact selected native spectator not retained.'
+            }
+            for($i=0;$i -lt 3;$i++){
+                if(![double]::IsFinite([double]$pos[$i]) -or ![double]::IsFinite([double]$finalActor[0].position[$i]) -or
+                   [Math]::Abs([double]$finalActor[0].position[$i]-[double]$pos[$i]) -gt 5){
+                    throw 'Native spectator left its isolated anchor.'
+                }
+            }
+            $null=Ask 'quit'
+            if(!$script:owned.WaitForExit(60000) -or $script:owned.ExitCode -ne 0){throw 'Owned client did not quit cleanly.'}
+            $save=Join-Path $a.Profile 'save'
+            if((Test-Path -LiteralPath $save) -and @(Get-ChildItem -LiteralPath $save -Force).Count){throw 'Unexpected two-lot save.'}
+            if(!$loop.pass){throw "Native $mode explicitly stopped without success at tick $($loop.terminal.Data.Tick)."}
+            $proof=Confirm-DryTwo052Evidence -Lines (Get-Content -LiteralPath $script:log) -Arm $mode `
+                -NativeFinalTick $final.tick -ControlHorizonTick $pin.controlHorizonTick -CleanExit -NoSaves
+            $proof|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $a.Run 'PAIR-TWO-ARM.json') -Encoding utf8NoBOM
+            return [pscustomobject]@{Run=$a.Run;Proof=$proof}
+        }
         $tick=[long]$pre.tick;$stopAt=$tick+18000;$wall=[DateTime]::UtcNow.AddMinutes(18)
         $done=$false
         while($tick -lt $stopAt -and [DateTime]::UtcNow -lt $wall){
@@ -174,6 +223,13 @@ function Run-Arm([string]$mode){
         $proof|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $a.Run 'PAIR-ARM.json') -Encoding utf8NoBOM
         [pscustomobject]@{Run=$a.Run;Proof=$proof}
     } catch {
+        if($TwoLot -and $a -and $script:tcp -and $script:owned -and !$script:owned.HasExited){
+            try{
+                $script:tcp.GetStream().ReadTimeout=3000
+                $null=Ask 'quit'
+                $null=$script:owned.WaitForExit(5000)
+            }catch{}
+        }
         if($a){@{arm=$mode;pass=$false;error=$_.Exception.Message}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $a.Run 'PAIR-ARM.json') -Encoding utf8NoBOM}
         throw
     } finally {
@@ -183,13 +239,22 @@ function Run-Arm([string]$mode){
     }
 }
 $lease=$null;$script:owned=$null
-$keys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_DRY_MODE','LEB052_DRY_WORKSHOP'
+$keys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_DRY_MODE','LEB052_DRY_WORKSHOP','LEB052_DRY2_CONTROL_HORIZON'
 $prev=@{};foreach($k in $keys){$prev[$k]=[Environment]::GetEnvironmentVariable($k)}
 try{
     $lease=Enter-LEB052DLabSlot $lab
     if($DiagnoseOnly){
         $diagnosis=Run-Arm diagnose
         [pscustomobject]@{diagnosis=$diagnosis;mount='D-QA-only';readOnly=$true;transferProof=$false}|ConvertTo-Json -Depth 6
+        return
+    }
+    if($TwoLot){
+        $control=Run-Arm control-two
+        Assert-LEB052DLabIdle $lease
+        $active=Run-Arm active-two
+        if($active.Proof.finalTick -gt $control.Proof.finalTick){throw 'Disabled arm did not cover the active native horizon.'}
+        [pscustomobject]@{passed=$true;protocol=$pin.protocol;control=$control;active=$active;
+            mount='D-QA-only';refineryOutput=$active.Proof.output}|ConvertTo-Json -Depth 6
         return
     }
     $control=Run-Arm control
