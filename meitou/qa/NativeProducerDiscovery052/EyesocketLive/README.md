@@ -1,6 +1,6 @@
 # Eyesocket water discovery: optional live read-only witness
 
-This package has no launcher. Mount it only in an explicitly authorized D
+This package has a dedicated guarded launcher. Mount it only in an explicitly authorized D
 test under the shared slot, never outside the dedicated lab. Use virgin
 EyesocketWater052-Run-yyyyMMdd-HHmmssfff with audited copied .52 client and
 shell, exact checkpoint fingerprints and data/locale junctions back to the
@@ -34,3 +34,15 @@ No route, rain, custody, consumption or production is claimed from discovery.
 Compile EyesocketWater052.csproj against audited SDK with
 -p:SdkDir=D:/Kenshi-LEB-Test/client/0.52.0. Generic 19 offline Discovery
 controls pass; actual engine runtime was not invoked by author.
+
+Launcher: PowerShell 7 Run-Isolated.ps1 -VerifyOnly is read-only and performs
+real source/package/API11 pin checks without creating a run or taking any
+lease. Only the operator's separate -LaunchApproved owns the shared D slot
+and stages a fresh physical run. It launches only the exact authored
+new-game command, never --load; requires one exact code mod, the data-only
+start and exclusive loopback PID; uses Idle and at most two CPUs, no GPU.
+Only speed 0, fixed 120/240/300 tick steps and quit are permitted; there
+is no native move, door, inventory or save command. RESULT.json preserves
+actual clean exit, no-save and terminal evidence, and file pins. The live
+outcome is unverified. Test-Launcher.ps1 exercises actual boot and command
+functions with mocked process/console/ownership and fail-closed paths.
