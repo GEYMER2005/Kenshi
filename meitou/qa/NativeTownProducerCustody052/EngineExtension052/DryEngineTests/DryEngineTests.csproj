@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <AssemblyName>Meitou.Tests</AssemblyName><OutputType>Exe</OutputType>
+  <RestoreSources>$(MSBuildProjectDirectory)/../offline-packages</RestoreSources>
+  <EnableNETAnalyzers>false</EnableNETAnalyzers>
+ </PropertyGroup>
+ <ItemGroup>
+  <ProjectReference Include="../DryEngineAssembly.csproj"/>
+  <Reference Include="Meitou.Core" HintPath="$(SdkDir)/Meitou.Core.dll"/>
+  <Reference Include="Meitou.Data" HintPath="$(SdkDir)/Meitou.Data.dll"/>
+ </ItemGroup>
+</Project>

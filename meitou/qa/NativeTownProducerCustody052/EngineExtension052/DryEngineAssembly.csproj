@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <AssemblyName>Meitou.Simulation</AssemblyName>
+  <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  <DefineConstants Condition="&apos;$(DryEnable)&apos; != &apos;false&apos;">$(DefineConstants);MEITOU_DRY_QA</DefineConstants>
+  <RestoreSources>$(MSBuildProjectDirectory)/offline-packages</RestoreSources>
+  <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+  <EnableNETAnalyzers>false</EnableNETAnalyzers>
+ </PropertyGroup>
+ <ItemGroup>
+  <Compile Include="src/Meitou.Simulation/**/*.cs" Exclude="src/Meitou.Simulation/**/obj/**;src/Meitou.Simulation/**/bin/**"/>
+  <Using Include="Meitou.Localisation"/>
+  <Using Include="CoreMathSharp"/>
+  <Using Include="Meitou.Data.SimRotation" Alias="SimRotation"/>
+  <InternalsVisibleTo Include="Meitou.Tests"/>
+  <Reference Include="Meitou.Core" HintPath="$(SdkDir)/Meitou.Core.dll"/>
+  <Reference Include="Meitou.Data" HintPath="$(SdkDir)/Meitou.Data.dll"/>
+  <Reference Include="CoreMathSharp" HintPath="$(SdkDir)/CoreMathSharp.dll"/>
+  <Reference Include="BepuPhysics" HintPath="$(SdkDir)/BepuPhysics.dll"/>
+  <Reference Include="BepuUtilities" HintPath="$(SdkDir)/BepuUtilities.dll"/>
+  <Reference Include="DotRecast.Core" HintPath="$(SdkDir)/DotRecast.Core.dll"/>
+  <Reference Include="DotRecast.Recast" HintPath="$(SdkDir)/DotRecast.Recast.dll"/>
+  <Reference Include="LiteNetLib" HintPath="$(SdkDir)/LiteNetLib.dll"/>
+  <Reference Include="ZstdNet" HintPath="$(SdkDir)/ZstdNet.dll"/>
+ </ItemGroup>
+</Project>
