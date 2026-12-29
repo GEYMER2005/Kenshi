@@ -55,3 +55,21 @@ Dry(false,dryBefore,dryCarried,dryAfter,1,true,false);
 Dry(false,dryBefore,dryCarried with {Target=4},dryAfter,1);
 Dry(false,dryBefore,dryCarried,dryAfter with {Donor=8},1);
 System.Console.WriteLine("PASS 8 offline dry integer conservation checks; no native transfer evidence.");
+
+void DryCandidate(bool expected,bool distinct=true,bool weatherIndependent=true,bool exact=true,float level=0,int room=1,int stock=1,int capacity=10)
+{
+    if(Prequalifier.DryEligible(distinct,weatherIndependent,exact,level,room,stock,capacity)!=expected)
+        throw new System.Exception("Dry candidate scope or integer contradiction");
+}
+DryCandidate(true);DryCandidate(false,distinct:false);DryCandidate(false,weatherIndependent:false);
+DryCandidate(false,exact:false);DryCandidate(false,level:0.01f);DryCandidate(false,level:float.NaN);
+DryCandidate(false,room:0);DryCandidate(false,stock:0);DryCandidate(false,stock:11);
+var dryHistory=new Prequalifier.DryHistory();
+if(dryHistory.Observe(1500,[fit]).Length!=0||
+   dryHistory.Observe(3000,[fit with {Stock=2}]).Length!=1||
+   dryHistory.Observe(6000,[fit]).Length!=0||
+   dryHistory.Observe(7500,[fit with {Donor="other"}]).Length!=0||
+   dryHistory.Observe(9000,[]).Length!=0||
+   dryHistory.Observe(10500,[fit with {Donor="other"}]).Length!=0)
+    throw new System.Exception("Dry evidence crossed gaps, actor/site changes or ambiguity");
+System.Console.WriteLine("PASS 15 detached dry candidate scope/repeatability checks; no native haul or authority.");

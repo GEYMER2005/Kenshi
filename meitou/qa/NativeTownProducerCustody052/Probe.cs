@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using Meitou.Data.Fcs;
+using Meitou.Data.Gameplay.Construction;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Data.World;
 using Meitou.Modding;
@@ -90,6 +91,9 @@ public sealed class NativeTownProducerCustody052 : IMod
     public void Initialize(ModContext ctx)
     {
         var prequalify=Env("PREQUALIFY")=="1";
+        var dryFlag=Env("DRY_MATERIAL");
+        var dryMaterial=dryFlag=="1";
+        if(dryFlag is not null&&(!dryMaterial||!prequalify))return;
         var holyExact=Env("HOLY_EXACT")=="1";
         var source=Env("SOURCE")??"";var target=Env("TARGET")??"";
         if(Env("OPT")!="OBSERVE-NATIVE-92-93-ONLY"||Env("TOWN") is not {} town||!Key(town)||
@@ -109,7 +113,7 @@ public sealed class NativeTownProducerCustody052 : IMod
                !string.Equals(game,Path.Combine(run,"game"),PathCompare)||
                !string.Equals(Path.GetFullPath(ctx.Folder),Path.Combine(game,"mods","LEBTownProducerCustody052QA"),PathCompare)||
                !new[]{run,profile,game,Path.Combine(game,"mods"),ctx.Folder}.All(Plain)||!VerifiedAssets(game,run))return;
-            ctx.AddSystem("leb052-native-town-producer-custody-read-only",_=>new Watch(ctx.Log,town,owner,source,target,Env("CAMERA_ONLY")=="1",prequalify,holyExact),SystemAnchor.End);
+            ctx.AddSystem("leb052-native-town-producer-custody-read-only",_=>new Watch(ctx.Log,town,owner,source,target,Env("CAMERA_ONLY")=="1",prequalify,holyExact,dryMaterial),SystemAnchor.End);
         }
         catch(Exception ex) when(ex is IOException or ArgumentException or UnauthorizedAccessException)
         {ctx.LogError("TOWN_CUSTODY052 refused isolate: "+ex.GetType().Name);}
@@ -126,13 +130,14 @@ public sealed class NativeTownProducerCustody052 : IMod
     static string Digest(ItemInstance x)=>Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
         new{x.Record,x.Type,x.Level,x.Quality,x.ItemFunction,x.MaterialId,x.CompanyId,x.ColourId,x.Charges,x.MaxCharges,
             x.Crafter,x.CrafterClan,x.CrafterPlayers,x.StackLimit,x.Tags,x.ModTag,x.Uniform})));
-    sealed class Watch(Action<string> log,string townKey,string ownerKey,string donorKey,string targetKey,bool cameraOnly,bool prequalify,bool holyExact):ITickSystem,IWorldReady,ITradeObserver
+    sealed class Watch(Action<string> log,string townKey,string ownerKey,string donorKey,string targetKey,bool cameraOnly,bool prequalify,bool holyExact,bool dryMaterial):ITickSystem,IWorldReady,ITradeObserver
     {
         State state=new(Verdict.Waiting);
         bool active,done,externalTrade;
         long deadline,baselineCats,diagnosticNext;
         long lastSeen,nextCensus,nextViewer,nextStream;
         bool viewerSurface;
+        readonly Prequalifier.DryHistory dryHistory=new();
         string? sku,otherHoldings,variant,blocker;
         CharacterId worker=CharacterId.None;
         Machine? boundDonor,boundTarget;
@@ -151,6 +156,7 @@ public sealed class NativeTownProducerCustody052 : IMod
             active=!fromSave&&string.IsNullOrEmpty(w.Start.SaveFolder)&&w.Settings.Server is null&&w.Players.Seats.Count==1;
             deadline=w.Tick+84000;
             if(active)Note("ARMED",new{townKey,ownerKey,donorKey,targetKey,cameraOnly,readOnly=true});
+            if(active&&dryMaterial)Note("DRY_ARMED",new{townKey,ownerKey,readOnly=true});
         }
         public void Traded(World w,in TradeSale sale)
         {
@@ -197,7 +203,7 @@ public sealed class NativeTownProducerCustody052 : IMod
                 if(w.Tick>=nextStream){nextStream=w.Tick+90;Stream(w);}
                 return;
             }
-            if(w.Tick>=nextViewer&&w.Players.Seats.Count==1)
+            if(!dryMaterial&&w.Tick>=nextViewer&&w.Players.Seats.Count==1)
             {
                 nextViewer=w.Tick+150;
                 var selected=w.Players.Seats[0].Selection.Take(2).ToArray();
@@ -223,10 +229,13 @@ public sealed class NativeTownProducerCustody052 : IMod
                 if(w.Tick<nextCensus)return;
                 nextCensus=w.Tick+1500;
                 if(owner<0||owner==w.Player.Faction||p.FactionId(owner)!=ownerKey)return;
-                var all=town.Buildings.Where(b=>!b.IsShop&&!w.Fixtures.IsDestroyed(b)&&
-                    p.LevelOwnerOf(b,owner)==owner&&MeshReady(w,b.Position))
+                bool OwnedLoaded(TownBuilding b)=>!b.IsShop&&!w.Fixtures.IsDestroyed(b)&&
+                    p.LevelOwnerOf(b,owner)==owner&&MeshReady(w,b.Position);
+                // Dry mode counts all aliases before filtering state/ownership, so a hidden
+                // duplicate cannot become an apparent unique physical workplace.
+                var all=(dryMaterial?town.Buildings:town.Buildings.Where(OwnedLoaded))
                     .GroupBy(b=>b.Key,StringComparer.Ordinal).Where(g=>g.Count()==1)
-                    .Select(g=>g.Single()).Take(129).ToArray();
+                    .Select(g=>g.Single()).Where(OwnedLoaded).Take(129).ToArray();
                 var residents=w.Squads.All.Where(g=>g.Town==town.Index&&g.Faction==owner&&g.Shop is null&&g.Ai?.Contract is null)
                     .SelectMany(g=>g.Members).Distinct().Take(257).ToArray();
                 if(all.Length>128||residents.Length>256){Note("PREQUALIFY_LIMIT",new{w.Tick,readOnly=true});return;}
@@ -266,6 +275,7 @@ public sealed class NativeTownProducerCustody052 : IMod
                        (mind.WorkPost?.Key!=post.Key&&mind.WorkBuilding?.Key!=post.Key))continue;
                     if(w.Squads.Find(npc.SquadId) is not {Shop:null} team||team.Town!=town.Index||team.Faction!=owner||
                         team.Ai?.Contract is not null||!team.Members.Contains(who))continue;
+                    if(dryMaterial&&(!npc.Carrying.IsNone||!npc.CarriedBy.IsNone))continue;
                     var key=post.Key;
                     if(all.Where(x=>x.Key==key).Take(2).ToArray() is not [var work]||
                        ProductionSystem.TownWorkOf(w,work) is not {} demandMachine)continue;
@@ -277,6 +287,25 @@ public sealed class NativeTownProducerCustody052 : IMod
                         if(b.Key==key||ProductionSystem.TownWorkOf(w,b) is not {Output:{Count:>0} outbox} src||
                            src.Data.Id==demandMachine.Data.Id||src.Data.Function is not (1 or 2 or 4 or 5 or 10 or 13 or 26)||
                            !demand.Contains(outbox.Recipe.Item))continue;
+                        if(dryMaterial)
+                        {
+                            var inputs=demandMachine.Inputs.Where(x=>x.Takes(outbox.Recipe.Item)).Take(2).ToArray();
+                            if(!Prequalifier.DryEligible(
+                                distinctPhysical:!ReferenceEquals(src,demandMachine)&&Vector3.Distance(b.Position,work.Position)>110,
+                                dryMachinePair:src.Farm is null&&src.Data.Resource!=MachineData.WaterResource&&
+                                    src.Data.Function!=MachineData.RainCollectorFunction&&demandMachine.Farm is null&&
+                                    demandMachine.Data.Resource!=MachineData.WaterResource&&demandMachine.Data.Function!=MachineData.RainCollectorFunction&&
+                                    src.Storage is null&&demandMachine.Storage is null&&demandMachine.Craft is null&&
+                                    !demandMachine.OutputBlocked&&demandMachine.Output is {Full:false},
+                                exactInput:inputs is [{ } drySlot]&&drySlot.Item==outbox.Recipe.Item&&demandMachine.FillOrder.Contains(drySlot)&&drySlot.StrayCount==0,
+                                level:inputs.Length==1?inputs[0].Level:float.NaN,
+                                fillRoom:inputs.Length==1?inputs[0].FillRoom:0,
+                                stock:outbox.Count,stockCapacity:outbox.Recipe.Capacity))
+                            {
+                                failures["dry-input-or-machine-gate"]=failures.GetValueOrDefault("dry-input-or-machine-gate")+1;
+                                continue;
+                            }
+                        }
                         if(choices.Count>=64){Note("PREQUALIFY_LIMIT",new{w.Tick,readOnly=true});return;}
                         // Use the actually operating worker's exact contact first, not the
                         // authored building center as a presumed standable point.
@@ -308,10 +337,12 @@ public sealed class NativeTownProducerCustody052 : IMod
                     }
                 }
                 var eligible=pathChecks>=96?[]:Prequalifier.Select(choices);
-                Note("PREQUALIFY",new{w.Tick,town=townKey,owner=ownerKey,loadedSites=all.Length,
+                var repeated=dryMaterial?dryHistory.Observe(w.Tick,eligible):[];
+                Note(dryMaterial?"DRY_PREQUALIFY":"PREQUALIFY",new{w.Tick,town=townKey,owner=ownerKey,loadedSites=all.Length,
                     liveRoster=residents.Length,observedMatches=choices.Count,geometryQualified=choices.Count(x=>x.Geometry),
                     ambiguous=Prequalifier.Ambiguous(choices),geometry=geometryRows,reasons=failures,unambiguous=eligible.Take(12),
                     readOnly=true,pickup=false,arrival=false,delivery=false});
+                if(dryMaterial)Note("DRY_REPEAT",new{w.Tick,repeated=repeated.Take(12),readOnly=true});
                 return;
             }
             if(owner<0||owner==w.Player.Faction||p.FactionId(owner)!=ownerKey||

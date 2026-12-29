@@ -16,4 +16,23 @@ internal static class Prequalifier
     internal static Candidate[] Select(IEnumerable<Candidate> rows)=>Groups(rows)
         .Where(g=>g.Count()==1)
         .Select(g=>g.Single()).OrderBy(x=>x.Target,System.StringComparer.Ordinal).ThenBy(x=>x.Sku,System.StringComparer.Ordinal).ToArray();
+    // Pure eligibility only: no inferred native haul, stock reservation, or goods mutation.
+    internal static bool DryEligible(bool distinctPhysical,bool dryMachinePair,bool exactInput,
+        float level,int fillRoom,int stock,int stockCapacity)=>
+        distinctPhysical&&dryMachinePair&&exactInput&&level==0f&&fillRoom>0&&stock>0&&stock<=stockCapacity;
+    internal sealed class DryHistory
+    {
+        private HashSet<(string Actor,string Target,string Donor,string Sku)> previous=[];
+        private long? tick;
+        internal Candidate[] Observe(long now,Candidate[] eligible)
+        {
+            static (string,string,string,string) Identity(Candidate x)=>(x.Actor,x.Target,x.Donor,x.Sku);
+            // Reject stale samples after a missing/capped census rather than matching across the gap.
+            var result=tick is {} t&&now-t is >=1500 and <=1800
+                ?eligible.Where(x=>previous.Contains(Identity(x))).ToArray():[];
+            tick=now;
+            previous=eligible.Select(Identity).ToHashSet();
+            return result;
+        }
+    }
 }
