@@ -452,6 +452,13 @@ Assert(preparedPut.Committed&&lotBag.Items.Count==0&&lotStore.Items is [var depo
     preparedPut.After==new WarehouseCut(20,warehousePutCut.Version+1,0,0,1)&&
     !preparedLot.PutPrepared(warehouseRegistry,20,preparedPut.After,nativeProduct).Committed,
     "Exact native fixed-cell move must retain object identity and refuse duplicate deposit.");
+var shortRemaining=DryCarryPlanner.AuditRoute(new PathResult([new(0,0,0),new(60,0,0)]),new(0,0,0),new(60,0,0),_=>true);
+Assert(shortRemaining.WholeLengthBelow100&&shortRemaining.RemainingLengthCouldQualify&&shortRemaining.Length==60&&
+    !DryCarryPlanner.ExactDryRoute(new PathResult([new(0,0,0),new(60,0,0)]),new(0,0,0),new(60,0,0),_=>true),
+    "Diagnostic only: a short complete remainder is distinguished but does not weaken existing route gate.");
+var unsafeRemaining=DryCarryPlanner.AuditRoute(new PathResult([new(0,0,0),new(60,0,0)]),new(0,0,0),new(60,0,0),p=>p.X!=8);
+Assert(!unsafeRemaining.RemainingLengthCouldQualify&&unsafeRemaining.SurfaceReject=="segment:1:1",
+    "Route detail must identify the first unsafe interpolated point.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal

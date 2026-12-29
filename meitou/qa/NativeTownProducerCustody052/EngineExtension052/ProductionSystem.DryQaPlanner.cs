@@ -227,7 +227,13 @@ public sealed partial class ProductionSystem
             if(_forwardResult is null||_returnResult is null)return new(_step,"carried-recertification-await-path-no-action");
             if(!ExactDryRoute(_forwardResult,_recertOrigin,_approach,p=>DrySurface(w,p))||
                !ExactDryRoute(_returnResult,_approach,_recertOrigin,p=>DrySurface(w,p)))
+            {
+                StaleTrace=new{kind="recertification-route",elapsed=w.Tick-_recertAt,originMoved=Range(position,_recertOrigin),
+                    rawOrigin=Point(_recertOrigin),actualPosition=Point(position),certifiedApproach=Point(_approach),
+                    forward=AuditRoute(_forwardResult,_recertOrigin,_approach,p=>DrySurface(w,p)),
+                    reverse=AuditRoute(_returnResult,_approach,_recertOrigin,p=>DrySurface(w,p))};
                 return Stop("recertification-incomplete-or-nonlocal-outdoor-path");
+            }
             // Only replace the mesh certificate after both paths and this tick's live custody/goal/surface pass.
             _mesh=_recertMesh;_recertPending=false;
             return new(_step,"carried-recertification-two-native-paths-certified-no-action");
@@ -270,6 +276,39 @@ public sealed partial class ProductionSystem
         }
         // This may join worker threads. The isolated host owns disposal outside any tick.
         public void Dispose(){_forward?.Dispose();_return?.Dispose();}
+
+        internal sealed record RouteAudit(bool Found,bool Unreachable,bool Provisional,bool DeadEnd,int Points,int Exact,
+            float? Length,float? Straight,float? StartResidual,float? EndResidual,object? First,object? Last,
+            string? SurfaceReject,object? SurfacePoint,bool WholeLengthBelow100,bool RemainingLengthCouldQualify);
+        // Diagnostics only. The existing full-route predicate is not changed.
+        internal static RouteAudit AuditRoute(PathResult path,Vector3 from,Vector3 to,Func<Vector3,bool> safe)
+        {
+            float length=0;string? reject=null;Vector3? bad=null;
+            for(int i=0;i<Math.Min(path.Points.Count,129);i++)
+            {
+                var point=path.Points[i];
+                if(reject is null&&(!Finite(point)||!safe(point))){reject="vertex:"+i;bad=point;}
+                if(i==0)continue;
+                var prev=path.Points[i-1];float leg=Vector3.Distance(prev,point);length+=leg;
+                if(reject is null&&float.IsFinite(leg)&&leg<=600)
+                    for(int j=1;j<Math.Ceiling(leg/8);j++)
+                    {
+                        var probe=Vector3.Lerp(prev,point,(float)(j*8/leg));
+                        if(safe(probe))continue;
+                        reject="segment:"+i+":"+j;bad=probe;break;
+                    }
+            }
+            float? total=float.IsFinite(length)&&path.Points.Count<=128?length:null;
+            Vector3? first=path.Points.Count>0?path.Points[0]:null,last=path.Points.Count>0?path.Points[^1]:null;
+            float? straight=Range(from,to),start=Range(from,first),end=Range(to,last);
+            // Counterfactual only: consumed route length is already witnessed by the original walk;
+            // two endpoint residuals <=2 account for at most four units of a shorter remainder.
+            bool remainder=path.Found&&!path.Unreachable&&!path.IsProvisional&&!path.IsDeadEnd&&path.Points.Count is >=2 and <=128&&
+                start is <=2&&end is <=2&&reject is null&&total is >=0 and <=600&&straight.HasValue&&
+                total.Value>=MathF.Max(0,straight.Value-4);
+            return new(path.Found,path.Unreachable,path.IsProvisional,path.IsDeadEnd,path.Points.Count,path.Exact,total,straight,
+                start,end,Point(first),Point(last),reject,Point(bad),total is <100,remainder);
+        }
 
         internal static bool ExactDryRoute(PathResult path,Vector3 from,Vector3 to,Func<Vector3,bool> safe)
         {
