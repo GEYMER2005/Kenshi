@@ -36,3 +36,12 @@ Reject saved {Confirm-Dry052Evidence $active active 5231 $true $false}
 Reject mixed-arm {Confirm-Dry052Evidence @($control;$pick) control 6300 $true $true}
 Reject duplicate {Confirm-Dry052Evidence @($prefix;$walk;$put;$put;$end) active 5231 $true $true}
 'PASS paired marker acceptance and seven refusals (synthetic only, no game).'
+
+$diagEnd=Log DRY_CARRY052 DIAGNOSTIC @{Tick=18000;mode='diagnose';readOnly=$true;outcome='no-qualified-virgin-edge'}
+$passive=@($start;(Arm diagnose);$diagEnd)
+if((Confirm-Dry052Diagnosis $passive 18001 $true $true).transferProof){throw 'Passive never proves transfer.'}
+Reject diag-action {Confirm-Dry052Diagnosis @($start;(Arm diagnose);$pick;$diagEnd) 18001 $true $true}
+Reject diag-early {Confirm-Dry052Diagnosis $passive 17999 $true $true}
+Reject diag-save {Confirm-Dry052Diagnosis $passive 18001 $true $false}
+Reject diag-missing {Confirm-Dry052Diagnosis @($start;(Arm diagnose)) 18001 $true $true}
+'PASS passive diagnostic record and four refusals (synthetic only, no game).'

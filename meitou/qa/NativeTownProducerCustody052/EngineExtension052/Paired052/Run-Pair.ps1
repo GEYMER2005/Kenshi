@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Packet,
       [Parameter(Mandatory)][ValidatePattern('^[0-9A-F]{64}$')][string]$ReviewedPacketPins,
-      [switch]$VerifyOnly,[switch]$LaunchApproved)
+      [switch]$VerifyOnly,[switch]$LaunchApproved,[switch]$DiagnoseOnly)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 if($VerifyOnly -eq $LaunchApproved){throw 'Select one of VerifyOnly or LaunchApproved.'}
@@ -68,7 +68,7 @@ if($pin.simulation -ceq '7DAC9F92721C974863A9267E430BFF2E72B9336F6DA1A04C7887139
 }
 . (Join-Path $PSScriptRoot '..\..\..\Shared052\DLabSlot.ps1')
 function Stage([string]$arm){
-    if($arm -cnotin @('control','active')){throw 'Wrong phase.'}
+    if($arm -cnotin @('control','active','diagnose')){throw 'Wrong phase.'}
     $run=Join-Path $lab ('DryWorkshop052-Paired-'+(Get-Date -Format yyyyMMdd-HHmmssfff)+'-'+$arm)
     if(Test-Path -LiteralPath $run){throw 'Nonvirgin paired run.'}
     $game=Join-Path $run 'game';$profile=Join-Path $run 'profile';$client=Join-Path $run 'client'
@@ -150,6 +150,7 @@ function Run-Arm([string]$mode){
         $tick=[long]$pre.tick;$stopAt=$tick+18000;$wall=[DateTime]::UtcNow.AddMinutes(18)
         $done=$false
         while($tick -lt $stopAt -and [DateTime]::UtcNow -lt $wall){
+            if($mode -ceq 'diagnose' -and (Has 'DRY_CARRY052 DIAGNOSTIC ')){$done=$true;break}
             if($mode -ceq 'active' -and (Has 'DRY_CARRY052 END ')){$done=$true;break}
             if($mode -ceq 'control' -and (Has 'WORKSHOP052 END ')){
                 $record=Select-String -LiteralPath $script:log -Pattern 'WORKSHOP052 END (\{.*\})'|Select-Object -Last 1
@@ -167,7 +168,9 @@ function Run-Arm([string]$mode){
         $save=Join-Path $a.Profile 'save'
         $noSaves=!(Test-Path -LiteralPath $save) -or !@(Get-ChildItem -LiteralPath $save -Force).Count
         if(!$done -or $final.tick -ne $tick){throw 'Run did not reach a verified terminal boundary; no success.'}
-        $proof=Confirm-Dry052Evidence (Get-Content -LiteralPath $script:log) $mode $tick $true $noSaves
+        $lines=Get-Content -LiteralPath $script:log
+        $proof=if($mode -ceq 'diagnose'){Confirm-Dry052Diagnosis $lines $tick $true $noSaves}
+               else{Confirm-Dry052Evidence $lines $mode $tick $true $noSaves}
         $proof|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $a.Run 'PAIR-ARM.json') -Encoding utf8NoBOM
         [pscustomobject]@{Run=$a.Run;Proof=$proof}
     } catch {
@@ -184,6 +187,11 @@ $keys='KENSHI_PATH','MEITOU_DATA_DIR','MEITOU_LOG_NAME','LEB052_DRY_MODE','LEB05
 $prev=@{};foreach($k in $keys){$prev[$k]=[Environment]::GetEnvironmentVariable($k)}
 try{
     $lease=Enter-LEB052DLabSlot $lab
+    if($DiagnoseOnly){
+        $diagnosis=Run-Arm diagnose
+        [pscustomobject]@{diagnosis=$diagnosis;mount='D-QA-only';readOnly=$true;transferProof=$false}|ConvertTo-Json -Depth 6
+        return
+    }
     $control=Run-Arm control
     Assert-LEB052DLabIdle $lease
     $active=Run-Arm active

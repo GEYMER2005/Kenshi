@@ -74,3 +74,32 @@ function Confirm-Dry052Evidence {
     if($movement.Count -lt 1){throw 'Missing positively witnessed held native movement.'}
     [pscustomobject]@{arm=$Arm;pass=$true;quarryTick=$q.Tick;actor=$q.actor;finalTick=$NativeFinalTick;transfers=1;refineryOutput=0}
 }
+
+# Passive trace acceptance is deliberately separate from control and transfer proof.
+function Confirm-Dry052Diagnosis([string[]]$Lines,[long]$NativeFinalTick,[bool]$CleanExit,[bool]$NoSaves){
+    if(!$CleanExit -or !$NoSaves){throw 'Passive diagnosis requires clean exit and no saves.'}
+    $marks=@(Read-Dry052Markers $Lines)
+    $prev=-1L
+    foreach($m in $marks){
+        if($m.Data.Tick -lt $prev -or $m.Data.Tick -gt $NativeFinalTick){throw 'Unexpected passive marker boundary.'}
+        $prev=$m.Data.Tick
+    }
+    $carrier=@($marks|Where-Object {$_.Lane -ceq 'DRY_CARRY052'})
+    if(@($carrier|Where-Object {$_.Data.mode -cne 'diagnose' -or $_.Code -cnotin @('ARMED','PREQUARRY','DIAGNOSTIC')}).Count){
+        throw 'Passive arm emitted an invalid/action marker.'
+    }
+    $armed=@($carrier|Where-Object Code -ceq 'ARMED')
+    $done=@($carrier|Where-Object Code -ceq 'DIAGNOSTIC')
+    $observer=@($marks|Where-Object {$_.Lane -ceq 'WORKSHOP052' -and $_.Code -ceq 'ARMED'})
+    if($armed.Count -ne 1 -or $done.Count -ne 1 -or $observer.Count -ne 1 -or
+       $armed[0].Data.town -cne '18205330-LEBDryWorkshop052QA-INGAME' -or
+       $armed[0].Data.owner -cne '18205332-LEBDryWorkshop052QA.mod' -or
+       $armed[0].Data.donor -cne '44.11:18205333-LEBDryWorkshop052QA-INGAME' -or
+       $armed[0].Data.target -cne '44.11:18205334-LEBDryWorkshop052QA-INGAME' -or
+       $observer[0].Data.readOnly -cne $true -or $done[0].Data.readOnly -cne $true -or
+       $done[0].Data.outcome -cnotin @('no-qualified-virgin-edge','gate-pass-no-action','gate-refused','stock-without-exact-virgin-edge')){
+        throw 'Missing or invalid exact passive terminal marker.'
+    }
+    [pscustomobject]@{arm='diagnose';diagnosticRecorded=$true;outcome=$done[0].Data.outcome;markerTick=$done[0].Data.Tick;
+        finalTick=$NativeFinalTick;readOnly=$true;transfers=0;transferProof=$false}
+}

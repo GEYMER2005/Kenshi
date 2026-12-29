@@ -40,7 +40,7 @@ $guard=@'
     static bool ExactArm(string name,string game)
     {
         string? arm=Environment.GetEnvironmentVariable("LEB052_DRY_MODE");
-        if(arm is not ("control" or "active")||!name.EndsWith("-"+arm,StringComparison.Ordinal))return false;
+        if(arm is not ("control" or "active" or "diagnose")||!name.EndsWith("-"+arm,StringComparison.Ordinal))return false;
         string mod=Path.Combine(game,"mods",Fixture), level=Path.Combine(mod,"leveldata");
         return Sha(Path.Combine(mod,Fixture+".mod"),"0B15A611A2D72FFBD8C8184939E61E629190C40E10886A6DD961B4D3CCB42790")&&
             Sha(Path.Combine(level,"leveldata.level"),"CF559175E04F31DC91CED873056BEFCCFA6381182E11D67F4AC351E838DBDDC6")&&
@@ -51,7 +51,7 @@ $guard=@'
 $guard=$guard.Replace('__EXACT_OVERLAY_SHA__',$SimulationSha)
 $after=Once $before '    const string NativeDll="3F9F2A8A737EC02F7EE706B91A36BFBA5D0F008D1474F09755DFBCF1404B92E4";' $guard
 $after=Once $after '"OBSERVE-QUARRY-ONLY"' '"OBSERVE-PAIRED-DRY-CARRY"'
-$after=Once $after '@"^DryWorkshop052-Run-[0-9]{8}-[0-9]{9}$"' '@"^DryWorkshop052-Paired-[0-9]{8}-[0-9]{9}-(control|active)$"'
+$after=Once $after '@"^DryWorkshop052-Run-[0-9]{8}-[0-9]{9}$"' '@"^DryWorkshop052-Paired-[0-9]{8}-[0-9]{9}-(control|active|diagnose)$"'
 $after=Once $after '!VerifiedAssets(game,run)||' '!ExactArm(Path.GetFileName(run),game)||!VerifiedAssets(game,run)||'
 $cut='    sealed class Watch('
 if($before.Substring($before.IndexOf($cut,[StringComparison]::Ordinal)) -cne $after.Substring($after.IndexOf($cut,[StringComparison]::Ordinal))){
