@@ -27,3 +27,10 @@ profiles without reserving the live lease or invoking the executable.
 workflow. Only speed 0, fixed time steps, once-gated named quicksave and quit
 are on its command allowlist. It never gives player or NPC orders. Cold mode
 disallows quicksave. Run `Test-Runner.ps1` for actual command-handler mocks.
+
+Package producer: Build-Package.ps1 with the audited D client and an unused
+NpcFreightCold052-Package-yyyyMMdd-HHmmssfff directory. It emits the required
+numeric API 11 and precise .NET entry and prints all hashes. Rebuilding does
+not silently replace the runtime runner's independently pinned package.
+The first isolated boot (035429529) rejected an incomplete manifest before
+the observer loaded; it did not test any in-world cargo behavior.
