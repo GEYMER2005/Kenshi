@@ -20,7 +20,8 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     private readonly Mode _mode;
     private readonly bool _physicalStageApproved;
     private readonly ProductionSystem.DryCarryPlanner _planner=new();
-    private bool _ready,_ended,_disposed,_fault;
+    private bool _ready,_ended,_disposed,_fault,_controlArmed,_controlClosed;
+    private readonly DryQaControlWindow _controlWindow=new();
     private readonly Action<string>? _log;
     private string? _lastState;
     private string ModeName=>_mode==Mode.Active?"active":"control";
@@ -51,8 +52,11 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             world.Settings.Server is null&&world.Players.Seats.Count==1&&OwnedClaim(world);
         if(!fromSave&&string.IsNullOrEmpty(world.Start.SaveFolder)&&world.Settings.Server is null&&world.Players.Seats.Count==1&&
            _physicalStageApproved&&(_mode==Mode.Disabled||_ready))
+        {
+            _controlArmed=_mode==Mode.Disabled;
             Note("ARMED",new{world.Tick,mode=ModeName,town=ProductionSystem.DryQaTown,owner=ProductionSystem.DryQaOwner,
                 donor=ProductionSystem.DryQaDonor,target=ProductionSystem.DryQaTarget});
+        }
     }
 
     private bool OwnedClaim(World w)=>SimulationExtensions.FactoryOf(this)?.Owner==GoalOwner&&
@@ -80,7 +84,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             ModGoals.Holds(world,at,ProductionSystem.DryCarryGoal);
         if(result.Step==ProductionSystem.DryCarryStep.Delivered&&!CompleteDeliveryFence(world,stateActor,result.Receipt))return;
         Last=result;
-        string state=result.Step+":"+result.Reason+":"+holds;
+        string state=result.Step+":"+result.Reason+":"+holds+":"+TravelThreshold(result.Step,_planner.WalkFrames);
         if(_lastState!=state)
         {
             _lastState=state;
@@ -108,6 +112,33 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         }
         var actor=_planner.OfferedActor;
         Volatile.Write(ref _offer,actor.IsNone?null:new(actor,world.Tick));
+    }
+
+    internal static bool TravelThreshold(ProductionSystem.DryCarryStep step,int frames)=>
+        step==ProductionSystem.DryCarryStep.Travelling&&frames>=2;
+
+    internal void ReadControl(World w)
+    {
+        if(!_controlArmed||_controlClosed||_disposed||!ReferenceEquals(w,_world)||
+           w.Characters.Phase!=TablePhase.Commit)return;
+        if(!ProductionSystem.DryCarryPlanner.Scope(w,out var cohort,out var donor,out _,out var mine,out var mill))
+        {
+            _controlClosed=_controlWindow.Sample(w.Tick,CharacterId.None,0,false,false)<0;
+            return;
+        }
+        var (actor,slot,cold,inventory)=cohort;
+        const string raw=ProductionSystem.DryQaRaw;
+        int stock=mine.Output!.Count;
+        int bag=inventory.Searched(carriedBags:false).Count(i=>i.Record==raw);
+        var input=mill.Inputs[0];
+        bool operating=mine.Operators==1&&cold.Ai?.WorkOperate?.Key==ProductionSystem.DryQaDonor&&
+            cold.Ai.Step==TaskType.OperateMachinery&&cold.Operating&&ProductionSystem.DryCarryPlanner.ExactQuarryContact(w,slot,donor);
+        bool pristine=bag==0&&input.Count==0&&input.Level==0&&input.StrayCount==0&&mill.Output!.Count==0&&mill.Operators==0;
+        int result=_controlWindow.Sample(w.Tick,actor,stock,operating,pristine);
+        _controlClosed=result!=0;
+        if(result==1)Note("CONTROL",new{w.Tick,mode=ModeName,actor=actor.ToString(),source=ProductionSystem.DryQaDonor,
+            target=ProductionSystem.DryQaTarget,raw,bag,refineryInput=input.Count,refineryOutput=mill.Output!.Count,
+            quarryStock=stock,orders=cold.OrderQueue.Count});
     }
 
     private void Note(string code,object value)
@@ -184,6 +215,31 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     }
 }
 
+internal sealed class DryQaControlWindow
+{
+    private CharacterId _actor=CharacterId.None;
+    private long _empty=-1,_produced=-1;
+    // 0: observe only; -1: failed permanently; 1: complete.
+    internal int Sample(long tick,CharacterId actor,int stock,bool operating,bool pristine)
+    {
+        if(actor.IsNone||!pristine)
+        {
+            _empty=-1;
+            return _produced>=0?-1:0;
+        }
+        if(_produced>=0)
+            return actor!=_actor||stock<1?-1:tick-_produced>=1200?1:0;
+        if(stock==1&&operating&&actor==_actor&&_empty>=0&&tick==_empty+1)
+        {
+            _produced=tick;
+            return 0;
+        }
+        if(stock!=0)return -1;
+        _actor=actor;_empty=tick;
+        return 0;
+    }
+}
+
 internal sealed class DryQaReceiptBarrier
 {
     private World? _world;
@@ -207,7 +263,12 @@ public sealed partial class World
 {
     private bool DryQaBlocksNextTick() => SystemOf<DryQaCarryHost>()?.BlockNextTick(this) == true;
     private bool DryQaFaultBlocksRemainder() => SystemOf<DryQaCarryHost>()?.FaultBlocksRemainder(this) == true;
-    private void ApplyDryQaOptionalCommit() => SystemOf<DryQaCarryHost>()?.OnDryQaCommit(this);
+    private void ApplyDryQaOptionalCommit()
+    {
+        if(SystemOf<DryQaCarryHost>() is not {} host)return;
+        host.ReadControl(this);
+        host.OnDryQaCommit(this);
+    }
     private void DisposeDryQaOptionalHost() => SystemOf<DryQaCarryHost>()?.Dispose();
 }
 #endif

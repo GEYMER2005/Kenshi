@@ -251,6 +251,20 @@ Assert(life.Ends==1&&!ModGoals.Holds(labWorld,who.Slot,DryCarryGoal)&&
     DryQaCarryHost.StartHeldWalk(labWorld,who.Slot,new(130,0,100))==StartResult.NotEligible,
     "Displaced native goal retained/restarted its walk.");
 labWorld.Characters.Phase=TablePhase.Outside;
+Assert(!DryQaCarryHost.TravelThreshold(DryCarryStep.Travelling,1)&&
+    DryQaCarryHost.TravelThreshold(DryCarryStep.Travelling,2)&&
+    DryQaCarryHost.TravelThreshold(DryCarryStep.Travelling,3)&&
+    !DryQaCarryHost.TravelThreshold(DryCarryStep.WalkIssued,2),"Travel telemetry must flag the threshold only during travel.");
+var window=new DryQaControlWindow();
+Assert(window.Sample(10,who,0,false,true)==0&&window.Sample(11,who,1,true,true)==0&&
+    window.Sample(1210,who,1,false,true)==0&&window.Sample(1211,who,2,false,true)==1,
+    "Control needs a clean native edge and 1200 complete ticks.");
+window=new DryQaControlWindow();
+Assert(window.Sample(10,who,0,false,true)==0&&window.Sample(12,who,1,true,true)==-1,
+    "Control cannot infer the native edge across missing samples.");
+window=new DryQaControlWindow();
+Assert(window.Sample(10,who,0,false,true)==0&&window.Sample(11,who,1,true,true)==0&&
+    window.Sample(12,who,1,false,false)==-1,"Control does not ignore dirty state after production.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal
