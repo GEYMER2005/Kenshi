@@ -478,6 +478,25 @@ Assert(DryQaCarryHost.WarehouseOutputEligible(true,true,true,true,DryTwoLotLedge
     !DryQaCarryHost.WarehouseOutputEligible(true,true,true,false,DryTwoLotLedger.Stage.ObservedOutput,2)&&
     !DryQaCarryHost.WarehouseOutputEligible(true,true,true,true,DryTwoLotLedger.Stage.AwaitWork,2)&&
     !DryQaCarryHost.WarehouseOutputEligible(true,true,true,true,DryTwoLotLedger.Stage.ObservedOutput,1),"Product route only after exact independent native output and explicit compiled phase.");
+Assert(DryQaCarryHost.WarehousePassivePorterEligible(true,true,true,true)&&
+    !DryQaCarryHost.WarehousePassivePorterEligible(false,true,true,true)&&
+    !DryQaCarryHost.WarehousePassivePorterEligible(true,false,true,true)&&
+    !DryQaCarryHost.WarehousePassivePorterEligible(true,true,false,true)&&
+    DryQaCarryHost.WarehousePassivePorterEligible(false,false,false,false),"Only registered exact passive porter injury in explicit product route sibling does not block unrelated raw custody.");
+var passiveMedic=new Meitou.Simulation.Bodies.MedicalState([]);
+var passivePorter=new CharacterCold{Medical=passiveMedic,NpcClass=FundamentalType.Civilian,Faction=19};
+Assert(DryQaCarryHost.WarehousePorterAdmitted(passivePorter,19,true,true,false,false,false),"Initial native medically able exact civilian can be admitted before registration.");
+passiveMedic.KnockOut(30);
+Assert(passiveMedic.Incapacitated&&DryQaCarryHost.WarehousePorterAdmitted(passivePorter,19,true,true,true,true,true)&&
+    !DryQaCarryHost.WarehousePorterAdmitted(passivePorter,19,true,true,false,true,true)&&
+    !DryQaCarryHost.WarehousePorterAdmitted(passivePorter,19,true,true,true,false,true),"Actual native knockout only preserves previously registered passive exact porter in explicit phase.");
+Assert(!DryQaCarryHost.WarehousePorterAdmitted(null,19,true,true,true,true,true)&&
+    !DryQaCarryHost.WarehousePorterAdmitted(passivePorter,19,false,true,true,true,true)&&
+    !DryQaCarryHost.WarehousePorterAdmitted(passivePorter,19,true,false,true,true,true)&&
+    !DryQaCarryHost.WarehousePorterAdmitted(passivePorter,20,true,true,true,true,true)&&
+    !DryQaCarryHost.WarehousePorterAdmitted(passivePorter,19,true,true,true,true,false),"Missing/dead-registry, wrong role, foreign owner or changed exact actor cannot use passive injury exception.");
+passiveMedic.Kill();
+Assert(passiveMedic.Dead&&!DryQaCarryHost.WarehousePorterAdmitted(passivePorter,19,true,true,true,true,true),"Actual native medically dead porter must refuse, even with live registry and exact prior identity.");
 var warehouseLeg=new PathResult([new(0,0,0),new(60,0,0)]);
 Assert(DryQaCarryHost.ExactWarehouseRoute(warehouseLeg,new(0,0,0),new(60,0,0),_=>true)&&
     !DryCarryPlanner.ExactDryRoute(warehouseLeg,new(0,0,0),new(60,0,0),_=>true),"Separate authored short warehouse leg accepted without modifying old whole-route rule.");

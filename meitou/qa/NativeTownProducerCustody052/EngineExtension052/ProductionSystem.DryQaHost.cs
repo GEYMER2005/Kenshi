@@ -37,7 +37,7 @@ internal sealed partial class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoa
     private (int Count,float Level,int Output) _refineryLast=(2,0,0);
     private bool Two=>_mode==Mode.ActiveTwo;
     private bool Active=>_mode is Mode.Active or Mode.ActiveTwo;
-    private readonly bool _warehouseStage;
+    private readonly bool _warehouseStage,_warehouseIndependentRaw;
     private bool _ready,_ended,_disposed,_fault,_controlArmed,_controlClosed;
     private readonly DryQaControlWindow _controlWindow=new();
     private readonly DryQaDiagnosticWindow _diagnostic=new();
@@ -57,8 +57,8 @@ internal sealed partial class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoa
 
     // Only private offline tests and a future reviewed host within the overlay assembly can create it.
     // The test authorization bit is not exported to code mods or to vanilla console commands.
-    internal DryQaCarryHost(Mode mode=Mode.Disabled,bool physicalStageApproved=false,Action<string>? log=null,int controlTwoHorizon=0,bool warehouseStage=false,bool warehouseRouteStage=false)
-    { _mode=mode; _physicalStageApproved=physicalStageApproved; _log=log; _controlTwoHorizon=controlTwoHorizon; _warehouseStage=warehouseStage; _warehouseRouteStage=warehouseRouteStage; if(Two)_planner=new(twoProof:true); }
+    internal DryQaCarryHost(Mode mode=Mode.Disabled,bool physicalStageApproved=false,Action<string>? log=null,int controlTwoHorizon=0,bool warehouseStage=false,bool warehouseRouteStage=false,bool warehouseIndependentRaw=false)
+    { _mode=mode; _physicalStageApproved=physicalStageApproved; _log=log; _controlTwoHorizon=controlTwoHorizon; _warehouseStage=warehouseStage; _warehouseRouteStage=warehouseRouteStage; _warehouseIndependentRaw=warehouseIndependentRaw; if(Two)_planner=new(twoProof:true); }
 
     internal bool WantsRegistration=>Active&&_physicalStageApproved;
     public void Register(ChooserRegistry chooser)
@@ -94,6 +94,34 @@ internal sealed partial class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoa
             team.Shop is null&&team.Ai?.Contract is null&&team.Ai?.Current?.Id==package&&team.HomeBuilding?.Key==home&&
             AiSystem.RoleOf(w,team,actor,c)==AiRole.Leader;
     }
+    // Only the explicit route sibling may treat an injured registered porter as a passive identity.
+    // All identity, owner, roster, medical death and grid checks remain in AdmitWarehouse.
+    // LiveProductCut retains the independent full operational/medical gates before any route claim.
+    internal static bool WarehousePassivePorterEligible(bool registered,bool routeSibling,bool exactActor,bool incapacitated)=>
+        !incapacitated||(registered&&routeSibling&&exactActor);
+    internal static bool WarehousePorterAdmitted(CharacterCold? pc,int owner,bool alive,bool nativeRole,bool registered,bool explicitIndependentRaw,bool exactBoundActor)=>
+        alive&&nativeRole&&pc is {IsPlayer:false,Age:>=.9f,SlaveOwner:<0,SlaveState:0,IsImprisoned:false,Medical:{Dead:false} medical}&&
+        pc.NpcClass.ToString()=="Civilian"&&pc.Faction==owner&&pc.OrderQueue.Count==0&&!pc.Guarding&&pc.Carrying.IsNone&&pc.CarriedBy.IsNone&&
+        WarehousePassivePorterEligible(registered,explicitIndependentRaw,exactBoundActor,medical.Incapacitated);
+    private string? _warehouseScopeState;
+    private void WarehouseScopeTelemetry(World w,string reason)
+    {
+        if(_warehouseScopeState==reason)return;
+        _warehouseScopeState=reason;
+        try
+        {
+            var teams=w.Squads.All.Where(s=>(s.TemplateId=="18205506-LEBWarehousePorter052QA.mod"||s.TemplateId==ProductionSystem.DryQaSquad)).Take(4).ToArray();
+            var rows=teams.Select(t=>new {t.TemplateId,t.Faction,t.Town,home=t.HomeBuilding?.Key,package=t.Ai?.Current?.Id,leader=t.Leader.ToString(),members=t.Members.Take(2).Select(a=>
+            {
+                if(!w.Characters.TryResolveNext(a,out int slot))return (object)new {actor=a.ToString(),resolved=false,alive=w.Characters.IsAlive(a)};
+                var c=w.Characters.Cold(slot);
+                if(c is null)return (object)new {actor=a.ToString(),resolved=true,cold=false};
+                return (object)new {actor=a.ToString(),resolved=true,alive=w.Characters.IsAlive(a),c.RecordId,c.Faction,c.IsPlayer,c.Age,c.SlaveOwner,c.SlaveState,c.IsImprisoned,dead=c.Medical?.Dead,incapacitated=c.Medical?.Incapacitated,c.InCombat,c.Fleeing,orders=c.OrderQueue.Count,c.Guarding,carrying=!c.Carrying.IsNone,carried=!c.CarriedBy.IsNone,role=WarehouseRole(w,a,c,t.TemplateId=="18205506-LEBWarehousePorter052QA.mod")};
+            }).ToArray()}).ToArray();
+            _log?.Invoke("WAREHOUSE_SCOPE052 STATE "+JsonSerializer.Serialize(new{w.Tick,reason,registered=_warehousePassed,expectedMiner=_warehouseMiner.ToString(),expectedPorter=_warehousePorter.ToString(),teams=rows}));
+        }
+        catch(Exception ex) when(ex is not OutOfMemoryException){}
+    }
     private long _warehouseAbsent=-1,_warehouseLast=-1,_warehouseRegistered=-1;
     private Machine? _warehouseMachine;
     private CharacterId _warehouseMiner=CharacterId.None,_warehousePorter=CharacterId.None;
@@ -112,14 +140,16 @@ internal sealed partial class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoa
            town.Buildings.Where(x=>x.Key==ProductionSystem.DryQaDepot&&x.BuildingId=="2940-gamedata.base").Take(2).ToArray() is not [var store]||
            store.CanHouse||store.HasInterior||store.IsShop||w.Fixtures.IsDestroyed(store)||p.LevelOwnerOf(store,owner)!=owner||
            w.Squads.All.Where(s=>s.Town==town.Index&&s.Faction==owner&&s.TemplateId=="18205506-LEBWarehousePorter052QA.mod").Take(2).ToArray() is not [var team]||
-           team.Members.Take(2).ToArray() is not [var porter]||porter==cohort.Who||!w.Characters.IsAlive(porter)||!w.Characters.TryResolveNext(porter,out int ps)||
-           w.Characters.Cold(ps) is not {IsPlayer:false,Age:>=.9f,SlaveOwner:<0,SlaveState:0,IsImprisoned:false,Medical:{Dead:false,Incapacitated:false}} pc||
-           pc.NpcClass.ToString()!="Civilian"||pc.Faction!=owner||pc.OrderQueue.Count!=0||pc.Guarding||!pc.Carrying.IsNone||!pc.CarriedBy.IsNone||
-           !WarehouseRole(w,porter,pc,true)||!WarehouseRole(w,cohort.Who,cohort.Cold,false))
+           team.Members.Take(2).ToArray() is not [var porter]||porter==cohort.Who||!w.Characters.TryResolveNext(porter,out int ps)||
+           w.Characters.Cold(ps) is not {} pc||
+           !WarehousePorterAdmitted(pc,owner,w.Characters.IsAlive(porter),WarehouseRole(w,porter,pc,true),_warehousePassed,_warehouseIndependentRaw&&WarehouseRouteCompiled,porter==_warehousePorter)||
+           !WarehouseRole(w,cohort.Who,cohort.Cold,false))
         {
+            WarehouseScopeTelemetry(w,"scope-refused");
             _warehouseAbsent=-1;_warehouseLast=-1;
             return _warehousePassed||w.Tick>1800?Refuse("exact-two-role-scope-unavailable"):false;
         }
+        WarehouseScopeTelemetry(w,pc.Medical?.Incapacitated==true?"passive-exact-porter-incapacitated":"exact-porter-not-incapacitated");
         var z=WorldLayout.ZoneOf(store.Position.X,store.Position.Z);
         if(w.ActiveZones?.Contains(z)!=true||w.LoadedZones?.Contains(z)!=true||w.RequestedZones?.Contains(z)!=true||w.Walkability.AwaitsMesh(store.Position.X,store.Position.Z))
         { _warehouseAbsent=-1;_warehouseLast=-1;return _warehousePassed||w.Tick>1800?Refuse("unloaded"):false; }

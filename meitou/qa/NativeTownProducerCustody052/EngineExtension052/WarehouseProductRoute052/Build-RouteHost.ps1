@@ -7,7 +7,7 @@ $code=[IO.File]::ReadAllText($source)
 $code=Once $code '!ProductionSystem.DryQaWarehouseFixture||mode' '!ProductionSystem.DryQaWarehouseFixture||!DryQaCarryHost.WarehouseRouteCompiled||Environment.GetEnvironmentVariable("LEB052_WAREHOUSE_PRODUCT_ROUTE")!="PROSPECTIVE-ONLY"||mode'
 $code=Once $code 'WarehouseScout052-Paired-' 'WarehouseProductRoute052-Paired-'
 $code=Once $code 'ctx.AddGoalType(DryQaCarryHost.WaitRow,"QA dry workshop wait");' ('ctx.AddGoalType(DryQaCarryHost.WaitRow,"QA dry workshop wait");'+"`n"+'                ctx.AddGoalType(DryQaCarryHost.WarehouseProductGoal,"QA prospective product porter");'+"`n"+'                ctx.AddGoalType(DryQaCarryHost.WarehouseProductWait,"QA prospective owned wait");')
-$code=Once $code 'horizon,warehouseStage:true)' 'horizon,warehouseStage:true,warehouseRouteStage:mode=="active-two")'
+$code=Once $code 'horizon,warehouseStage:true)' 'horizon,warehouseStage:true,warehouseRouteStage:mode=="active-two",warehouseIndependentRaw:true)'
 $stage=Join-Path $lab ('WarehouseProductRoute052-HostSource-'+(Get-Date -Format yyyyMMdd-HHmmssfff));if(Test-Path -LiteralPath $stage){throw 'Fresh D loader source required'};New-Item -ItemType Directory -Path $stage|Out-Null
 [IO.File]::WriteAllText((Join-Path $stage 'Loader.cs'),$code,[Text.UTF8Encoding]::new($false))
 $base=Join-Path (Split-Path -Parent $PSScriptRoot) 'HostLoader052';foreach($f in 'Loader.csproj','Build-Host.ps1'){Copy-Item -LiteralPath (Join-Path $base $f) -Destination $stage}
