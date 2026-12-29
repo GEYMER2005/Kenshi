@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup>
+<Compile Include="Loader.cs;PorterDualLocalProspective.cs;ProspectiveRoutes.cs;NativeNodeSelection.cs;../PorterDualApproachSource/ApproachGate.cs;../Discovery.cs;../NativeRead.cs;../CityPorterLedger/CityPorterLedger.cs"/>
+<Reference Include="Meitou.Core" HintPath="$(SdkDir)/Meitou.Core.dll" Private="false"/>
+<Reference Include="Meitou.Data" HintPath="$(SdkDir)/Meitou.Data.dll" Private="false"/>
+<Reference Include="Meitou.Simulation" HintPath="$(SdkDir)/Meitou.Simulation.dll" Private="false"/>
+<Reference Include="MeitouClient" HintPath="$(SdkDir)/MeitouClient.dll" Private="false"/>
+</ItemGroup></Project>
