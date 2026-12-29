@@ -1,0 +1,10 @@
+using System.Numerics;
+using Meitou.Data.World;
+using LivingEconomyBridge.Qa;
+using static LivingEconomyBridge.Qa.NativeNpcShopExit052.NativeShopAuthority;
+if(!Shape)throw new Exception("Exact 0.52 native private Places(int) and typed Shops property shape unavailable");
+var b=new TownBuilding("43.11:12-Newwworld-INGAME","4028-TwoStorey.mod","Bakery",Vector3.Zero,0,false,false,[]);
+var clone=b with{};
+if(!UniqueReference([b],b)||UniqueReference([clone],b)||UniqueReference([b,b],b)||UniqueReference([],b)||UniqueReference(null,b))throw new Exception("Native authority must be exact reference once, not structural ID/name/raw false flag");
+if(Contains(null,154,b,out _)||Contains(null,-1,b,out _))throw new Exception("No index means no authority");
+Console.WriteLine("PASS pinned native Places(int) and Shops shape; reference-positive and clone/duplicate/absent/no-index negatives. No loaded world.");
