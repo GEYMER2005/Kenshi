@@ -60,3 +60,14 @@ mesh/door and producer output guards remain fenced. An invalid/regressed/
 oversized fraction or any other changed field still terminates without
 resubmit. This is a trajectory scope guard, not a physical custody receipt:
 no crop watering, item transfer, task assignment or settlement is authorized.
+
+The separately sealed follow-up package for source commit 651f779 is
+`D:\Kenshi-LEB-Test\HolyFarmProspective052-Package-Rain651f779`.
+Use the independent `Run-Rain651f779.ps1 -VerifyOnly` (already passed).
+Its expected PINS SHA is
+`5341DEC865A5428789B4F587EFF8156F8B6807B2F2A920FDFC2F6CAA3BB60428`,
+DLL SHA `F990E44F7D9C04ED202D1DF1883697E8CA5B85714C87AB1FE03498D08B82C25B`.
+The original four-file QA package and ordinary runner are untouched; this
+copy additionally verifies its seal and actual exact compile-source file
+hashes plus shared D slot code before the existing manifest and binary
+checks. VerifyOnly did not access a launch lease or start a client.
