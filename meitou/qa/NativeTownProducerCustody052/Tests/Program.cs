@@ -125,3 +125,39 @@ void TestNativeIntents()
     Trip([walk,take,carry,none,put,hold],frame,atSource,picked,atTarget,walked,deposit with {Target=1});
 }
 System.Console.WriteLine("PASS 20 optional dry autonomous bootstrap planner checks; no action implementation or authority.");
+
+var binding=new DryNativeReceipt.Identity("owner","worker","source","target","sku","canonical-plain",0,17);
+var req=new DryNativeReceipt.Request(binding,DryNativeReceipt.Leg.Take,2,true,true,true,true,true,true,true);
+var cut1=new DryNativeReceipt.Cut(80,4,binding,10,0,0,"same-other","before");
+var cut2=cut1 with {Source=8,Bag=2,CompleteDigest="after"};
+var ack=new DryNativeReceipt.Acknowledgement(binding,DryNativeReceipt.Leg.Take,2,true);
+const DryNativeReceipt.Result exactNative=DryNativeReceipt.Result.ExactCommit,
+    failedNative=DryNativeReceipt.Result.Unverifiable, refusedNative=DryNativeReceipt.Result.UnchangedRefusal;
+void NativeReceipt(DryNativeReceipt.Result expected,DryNativeReceipt.Request q,DryNativeReceipt.Cut before,DryNativeReceipt.Cut after,
+    DryNativeReceipt.Acknowledgement a)
+{
+    if(DryNativeReceipt.Verify(q,before,after,a)!=expected)throw new System.Exception("Native NPC receipt/no-write evidence");
+}
+NativeReceipt(exactNative,req,cut1,cut2,ack);
+NativeReceipt(refusedNative,req with {Capacity=false},cut1,cut1,ack with {Applied=false,Units=0});
+NativeReceipt(failedNative,req,cut1,cut2,ack with {Applied=false,Units=0});
+NativeReceipt(failedNative,req,cut1,cut1 with {CompleteDigest="equipment-changed"},ack with {Applied=false,Units=0});
+NativeReceipt(failedNative,req,cut1,cut2 with {UnrelatedDigest="trade"},ack);
+NativeReceipt(failedNative,req,cut1,cut2 with {Tick=81},ack);
+NativeReceipt(failedNative,req,cut1,cut2 with {SerialFence=5},ack);
+NativeReceipt(failedNative,req,cut1,cut2 with {Binding=binding with {CanonicalVariant="stolen"}},ack);
+NativeReceipt(failedNative,req,cut1,cut2,ack with {Binding=binding with {Request=16}});
+NativeReceipt(failedNative,req,cut1,cut2,ack with {Units=1});
+NativeReceipt(failedNative,req with {FreeNonPlayer=false},cut1,cut2,ack);
+NativeReceipt(failedNative,req with {Scoped=false},cut1,cut2,ack);
+NativeReceipt(failedNative,req with {ExactContact=false},cut1,cut2,ack);
+NativeReceipt(failedNative,req with {SameOwner=false},cut1,cut2,ack);
+NativeReceipt(failedNative,req with {WholePlainVariant=false},cut1,cut2,ack);
+NativeReceipt(failedNative,req with {AllWritesCovered=false},cut1,cut1,ack with {Applied=false,Units=0});
+var putReq=req with {Leg=DryNativeReceipt.Leg.Put};
+var putAck=ack with {Leg=DryNativeReceipt.Leg.Put};
+var putAfter=cut2 with {Bag=0,Target=2,CompleteDigest="delivered"};
+NativeReceipt(exactNative,putReq,cut2,putAfter,putAck);
+NativeReceipt(failedNative,putReq,cut2,putAfter with {Target=1},putAck);
+NativeReceipt(failedNative,putReq,cut2,putAfter with {Source=9},putAck);
+Console.WriteLine("PASS 19 detached exact same-fence NPC transaction receipt and unchanged refusal checks; no game adapter or writes.");
