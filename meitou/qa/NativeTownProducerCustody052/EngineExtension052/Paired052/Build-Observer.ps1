@@ -6,7 +6,7 @@ $ErrorActionPreference='Stop'
 $root='D:\Kenshi-LEB-Test'
 $sdk=Join-Path $root 'client\0.52.0'
 $Simulation=[IO.Path]::GetFullPath($Simulation)
-if($Simulation -inotmatch '^D:\\Kenshi-LEB-Test\\DryNativeEngine052Build-[0-9]{8}-[0-9]{9}\\(?:DryEngineTests\\)?bin\\Release\\net11\.0\\Meitou\.Simulation\.dll$'){
+if($Simulation -inotmatch '^D:\\Kenshi-LEB-Test\\(?:DryNativeEngine052Build-[0-9]{8}-[0-9]{9}\\(?:DryEngineTests\\)?bin\\Release\\net11\.0\\Meitou\.Simulation\.dll|DryWorkshop052-Host-[0-9]{8}-[0-9]{9}\\Meitou\.Simulation\.QA-REVIEW-ONLY\.dll)$'){
     throw 'Only the reviewed private D engine build is permitted.'
 }
 foreach($start in @($Simulation,$sdk)){
@@ -18,6 +18,9 @@ foreach($start in @($Simulation,$sdk)){
 if((Get-FileHash -LiteralPath $Simulation).Hash -cne $SimulationSha -or
    $SimulationSha -ceq '3F9F2A8A737EC02F7EE706B91A36BFBA5D0F008D1474F09755DFBCF1404B92E4'){
     throw 'Expected exact non-vanilla D overlay digest.'
+}
+if([Reflection.AssemblyName]::GetAssemblyName($Simulation).FullName -cne 'Meitou.Simulation, Version=0.52.0.0, Culture=neutral, PublicKeyToken=null'){
+    throw 'Reviewed engine assembly identity must match .52.'
 }
 $enc=[Text.UTF8Encoding]::new($false)
 $vanilla=Join-Path $PSScriptRoot '..\Observer052'

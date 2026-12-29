@@ -46,8 +46,14 @@ function Confirm-Dry052Evidence {
     $carrier=@($marks|Where-Object {$_.Lane -ceq 'DRY_CARRY052'})
     if(@($carrier|Where-Object {$_.Data.mode -cne $Arm}).Count){throw 'Mixed arm carrier markers.'}
     if($Arm -ceq 'control'){
-        if(@($carrier|Where-Object {$_.Code -cne 'ARMED'}).Count){throw 'Disabled arm emitted action markers.'}
-        return [pscustomobject]@{arm=$Arm;pass=$true;quarryTick=$q.Tick;actor=$q.actor;finalTick=$NativeFinalTick;transfers=0;refineryOutput=0}
+        if(@($carrier|Where-Object {$_.Code -cnotin @('ARMED','CONTROL')}).Count){throw 'Disabled arm emitted action markers.'}
+        $tail=One DRY_CARRY052 CONTROL
+        if($tail.Tick -lt ($q.Tick+1200) -or $tail.Tick -ge $NativeFinalTick -or $tail.actor -cne $q.actor -or
+           $tail.source -cne $source -or $tail.target -cne $target -or $tail.raw -cne $raw -or
+           $tail.quarryStock -lt 1 -or $tail.bag -ne 0 -or $tail.refineryInput -ne 0 -or $tail.refineryOutput -ne 0 -or $tail.orders -ne 0){
+            throw 'Disabled arm lacks exact independently unchanged destination and actor carry.'
+        }
+        return [pscustomobject]@{arm=$Arm;pass=$true;quarryTick=$q.Tick;controlTailTick=$tail.Tick;actor=$q.actor;finalTick=$NativeFinalTick;transfers=0;refineryOutput=0}
     }
     $pick=One DRY_CARRY052 PICKUP;$put=One DRY_CARRY052 PUT;$end=One DRY_CARRY052 END
     foreach($i in @($pick,$put)){
@@ -61,7 +67,7 @@ function Confirm-Dry052Evidence {
        $put.before.Source -ne 0 -or $put.after.Source -ne 0 -or $put.before.Bag -ne 1 -or $put.after.Bag -ne 0 -or
        $put.before.Target -ne 0 -or $put.after.Target -ne 1 -or $put.before.Version -lt $pick.after.Version -or
        $end.pass -cne $true -or $end.terminal -cne 'put-sealed' -or $end.actor -cne $q.actor -or $end.save -cne $false -or
-       $end.npcOrders -ne 0 -or $put.Tick -ne $end.Tick -or $end.Tick -ne $NativeFinalTick){throw 'Exact material handoff / no-next-tick evidence failed.'}
+       $end.npcOrders -ne 0 -or $put.Tick -ne $end.Tick -or ($end.Tick+1) -ne $NativeFinalTick){throw 'Exact material handoff / no-next-tick evidence failed.'}
     $movement=@($carrier|Where-Object {$_.Code -ceq 'STATE' -and $_.Data.actor -ceq $q.actor -and
         $_.Data.holdingGoal -ceq $true -and $_.Data.step -ceq 'Travelling' -and $_.Data.walkFrames -ge 2 -and
         $_.Data.Tick -gt $pick.Tick -and $_.Data.Tick -lt $put.Tick})

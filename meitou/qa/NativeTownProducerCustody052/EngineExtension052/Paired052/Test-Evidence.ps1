@@ -16,7 +16,8 @@ function Transfer($code,$t,$v,$ss,$es,$sb,$eb,$si,$ei,$token){
     Log DRY_CARRY052 $code @{Tick=$t;mode='active';actor=$who;source=$mine;target=$mill;raw=$raw;token=$token;
         before=@{Tick=$t;Version=$v;Source=$ss;Bag=$sb;Target=$si};after=@{Tick=$t;Version=$v+1;Source=$es;Bag=$eb;Target=$ei}}
 }
-$control=@($start;(Arm control);$base)
+$tail=Log DRY_CARRY052 CONTROL @{Tick=6200;mode='control';actor=$who;source=$mine;target=$mill;raw=$raw;bag=0;refineryInput=0;refineryOutput=0;quarryStock=1;orders=0}
+$control=@($start;(Arm control);$base;$tail)
 $pick=Transfer PICKUP 5010 100 1 0 0 1 0 0 1
 $put=Transfer PUT 5230 105 0 0 1 0 0 1 1
 $wrong=Transfer PUT 5230 105 0 0 1 0 0 1 2
@@ -24,14 +25,14 @@ $walk=Log DRY_CARRY052 STATE @{Tick=5120;mode='active';actor=$who;step='Travelli
 $end=Log DRY_CARRY052 END @{Tick=5230;mode='active';pass=$true;actor=$who;terminal='put-sealed';save=$false;npcOrders=0}
 $prefix=@($start;(Arm active);$base;$pick)
 $active=@($prefix;$walk;$put;$end)
-if((Confirm-Dry052Evidence $control control 5300 $true $true).transfers -ne 0){throw 'Control expected zero.'}
-if((Confirm-Dry052Evidence $active active 5230 $true $true).transfers -ne 1){throw 'Active expected one.'}
+if((Confirm-Dry052Evidence $control control 6300 $true $true).transfers -ne 0){throw 'Control expected zero.'}
+if((Confirm-Dry052Evidence $active active 5231 $true $true).transfers -ne 1){throw 'Active expected one.'}
 function Reject([string]$name,[scriptblock]$test){$rejected=$false;try{&$test|Out-Null}catch{$rejected=$true};if(!$rejected){throw "Accepted invalid $name"}}
-Reject next-tick {Confirm-Dry052Evidence $active active 5231 $true $true}
-Reject other-token {Confirm-Dry052Evidence @($prefix;$walk;$wrong;$end) active 5230 $true $true}
-Reject no-held-walk {Confirm-Dry052Evidence @($prefix;$put;$end) active 5230 $true $true}
-Reject unclean {Confirm-Dry052Evidence $active active 5230 $false $true}
-Reject saved {Confirm-Dry052Evidence $active active 5230 $true $false}
-Reject mixed-arm {Confirm-Dry052Evidence @($control;$pick) control 5300 $true $true}
-Reject duplicate {Confirm-Dry052Evidence @($prefix;$walk;$put;$put;$end) active 5230 $true $true}
+Reject next-tick {Confirm-Dry052Evidence $active active 5232 $true $true}
+Reject other-token {Confirm-Dry052Evidence @($prefix;$walk;$wrong;$end) active 5231 $true $true}
+Reject no-held-walk {Confirm-Dry052Evidence @($prefix;$put;$end) active 5231 $true $true}
+Reject unclean {Confirm-Dry052Evidence $active active 5231 $false $true}
+Reject saved {Confirm-Dry052Evidence $active active 5231 $true $false}
+Reject mixed-arm {Confirm-Dry052Evidence @($control;$pick) control 6300 $true $true}
+Reject duplicate {Confirm-Dry052Evidence @($prefix;$walk;$put;$put;$end) active 5231 $true $true}
 'PASS paired marker acceptance and seven refusals (synthetic only, no game).'
