@@ -11,7 +11,7 @@ using Meitou.Data.World;
 var lab=@"D:\Kenshi-LEB-Test";
 var client=Path.Combine(lab,@"client\0.52.0");
 AssemblyLoadContext.Default.Resolving+=(ctx,n)=>{var file=Path.Combine(client,n.Name+".dll");return File.Exists(file)?ctx.LoadFromAssemblyPath(file):null;};
-if(args.Length>1||(args.Length==1&&args[0] is not ("--holy-prequalify" or "--dry-stone-camp")))throw new InvalidOperationException("Unknown authoring mode.");
+if(args.Length>1||(args.Length==1&&args[0] is not ("--holy-prequalify" or "--dry-stone-camp" or "--audit-dry-fixture")))throw new InvalidOperationException("Unknown authoring mode.");
 Read(lab,args.SingleOrDefault());
 [MethodImpl(MethodImplOptions.NoInlining)]
 static void Read(string lab,string? mode)
@@ -20,6 +20,7 @@ static void Read(string lab,string? mode)
     var install=GameInstall.Open(Path.Combine(lab,"game"));
     var order=LoadOrder.BaseGame(install);
     var db=GameDatabase.Load(order);
+    if(mode=="--audit-dry-fixture"){DryFixtureAudit.Check(install,order,db);return;}
     var source=holy?"1533582-rebirth.mod":"1533659-rebirth.mod";
     var townId=dry?"1785-gamedata.base":holy?"18024-Newwworld.mod":"964-gamedata.base";
     int privateId=dry?18205310:holy?18205293:18205291;

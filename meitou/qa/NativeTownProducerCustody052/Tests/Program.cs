@@ -86,3 +86,42 @@ ActorGate("no-exact-native-post",post:false,machine:false);ActorGate("not-operat
 ActorGate("post-not-unique-owned-loaded-machine",machine:false,contact:false);ActorGate("no-exterior-worker-contact",contact:false);
 ActorGate("worker-contact-qualified");
 System.Console.WriteLine("PASS 9 detached dry actor first-rejection checks; no changes to native eligibility.");
+
+var dryPlan=new DryWorkshopPlan.Candidate("town","owner","adult","quarry","station","material",10,8,2,2,true,true,true,true,true);
+void PlanSelection(bool yes,params DryWorkshopPlan.Candidate[] rows)
+{
+    if((DryWorkshopPlan.Select(rows) is not null)!=yes)throw new System.Exception("Dry plan selection");
+}
+PlanSelection(true,dryPlan);PlanSelection(false,dryPlan with {Authority=false});
+PlanSelection(false,dryPlan with {VoluntaryCivilianDuty=false});PlanSelection(false,dryPlan with {ExactLiveDemand=false});
+PlanSelection(false,dryPlan with {AuthenticatedEndpoints=false});PlanSelection(false,dryPlan with {CompleteRoutes=false});
+PlanSelection(false,dryPlan with {CarryRoom=1});PlanSelection(false,dryPlan with {FillRoom=1});
+PlanSelection(false,dryPlan with {Stock=1});PlanSelection(false,dryPlan,dryPlan with {Source="another"});
+PlanSelection(false,dryPlan,dryPlan with {Worker="another"});PlanSelection(false,dryPlan with {Target=dryPlan.Source});
+var frame=new DryWorkshopPlan.Frame(0,10,0,0,true,true,false,false,false,false);
+var atSource=frame with {Tick=1,SourceContact=true};
+var picked=atSource with {Tick=3,Source=8,Carrier=2,NativeReceipt=true};
+var atTarget=picked with {Tick=4,SourceContact=false,TargetContact=true,NativeReceipt=false};
+void Trip(DryWorkshopPlan.Intent[] expected,params DryWorkshopPlan.Frame[] frames)
+{
+    var t=new DryWorkshopPlan.Trip(dryPlan,10);
+    if(!frames.Select(t.Step).SequenceEqual(expected))throw new System.Exception("Dry native intents/reservation sequence");
+}
+TestNativeIntents();
+void TestNativeIntents()
+{
+    const DryWorkshopPlan.Intent walk=DryWorkshopPlan.Intent.WalkToSource,take=DryWorkshopPlan.Intent.TakeNative,
+        carry=DryWorkshopPlan.Intent.WalkToTarget,put=DryWorkshopPlan.Intent.PutNative,done=DryWorkshopPlan.Intent.Complete,
+        none=DryWorkshopPlan.Intent.None,stop=DryWorkshopPlan.Intent.Abort,hold=DryWorkshopPlan.Intent.Reconcile;
+    var walked=atTarget with {Tick=5,ObservedWalk=true};
+    var deposit=walked with {Tick=6,Carrier=0,Target=2,NativeReceipt=true};
+    Trip([walk,take,none,carry,none,put,done,none],frame,atSource,atSource with {Tick=2},picked,atTarget,walked,deposit,deposit with {Tick=7});
+    Trip([stop],frame with {Carrier=1});
+    Trip([walk,stop],frame,atSource with {Source=9});
+    Trip([walk,take,hold,none],frame,atSource,picked with {Carrier=1},picked);
+    Trip([walk,take,hold],frame,atSource,picked with {NativeReceipt=false});
+    Trip([walk,take,hold],frame,atSource,picked with {Tick=11});
+    Trip([walk,take,carry,hold],frame,atSource,picked,atTarget with {LegalCurrentState=false});
+    Trip([walk,take,carry,none,put,hold],frame,atSource,picked,atTarget,walked,deposit with {Target=1});
+}
+System.Console.WriteLine("PASS 20 optional dry autonomous bootstrap planner checks; no action implementation or authority.");
