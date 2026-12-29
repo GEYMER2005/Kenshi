@@ -21,7 +21,7 @@ public sealed partial class ProductionSystem
     internal readonly record struct DryCarryReport(DryCarryStep Step,string Reason,DryUnitReceipt? Receipt=null);
 
     // One session per isolated World. Nothing in the regular simulation constructs or advances it.
-    internal sealed class DryCarryPlanner(int targetBaseline=0,CharacterId? sameActor=null) : IDisposable
+    internal sealed class DryCarryPlanner(int targetBaseline=0,CharacterId? sameActor=null,bool twoProof=false) : IDisposable
     {
         private DryCarryStep _step;
         private World? _associated;
@@ -71,7 +71,8 @@ public sealed partial class ProductionSystem
             var output=mine.Output!;
             var input=mill.Inputs[0];
             var position=w.Characters.Next[slot].Position;
-            if(input.Count!=targetBaseline||input.Level!=0||input.StrayCount!=0||mill.Output!.Count!=0||mill.Operators!=0)
+            if(input.Count!=targetBaseline||input.Level!=0||input.StrayCount!=0||mill.Output!.Count!=0||mill.Operators!=0||
+               twoProof&&(mill.Output.Progress!=0||input.Rate!=2||_unit is not null&&output.Count!=0))
                 return Stop("virgin-refinery-changed");
             if(_step==DryCarryStep.Waiting)
             {
@@ -291,7 +292,7 @@ public sealed partial class ProductionSystem
                 !w.Walkability.AwaitsMesh(q.X,q.Z)&&w.Walkability.InteriorNear(q,4) is null&&w.Walkability.IsOnSurface(q.X,q.Z,q.Y);
         }
         // Exact fixture initially has one voluntary adult. A second operator identity needs a separately authored fixture.
-        internal static bool ObserveExactRefinery(World w,out CharacterId actor,out int count,out float level,
+        internal static bool ObserveExactRefinery(World w,ProductionSystem production,out CharacterId actor,out int count,out float level,
             out float progress,out int output,out bool operates)
         {
             actor=CharacterId.None;count=output=0;level=progress=0;operates=false;
@@ -303,7 +304,7 @@ public sealed partial class ProductionSystem
             operates=mill.Operators==1&&w.Characters.Next[slot].Alive&&Able(cold)&&cold.Operating&&
                 cold.Ai is {Behaviour:AiBehaviour.Work, Step:TaskType.OperateMachinery,WorkOperate:{} post} mind&&
                 post.Key==target.Key&&mind.WorkOwner==cold.Faction&&mind.FillTo is null&&mind.CollectFrom is null&&
-                AtTownWork(w,slot,target,mind.WorkRange)&&Live(w,mill)&&MachinePowered(w,mill);
+                AtTownWork(w,slot,target,mind.WorkRange)&&production.Live(w,mill)&&production.MachinePowered(w,mill);
             return true;
         }
 

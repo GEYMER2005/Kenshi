@@ -3,6 +3,7 @@ using System.Text.Json;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Simulation.Ai;
 using Meitou.Simulation.Movement;
+using Meitou.Simulation.Items;
 using Meitou.Simulation.Production;
 
 namespace Meitou.Simulation;
@@ -13,13 +14,19 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
 {
     internal const TaskType WaitRow=(TaskType)37203;
     internal const string GoalOwner="leb-private-dry-carry-052-qa";
-    internal enum Mode { Disabled, Active, Diagnose }
+    internal enum Mode { Disabled, Active, Diagnose, ActiveTwo }
     private sealed record Offer(CharacterId Actor,long Published,float Desire);
     private Offer? _offer;
     private World? _world;
     private readonly Mode _mode;
     private readonly bool _physicalStageApproved;
-    private readonly ProductionSystem.DryCarryPlanner _planner=new();
+    private ProductionSystem.DryCarryPlanner _planner=new();
+    private ProductionSystem.DryTwoLotLedger? _two;
+    private ItemInstance? _twoToken;
+    private long _accumulated=-1;
+    private (int Count,float Level,int Output) _refineryLast=(2,0,0);
+    private bool Two=>_mode==Mode.ActiveTwo;
+    private bool Active=>_mode is Mode.Active or Mode.ActiveTwo;
     private bool _ready,_ended,_disposed,_fault,_controlArmed,_controlClosed;
     private readonly DryQaControlWindow _controlWindow=new();
     private readonly DryQaDiagnosticWindow _diagnostic=new();
@@ -27,7 +34,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     private string? _lastState;
     private readonly DryQaChooserTrace _chooserTrace=new();
     private int _chooserNotes;
-    private string ModeName=>_mode switch {Mode.Active=>"active", Mode.Diagnose=>"diagnose", _=>"control"};
+    private string ModeName=>_mode switch {Mode.Active=>"active", Mode.Diagnose=>"diagnose",Mode.ActiveTwo=>"active-two", _=>"control"};
     private DryQaReceiptBarrier _receiptBarrier = new();
     internal ProductionSystem.DryUnitReceipt? TerminalReceipt => _receiptBarrier.Receipt;
     internal int CommitVisits { get; private set; }
@@ -39,9 +46,9 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
     // Only private offline tests and a future reviewed host within the overlay assembly can create it.
     // The test authorization bit is not exported to code mods or to vanilla console commands.
     internal DryQaCarryHost(Mode mode=Mode.Disabled,bool physicalStageApproved=false,Action<string>? log=null)
-    { _mode=mode; _physicalStageApproved=physicalStageApproved; _log=log; }
+    { _mode=mode; _physicalStageApproved=physicalStageApproved; _log=log; if(Two)_planner=new(twoProof:true); }
 
-    internal bool WantsRegistration=>_mode==Mode.Active&&_physicalStageApproved;
+    internal bool WantsRegistration=>Active&&_physicalStageApproved;
     public void Register(ChooserRegistry chooser)
     {
         if(WantsRegistration)chooser.Goal(ProductionSystem.DryCarryGoal,this);
@@ -54,9 +61,11 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         _ready=WantsRegistration&&!fromSave&&string.IsNullOrEmpty(world.Start.SaveFolder)&&
             world.Settings.Server is null&&world.Players.Seats.Count==1&&OwnedClaim(world);
         if(!fromSave&&string.IsNullOrEmpty(world.Start.SaveFolder)&&world.Settings.Server is null&&world.Players.Seats.Count==1&&
-           _physicalStageApproved&&(_mode!=Mode.Active||_ready))
+           _physicalStageApproved&&(!Active||_ready))
         {
             _controlArmed=_mode==Mode.Disabled;
+            if(Two)NoteTwo("ARMED",new{world.Tick,mode=ModeName,town=ProductionSystem.DryQaTown,owner=ProductionSystem.DryQaOwner,
+                source=ProductionSystem.DryQaDonor,target=ProductionSystem.DryQaTarget,raw=ProductionSystem.DryQaRaw,product="580-gamedata.base",rate=2});
             Note("ARMED",new{world.Tick,mode=ModeName,town=ProductionSystem.DryQaTown,owner=ProductionSystem.DryQaOwner,
                 donor=ProductionSystem.DryQaDonor,target=ProductionSystem.DryQaTarget});
         }
@@ -70,7 +79,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
 
     internal void OnDryQaCommit(World world)
     {
-        if(_mode!=Mode.Active||_disposed)return;
+        if(!Active||_disposed)return;
         CommitVisits++;
         if(!_ready||_ended||!ReferenceEquals(_world,world)||world.Characters.Phase!=TablePhase.Commit||
             world.SystemOf<ProductionSystem>() is not {} production||!OwnedClaim(world))return;
@@ -85,12 +94,14 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
         var stateActor=_planner.BoundActor;
         bool holds=!stateActor.IsNone&&world.Characters.TryResolveNext(stateActor,out int at)&&
             ModGoals.Holds(world,at,ProductionSystem.DryCarryGoal);
-        if(result.Step==ProductionSystem.DryCarryStep.Delivered&&!CompleteDeliveryFence(world,stateActor,result.Receipt))return;
+        if(!Two&&result.Step==ProductionSystem.DryCarryStep.Delivered&&!CompleteDeliveryFence(world,stateActor,result.Receipt))return;
         Last=result;
         string state=result.Step+":"+result.Reason+":"+holds+":"+TravelThreshold(result.Step,_planner.WalkFrames);
         if(_lastState!=state)
         {
             _lastState=state;
+            if(Two&&holds&&TravelThreshold(result.Step,_planner.WalkFrames))
+                NoteTwo("WALK",new{world.Tick,actor=stateActor.ToString(),lot=(_two?.Delivered??0)+1,holdingGoal=true,walkFrames=_planner.WalkFrames});
             if(result.Step==ProductionSystem.DryCarryStep.Candidate&&_chooserNotes++<16||
                result.Step is ProductionSystem.DryCarryStep.Blocked or ProductionSystem.DryCarryStep.CustodyUncertain or ProductionSystem.DryCarryStep.Delivered)
                 NoteChooser(world,stateActor,result);
@@ -123,6 +134,104 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             incumbent?.Goal?.Task.Type,incumbent?.WorkOperate?.Key==ProductionSystem.DryQaDonor,
             world.SystemOf<AiSystem>()?.Settings.Continuity);
         Volatile.Write(ref _offer,actor.IsNone?null:new(actor,world.Tick,desire));
+    }
+
+    private bool ObserveQuarryForTwo(World w)
+    {
+        if(_two is {Current:ProductionSystem.DryTwoLotLedger.Stage.Certified or ProductionSystem.DryTwoLotLedger.Stage.Held})
+            return true;
+        if(!ProductionSystem.DryCarryPlanner.Scope(w,out var cohort,out var donor,out _,out var mine,out var mill))
+            return true; // Existing planner is still waiting or will fail closed under normal guards.
+        var (actor,slot,cold,inventory)=cohort;
+        int stock=mine.Output!.Count;
+        int bag=inventory.Searched(carriedBags:false).Count(i=>i.Record==ProductionSystem.DryQaRaw);
+        if(_two is null)
+        {
+            if(stock!=0){FinishTwo(w,"non-virgin-source");return false;}
+            _two=new(w,actor);
+        }
+        var input=mill.Inputs[0];
+        bool operating=mine.Operators==1&&cold.Ai?.WorkOperate?.Key==ProductionSystem.DryQaDonor&&
+            cold.Ai.Step==TaskType.OperateMachinery&&cold.Operating&&ProductionSystem.DryCarryPlanner.ExactQuarryContact(w,slot,donor);
+        if(!_two.Quarry(w,actor,w.Tick,stock,bag,input.Count,input.Level,mill.Output!.Progress,mill.Output.Count,
+            mill.Operators==0&&input.StrayCount==0&&input.Rate==2,operating))
+        {FinishTwo(w,_two.Delivered==1?"refinery-changed-or-unverified-second-edge":"unverified-first-edge");return false;}
+        if(stock==1)NoteTwo("MINED",new{w.Tick,actor=actor.ToString(),lot=_two.Delivered+1,source=ProductionSystem.DryQaDonor,
+            target=ProductionSystem.DryQaTarget,raw=ProductionSystem.DryQaRaw,stockBefore=0,stockAfter=1,targetCount=input.Count});
+        return true;
+    }
+
+    private bool RecordTwoReceipt(World w,CharacterId actor,ProductionSystem.DryCarryReport report,
+        ProductionSystem.DryUnitReceipt receipt,bool holds)
+    {
+        bool deposit=report.Step==ProductionSystem.DryCarryStep.Delivered;
+        int lot=(_two?.Delivered??0)+1;
+        var item=deposit?_twoToken:receipt.Token;
+        if(item is null||_two is null||!_two.Receipt(w,actor,deposit?ProductionSystem.DryUnitLeg.Put:ProductionSystem.DryUnitLeg.Take,
+            w.Tick,w.Machines.Version,receipt,item,holds&&_planner.WalkFrames>=2))
+        {
+            FreezeFault(w,"invalid-two-lot-native-receipt");
+            FinishTwo(w,"invalid-two-lot-native-receipt");
+            return false;
+        }
+        _twoToken=deposit?null:item;
+        NoteTwo(deposit?"PUT":"PICKUP",new{w.Tick,actor=actor.ToString(),lot,token="lot-"+lot,
+            source=ProductionSystem.DryQaDonor,target=ProductionSystem.DryQaTarget,raw=ProductionSystem.DryQaRaw,
+            before=receipt.Before,after=receipt.After});
+        if(!deposit)return true;
+        var offer=Interlocked.Exchange(ref _offer,null);
+        if(offer is {} old&&w.Characters.TryResolveNext(old.Actor,out int s)&&ModGoals.Holds(w,s,ProductionSystem.DryCarryGoal))
+            ModGoals.Done(w,s,ProductionSystem.DryCarryGoal);
+        if(_two.Delivered==1)
+        {
+            _planner.Dispose();_planner=new(1,actor,twoProof:true);_lastState=null;
+        }
+        else
+        {
+            _accumulated=w.Tick;
+            NoteTwo("ACCUMULATED",new{w.Tick,actor=actor.ToString(),units=2,targetCount=2,targetLevel=0,output=0});
+        }
+        return false;
+    }
+
+    private void ObserveRefinery(World w,ProductionSystem production)
+    {
+        if(w.Tick-_accumulated>18000){FinishTwo(w,"refinery-not-operated-or-not-completed");return;}
+        if(!ProductionSystem.DryCarryPlanner.ObserveExactRefinery(w,production,out var worker,out int count,
+            out float level,out float progress,out int output,out bool operates))return;
+        if(!operates)
+        {
+            if((count,level,output)!=_refineryLast)FinishTwo(w,"unattributed-refinery-change");
+            return;
+        }
+        if(_two is null||!_two.Work(w,worker,w.Tick,count,level,progress,output,true))
+        {FinishTwo(w,"refinery-accounting-refused");return;}
+        if(output==1||w.Tick%300==0||_refineryLast==(2,0,0))
+            NoteTwo("WORK",new{w.Tick,actor=worker.ToString(),site=ProductionSystem.DryQaTarget,raw=ProductionSystem.DryQaRaw,
+                product="580-gamedata.base",count,level,progress,output,operators=1,nativeRow="OperateMachinery"});
+        if(output==1)
+        {
+            NoteTwo("OUTPUT",new{w.Tick,actor=worker.ToString(),site=ProductionSystem.DryQaTarget,raw=ProductionSystem.DryQaRaw,
+                product="580-gamedata.base",countBefore=_refineryLast.Count,countAfter=count,levelBefore=_refineryLast.Level,
+                levelAfter=level,outputBefore=_refineryLast.Output,outputAfter=output});
+            FinishTwo(w,"native-refinery-output",true,output,count+level);
+        }
+        _refineryLast=(count,level,output);
+    }
+
+    private void FinishTwo(World w,string outcome,bool pass=false,int output=0,float residual=0)
+    {
+        _ended=true;
+        var offer=Interlocked.Exchange(ref _offer,null);
+        if(!_fault&&offer is {} old&&w.Characters.TryResolveNext(old.Actor,out int slot)&&ModGoals.Holds(w,slot,ProductionSystem.DryCarryGoal))
+            ModGoals.Done(w,slot,ProductionSystem.DryCarryGoal);
+        NoteTwo("END",new{w.Tick,pass,outcome,delivered=_two?.Delivered??0,output,residual,save=false,npcOrders=0});
+    }
+    private void NoteTwo(string code,object value)
+    {
+        if(_log is null)return;
+        try{_log("DRY2_052 "+code+" "+JsonSerializer.Serialize(value));}
+        catch(Exception ex) when(ex is not OutOfMemoryException){}
     }
 
     internal static bool TravelThreshold(ProductionSystem.DryCarryStep step,int frames)=>
@@ -256,7 +365,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
 
     public float Desire(in ModGoalAsk ask)
     {
-        if(_mode!=Mode.Active||Volatile.Read(ref _offer) is not {} token||ask.Type!=ProductionSystem.DryCarryGoal||
+        if(!Active||Volatile.Read(ref _offer) is not {} token||ask.Type!=ProductionSystem.DryCarryGoal||
            ask.Id!=token.Actor)return 0;
         bool positive=ask.Role==AiRole.Leader&&!ask.PlayerSide&&!ask.IsAnimal&&!ask.InCombat&&
             ask.Carrying.IsNone&&ask.Tick>=token.Published&&ask.Tick-token.Published<=1;
@@ -293,10 +402,10 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
             : StartResult.NotEligible;
 
     internal bool TrySealTerminal(World world, ProductionSystem.DryUnitReceipt receipt)=>
-        _ready&&_mode==Mode.Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&
+        _ready&&Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&
         OwnedClaim(world)&&_receiptBarrier.Seal(world,receipt);
     internal bool BlockNextTick(World world) =>
-        _mode==Mode.Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&(_fault||_receiptBarrier.BarsNextTick(world));
+        Active&&_physicalStageApproved&&ReferenceEquals(_world,world)&&(_fault||_receiptBarrier.BarsNextTick(world));
 
     public void End(World world,int slot,CharacterId id,TaskType type,ModGoalEnd why)
     {
@@ -304,6 +413,7 @@ internal sealed class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoal,IWorld
            Volatile.Read(ref _offer) is not {} own||own.Actor!=id)return;
         EndCalls++;Interlocked.Exchange(ref _offer,null);_ended=true;
         Last=_planner.Cancel("owned-goal-ended:"+why);
+        if(Two)FinishTwo(world,"owned-goal-ended:"+why);
         // Never stop somebody else's task, drop a native item, refund, retry, or remount.
     }
 
