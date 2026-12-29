@@ -39,3 +39,9 @@ foreach(var name in new[]{"marker","contact","deadEnd"}){
     Assert(d is not null,"actual native read-only accessor not bound "+name);
 }
 Console.WriteLine("PASS actual installed SDK marker/contact/dead-end getter bindings, no actor motion.");
+var diagnostic=typeof(PorterDualApproach).Assembly.GetType("LebProducerDiscovery052.ApproachDiagnostics")!;
+foreach(var name in new[]{"Nodes","Ids","WorkRange","Contact"}){
+    var d=diagnostic.GetField(name,System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)?.GetValue(null) as Delegate;
+    Assert(d is not null,"actual native diagnostic accessor not bound "+name);
+}
+Console.WriteLine("PASS actual SDK diagnostic read-only node/range/contact accessors bind.");

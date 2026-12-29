@@ -105,6 +105,11 @@ internal sealed class OwnedApproach(Action<string> log):IDisposable
         if(w.Tick>=expiry||!ModGoals.Holds(w,slot,PorterDualApproach.Goal)||!w.Characters.TryResolveNext(who,out int actual)||actual!=slot||
            w.SystemOf<AiSystem>() is not {} ai||w.SystemOf<LockSystem>() is not {} locks||marker is null||contact is null)return Stop("native-held-scope-or-expiry");
         var at=w.Characters.Next[slot].Position;
+        if(State==Stage.None&&Environment.GetEnvironmentVariable("LEB052_PORTERDUAL_APPROACH_DETAIL")=="EXACT-PER-GATE-READ-ONLY")
+        {
+            var qualified=WorkPoint(w,ai,donor,w.Characters.Next[slot],at);
+            log(ApproachDiagnostics.Describe(w,ai,locks,who,slot,cold,donor,marker(ai,w,donor,at),qualified,Nav(w.Walkability)));
+        }
         if(!ActualStand(w,at))return Stop("actual-actor-nav-surface-lost");
         if(State==Stage.None)
         {

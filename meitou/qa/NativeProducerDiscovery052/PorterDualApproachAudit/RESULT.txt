@@ -1,0 +1,18 @@
+013841981 actual D result: exact native stock1 t5250 by miner2.0; stock4
+and porter1.0 Offer/Start/Hold at18960. Native refusal t18961
+native-donor-marker-or-idle-refused; no request/walk, no custody,
+clean exit19201. Pooled reason does not identify idle vs marker vs nav.
+
+Offline actual SDK typed native FixtureRegistry.UseNodes/UseNodeIds and exact
+dual fixture data: quarry 44.11:18205503/2073, center 56295,978.6853,-94085,
+yaw0; six native noncentral nodes:
+StoneMineNODE001 56287.97,978.6853,-94247.97 dist163.12036
+StoneMineNODE002 56246.61,978.6853,-94214.66 dist138.39218
+StoneMineNODE003 56347.67,978.6853,-94250.71 dist173.88054
+StoneMineNODE004 56391.383,978.6853,-94217.375 dist163.74611
+StoneMineNODE005 56388.4,978.6853,-94166.55 dist123.988556
+StoneMineNODE006 56341.863,978.6853,-94128.26 dist63.776215
+Refinery 44.11:18205504/1863 center56295,969.10236,-93945, eight
+native noncentral nodes (distance23.12571–52.90239). Neither is authored
+zero-node center, so center fallback must remain refused. No live actor,
+stand, route or floor evidence in static run. No gameplay.
