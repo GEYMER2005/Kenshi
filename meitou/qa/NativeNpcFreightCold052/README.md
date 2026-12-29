@@ -20,3 +20,10 @@ cargo, a working depot, or unload. Game was not launched to verify the watcher.
 Offline: dotnet run --project Offline.Tests.csproj (nine geometry/idle/anchor
 controls). Build against the audited .52 D managed SDK via
 -p:MeitouClientDirectory=D:/Kenshi-LEB-Test/client/0.52.0.
+
+Outer runner: PowerShell 7 `Run-Isolated.ps1 -PrepareOnly` stages both fresh D
+profiles without reserving the live lease or invoking the executable.
+`-LaunchApproved` instead owns the shared D lease and runs the full staged
+workflow. Only speed 0, fixed time steps, once-gated named quicksave and quit
+are on its command allowlist. It never gives player or NPC orders. Cold mode
+disallows quicksave. Run `Test-Runner.ps1` for actual command-handler mocks.
