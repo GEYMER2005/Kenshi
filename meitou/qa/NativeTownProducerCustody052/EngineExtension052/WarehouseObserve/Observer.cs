@@ -1,0 +1,226 @@
+using System.Runtime.InteropServices;
+using System.Reflection;
+using System.Numerics;
+using System.Collections;
+using Meitou.Simulation.Ai;
+using Meitou.Simulation.Movement;
+using Meitou.Simulation.Saving;
+using Meitou.Simulation.Locks;
+using Meitou.Data.Gameplay.Construction;
+using Meitou.Data.Fcs;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Win32.SafeHandles;
+using Meitou.Data.Gameplay.Ai;
+using Meitou.Data.World;
+using Meitou.Modding;
+using Meitou.Simulation;
+using Meitou.Simulation.Population;
+using Meitou.Simulation.Production;
+
+namespace LivingEconomyBridge.Qa.DryWarehouse;
+public sealed class Observer:IMod
+{
+    const string Lab=@"D:\Kenshi-LEB-Test";
+
+    static bool Plain(string p)=>Directory.Exists(p)&&(File.GetAttributes(p)&FileAttributes.ReparsePoint)==0;
+    static bool Child(string? p,string root)=>p is not null&&Path.GetFullPath(p).StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
+    static StringComparison PathCompare=>StringComparison.OrdinalIgnoreCase;
+    const uint OpenReparseDirectory=0x02200000, QueryReparse=0x000900A8, MountPointTag=0xA0000003;
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true,SetLastError=true)]
+    static extern SafeFileHandle CreateFileW(string path,uint access,uint share,IntPtr security,uint creation,uint flags,IntPtr template);
+    [DllImport("kernel32.dll",SetLastError=true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool DeviceIoControl(SafeFileHandle h,uint control,IntPtr input,uint inputLen,[Out] byte[] output,uint outputLen,out uint actual,IntPtr overlapped);
+    static bool VerifiedJunction(string point,string exact)
+    {
+        if(!Directory.Exists(point)||!Plain(exact))return false;
+        var path=new DirectoryInfo(point);
+        // Inspect only the first target; reject symlinks and every chain.
+        if(path.ResolveLinkTarget(returnFinalTarget:false) is not DirectoryInfo direct||
+           !string.Equals(Path.TrimEndingDirectorySeparator(direct.FullName),exact,PathCompare)||
+           !Plain(direct.FullName))return false;
+        using var h=CreateFileW(point,0,7,IntPtr.Zero,3,OpenReparseDirectory,IntPtr.Zero);
+        byte[] tag=new byte[16384];
+        return !h.IsInvalid&&DeviceIoControl(h,QueryReparse,IntPtr.Zero,0,tag,(uint)tag.Length,out uint size,IntPtr.Zero)&&
+            size>=8&&BitConverter.ToUInt32(tag)==MountPointTag;
+    }
+    static bool Sha(string path,string? expected)
+    {
+        if(expected is null||!Regex.IsMatch(expected,@"^[A-F0-9]{64}$")||!File.Exists(path)||
+           (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)return false;
+        using var stream=File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream))==expected;
+    }
+    static bool VerifiedAssets(string game,string run)
+    {
+        if(!OperatingSystem.IsWindows())return false;
+        // The only permitted reparse nodes point straight at the audited physical D copy.
+        // No path below Steam (including an indirectly relocated D symlink) can pass.
+        var labGame=Path.Combine(Lab,"game");
+        var checkpoint=Path.Combine(Lab,"checkpoint");
+        var marker=Path.Combine(checkpoint,"test-file-fingerprints.json");
+        var exe=Environment.ProcessPath;
+        if(!Plain(Path.GetPathRoot(Lab)!)||!Plain(Lab)||!Plain(labGame)||!Plain(checkpoint)||!File.Exists(marker)||
+           (File.GetAttributes(marker)&FileAttributes.ReparsePoint)!=0||new FileInfo(marker).Length is <=0 or >8192||
+           !Plain(Path.Combine(run,"client"))||exe is null||!Child(exe,Path.Combine(run,"client")))return false;
+        foreach(var asset in new[]{"data","locale"})
+        {
+            var expected=Path.Combine(labGame,asset);
+            if(!VerifiedJunction(Path.Combine(game,asset),expected))return false;
+        }
+        try
+        {
+            using var json=JsonDocument.Parse(File.ReadAllText(marker));
+            if(json.RootElement.ValueKind!=JsonValueKind.Object)return false;
+            string? Entry(string key)=>json.RootElement.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString():null;
+            return Sha(Path.Combine(labGame,"data","gamedata.base"),Entry("steamGameData"))&&
+                   Sha(Path.Combine(labGame,"kenshi_x64.exe"),Entry("steamExecutable"))&&
+                   Sha(Path.Combine(game,"kenshi_x64.exe"),Entry("steamExecutable"))&&
+                   Sha(exe,Entry("testClient"));
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        {return false;}
+    }
+    const string Mod="LEBDryWarehouseObserve052QA", Fixture="LEBDryWarehouse052QA";
+    const string Town="18205530-LEBDryWarehouse052QA-INGAME", TownRecord="18205531-LEBDryWarehouse052QA.mod";
+    const string Owner="18205532-LEBDryWarehouse052QA.mod", Actor="18205535-LEBDryWarehouse052QA.mod", Squad="18205536-LEBDryWarehouse052QA.mod";
+    const string Donor="44.11:18205533-LEBDryWarehouse052QA-INGAME", Target="44.11:18205534-LEBDryWarehouse052QA-INGAME", Store="44.11:18205540-LEBDryWarehouse052QA-INGAME";
+    const string NativeDll="3F9F2A8A737EC02F7EE706B91A36BFBA5D0F008D1474F09755DFBCF1404B92E4";
+    static MethodInfo? Marker=>typeof(AiSystem).GetMethod("WorkMarker",BindingFlags.Instance|BindingFlags.NonPublic,null,[typeof(World),typeof(TownBuilding),typeof(Vector3)],null);
+    static MethodInfo? Contact=>typeof(AiSystem).GetMethod("AtWorkplace",BindingFlags.Instance|BindingFlags.NonPublic,null,[typeof(World),typeof(CharacterHot).MakeByRefType(),typeof(TownBuilding)],null);
+    static MethodInfo? Serialized=>typeof(MachineSave).GetMethod("StorageItems",BindingFlags.Static|BindingFlags.NonPublic,null,[typeof(Meitou.Simulation.Items.Inventory)],null);
+    public static bool NativeMethodsVerified()=>Marker?.ReturnType==typeof(Vector3)&&Contact?.ReturnType==typeof(bool)&&
+        Serialized is {} m&&typeof(IEnumerable).IsAssignableFrom(m.ReturnType);
+    public void Initialize(ModContext ctx)
+    {
+        if(Environment.GetEnvironmentVariable("LEB052_DRY_WAREHOUSE") is not ("OBSERVE" or "REGISTER-EMPTY-GRID-ONLY")||
+           Environment.GetEnvironmentVariable("MEITOU_DATA_DIR") is not {} rawProfile||
+           Environment.GetEnvironmentVariable("KENSHI_PATH") is not {} rawGame||
+           !Path.IsPathFullyQualified(rawProfile)||!Path.IsPathFullyQualified(rawGame))return;
+        try
+        {
+            var profile=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawProfile));
+            var game=Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawGame));
+            if(Path.GetDirectoryName(profile) is not {} run||!string.Equals(Path.GetDirectoryName(run),Lab,PathCompare)||
+               !Regex.IsMatch(Path.GetFileName(run),@"^DryWarehouse052-Run-[0-9]{8}-[0-9]{9}$")||
+               !string.Equals(profile,Path.Combine(run,"profile"),PathCompare)||
+               !string.Equals(game,Path.Combine(run,"game"),PathCompare)||
+               !string.Equals(Path.GetFullPath(ctx.Folder),Path.Combine(game,"mods",Mod),PathCompare)||
+               !new[]{run,profile,game,Path.Combine(game,"mods"),ctx.Folder,Path.Combine(game,"mods",Fixture),Path.Combine(game,"mods",Fixture,"leveldata")}.All(Plain)||
+               !VerifiedAssets(game,run)||!Sha(Path.Combine(run,"client","Meitou.Simulation.dll"),NativeDll)||
+               !string.Equals(typeof(ProductionSystem).Assembly.Location,Path.Combine(run,"client","Meitou.Simulation.dll"),PathCompare)||
+               !Directory.EnumerateFileSystemEntries(Path.Combine(game,"mods")).Select(Path.GetFileName).Order(StringComparer.Ordinal)
+                   .SequenceEqual(new[]{Mod,Fixture}.Order(StringComparer.Ordinal))||
+               !Sha(Path.Combine(game,"mods",Fixture,Fixture+".mod"),"96038120A9AD3E7946486292842377BF19BC8715031642C44CC95249EBA53C54")||
+               !Sha(Path.Combine(game,"mods",Fixture,"leveldata","leveldata.level"),"7EF192EA09A957018B5148846FBC029F46660C80899031474AA80D98A1D05349")||
+               !Sha(Path.Combine(game,"mods",Fixture,"leveldata","zone.44.11.zone"),"9DCC3E00619429314BE2B4204CE800C96793B126E83817288E17669B26AD2180")||
+               !NativeMethodsVerified())return;
+            var args=Environment.GetCommandLineArgs();int newAt=Array.IndexOf(args,"--new-game");
+            if(args.Count(x=>x=="--new-game")!=1||newAt<0||newAt+1>=args.Length||args[newAt+1]!="LEB QA Dry Warehouse Scout"||
+               args.Contains("--load")||args.Contains("--server")||!args.Contains("--no-gpu")||
+               Directory.Exists(Path.Combine(profile,"save"))&&Directory.EnumerateFileSystemEntries(Path.Combine(profile,"save")).Any())return;
+            bool register=Environment.GetEnvironmentVariable("LEB052_DRY_WAREHOUSE")=="REGISTER-EMPTY-GRID-ONLY";
+            ctx.AddSystem("leb-dry-warehouse-052-observe-only",_=>new Watch(ctx.Log,register),SystemAnchor.End);
+        }
+        catch(Exception ex) when(ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {ctx.LogError("WAREHOUSE052 refused isolation: "+ex.GetType().Name);}
+    }
+    sealed class Watch(Action<string> log,bool register):ITickSystem,IWorldReady
+    {
+        bool enabled,done,didRegister;
+        long start;
+        void Note(string code,object v)=>log("WAREHOUSE052 "+code+" "+JsonSerializer.Serialize(v));
+        void End(World w,string outcome,bool pass=false){done=true;Note("END",new{w.Tick,outcome,pass,ordersIssued=0,transfers=0,stockStaged=0,didRegister});}
+        public void Ready(World w,bool fromSave)
+        {
+            enabled=!fromSave&&string.IsNullOrEmpty(w.Start.SaveFolder)&&w.Settings.Server is null&&w.Players.Seats.Count==1;
+            start=w.Tick;
+            if(enabled)Note("ARMED",new{w.Tick,town=Town,owner=Owner,donor=Donor,target=Target,storage=Store,registerOnly=register});
+        }
+        public void SlowWorld(World w)
+        {
+            if(!enabled||done)return;
+            if(w.Tick-start>1800){End(w,"no-qualified-native-warehouse");return;}
+            if(w.SystemOf<PopulationSystem>()?.Data is not {} p||
+               w.SystemOf<ProductionSystem>() is not {} production||w.SystemOf<AiSystem>() is not {} ai||
+               p.Sites.Where(t=>t.InstanceId==Town&&t.Town.Id==TownRecord).Take(2).ToArray() is not [var site]||
+               p.FactionOfSite(site.Index) is not (>=0 and var owner)||p.FactionId(owner)!=Owner||owner==w.Player.Faction||
+               site.Buildings.Where(x=>x.Key==Donor).Take(2).ToArray() is not [var source]||
+               site.Buildings.Where(x=>x.Key==Target).Take(2).ToArray() is not [var target]||
+               site.Buildings.Where(x=>x.Key==Store).Take(2).ToArray() is not [var storage]||
+               new[]{source,target,storage}.Any(b=>b.IsShop||p.LevelOwnerOf(b,owner)!=owner||w.Fixtures.IsDestroyed(b))||
+               storage.BuildingId!="2940-gamedata.base"||storage.CanHouse||storage.HasInterior||
+               p.Sites.SelectMany(t=>t.Buildings).Count(b=>b.Key==Store)!=1)return;
+            bool Loaded(TownBuilding x)
+            {
+                var q=x.Position;var z=WorldLayout.ZoneOf(q.X,q.Z);
+                return w.ActiveZones?.Contains(z)==true&&w.LoadedZones?.Contains(z)==true&&!w.Walkability.AwaitsMesh(q.X,q.Z);
+            }
+            if(!new[]{source,target,storage}.All(Loaded))return;
+            var mine=ProductionSystem.TownWorkOf(w,source);var mill=ProductionSystem.TownWorkOf(w,target);
+            if(mine is not {Site:"townwork:"+Donor,Data.Id:"2073-gamedata.base",Output:{Recipe.Item:"1515-gamedata.base",Count:0}}||
+               mill is not {Site:"townwork:"+Target,Data.Id:"1863-gamedata.base",Inputs:[{Count:0,Level:0,StrayCount:0,Rate:2}],Output:{Recipe.Item:"580-gamedata.base",Count:0},Operators:0})return;
+            var aliases=w.Fixtures.All.Where(x=>(x.Id==Store||x.Building==Store)&&x.Contents is not null).Take(2).ToArray();
+            if(aliases.Length>1){End(w,"ambiguous-native-container-aliases");return;}
+            var fixture=aliases.SingleOrDefault();
+            if(fixture is not null&&(fixture.Owner!=owner||fixture.RecordId!=storage.BuildingId||
+                Vector3.Distance(fixture.Position,storage.Position)>1))
+            {End(w,"wrong-native-container-owner-record-location");return;}
+            var m=ProductionSystem.TownWorkOf(w,storage);
+            // Stock native storage is usually a container fixture, not a town machine. Never
+            // materialize a second independent grid when an actual authoritative fixture exists.
+            if(m is null&&fixture is null&&register&&!didRegister)
+            {
+                didRegister=true;
+                m=production.TownWork(w,storage,owner);
+                Note("REGISTER",new{w.Tick,storage=Store,kind="native-empty-grid-constructor-only"});
+            }
+            if(m is not null&&(m.Site!="townwork:"+Store||m.Data.Id!="2940-gamedata.base"||m.Output is not null||
+                m.Inputs.Length!=0||m.Operators!=0||m.Storage is null||production.OwnTownMachineOf(w,Store,owner)!=m.Site||
+                production.OwnTownMachineOf(w,Store,owner+1)!=null||w.Machines.All.Count(x=>x.Site==m.Site)!=1||
+                !m.Data.Accepts("580-gamedata.base",FcsRecordType.Item)))
+            {End(w,"wrong-native-storage-machine");return;}
+            if(m?.Storage is {} machineGrid&&fixture?.Contents is {} fixtureGrid&&!ReferenceEquals(machineGrid,fixtureGrid))
+            {End(w,"distinct-storage-alias-grids");return;}
+            var grid=fixture?.Contents??m?.Storage;
+            if(grid is null)return;
+            if(grid.Width!=6||grid.Height!=3||grid.Items.Count!=0)
+            {End(w,"storage-not-virgin-or-wrong-grid");return;}
+            if(fixture is not null)
+            {
+                if(ContainerSave.Write(grid) is not null){End(w,"native-container-serialized-grid-not-empty");return;}
+            }
+            else if(Serialized!.Invoke(null,[grid]) is not IEnumerable items||items.Cast<object>().Any())
+            {End(w,"native-machine-serialized-grid-not-empty");return;}            if(w.Squads.All.Where(s=>s.TemplateId==Squad&&s.Town==site.Index&&s.Faction==owner&&s.Shop is null&&s.Ai?.Contract is null)
+                   .Take(2).ToArray() is not [var team]||team.Members.Take(2).ToArray() is not [var actor]||
+               !w.Characters.TryResolveNext(actor,out var slot)||w.Characters.Cold(slot) is not
+               {IsPlayer:false,RecordId:Actor,Age:>=.9f,SlaveState:0,SlaveOwner:<0,IsImprisoned:false,InCombat:false,Fleeing:false,
+                   Medical:{Dead:false,Incapacitated:false}} c||
+               c.NpcClass.ToString()!="Civilian"||c.Faction!=owner||c.SquadId!=team.Id||c.OrderQueue.Count!=0)return;
+            var origin=w.Characters.Next[slot];
+            if(Marker!.Invoke(ai,[w,storage,origin.Position]) is not Vector3 marker||!Finite(marker))return;
+            var floor=w.Walkability.FloorNear(marker.X,marker.Z,marker.Y,8);
+            bool exterior=floor is {} f&&Finite(f)&&w.Walkability.InteriorNear(f,4)==null&&
+                w.Walkability.IsOnSurface(f.X,f.Z,f.Y)&&!w.Walkability.AwaitsMesh(f.X,f.Z)&&Vector3.Distance(f,marker)<=8;
+            bool prospective=false;
+            if(exterior&&floor is {} q)
+            {
+                var copied=origin;copied.Position=q;copied.Velocity=Vector3.Zero;copied.Task=(byte)CharacterTask.Idle;
+                prospective=Contact!.Invoke(ai,[w,copied,storage]) is true;
+            }
+            Note("GRID",new{w.Tick,storage=Store,owner=Owner,nativeOwner=owner,grid.Width,grid.Height,units=grid.Items.Count,
+                serializedUnits=0,gridKind=fixture is null?"town-machine":"container-fixture",fixtureAlias=fixture?.Id,machineAlias=m?.Site,didRegister,quarry=mine.Output!.Count,refinery=mill.Output!.Count,raw=mill.Inputs[0].Count});
+            bool actualContact=origin.Task is (byte)CharacterTask.Idle or (byte)CharacterTask.Rest&&
+                Finite(origin.Position)&&w.Walkability.InteriorNear(origin.Position,4)==null&&
+                w.Walkability.IsOnSurface(origin.Position.X,origin.Position.Z,origin.Position.Y)&&
+                Contact!.Invoke(ai,[w,origin,storage]) is true;
+            Note("GEOMETRY",new{w.Tick,actor=actor.ToString(),storage=Store,origin=Point(origin.Position),marker=Point(marker),floor=Point(floor),exterior,
+                prospectiveContact=prospective,actualContact,routeProved=false});
+            End(w,exterior&&prospective?"native-empty-grid-and-prospective-contact-only":"native-warehouse-contact-refused",exterior&&prospective);
+        }
+        static bool Finite(Vector3 q)=>float.IsFinite(q.X)&&float.IsFinite(q.Y)&&float.IsFinite(q.Z);
+        static object? Point(Vector3? q)=>q is {} p&&Finite(p)?new{p.X,p.Y,p.Z}:null;
+    }
+}
