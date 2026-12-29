@@ -38,6 +38,20 @@ public sealed partial class ProductionSystem
         private PathResult? _forwardResult,_returnResult;
         private ItemInstance? _unit;
 
+        internal CharacterId OfferedActor => _step is DryCarryStep.Candidate or DryCarryStep.Picked or DryCarryStep.WalkIssued or DryCarryStep.Travelling
+            ? _worker : CharacterId.None;
+        internal DryCarryReport Cancel(string why) => Stop(why);
+        internal bool CanStartGoal(World world,CharacterId actor,int slot)
+        {
+            if(_step!=DryCarryStep.Candidate||actor!=_worker||!ReferenceEquals(world,_associated)||!FreshNavigation(world)||
+               world.Tick<_requested||world.Tick-_requested>300||
+               !Scope(world,out var cohort,out var donor,out _,out var mine,out var mill)||
+               cohort.Who!=actor||cohort.Slot!=slot||mine.Output!.Count!=1||
+               mill.Inputs[0].Count!=0||mill.Inputs[0].Level!=0||mill.Output!.Count!=0||mill.Operators!=0)
+                return false;
+            return AtTownWork(world,slot,donor,0)&&MayWalk(world,slot,cohort.Cold,_approach)&&
+                Vector3.Distance(world.Characters.Next[slot].Position,_origin)<=1;
+        }
         internal DryCarryReport Pulse(World w,ProductionSystem production)
         {
             if(_step is DryCarryStep.Delivered or DryCarryStep.Blocked or DryCarryStep.CustodyUncertain)

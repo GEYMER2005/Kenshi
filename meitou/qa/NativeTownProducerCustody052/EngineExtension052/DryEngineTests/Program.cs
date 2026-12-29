@@ -1,3 +1,6 @@
+using Meitou.Data.Gameplay.Ai;
+using Meitou.Simulation.Ai;
+using Meitou.Simulation.Population;
 using System.Numerics;
 using Meitou.Content;
 using Meitou.Data;
@@ -123,4 +126,37 @@ Assert(!DryCarryPlanner.ExactDryRoute(route,first,finish,p=>p.X is <31 or >50),"
 Assert(!DryCarryPlanner.ExactDryRoute(route,new(5,1,1),finish,_=>true),"Wrong live path origin accepted.");
 Assert(!DryCarryPlanner.ExactDryRoute(new([first,new Vector3(float.NaN,1,1),finish]),first,finish,_=>true),"Invalid intermediate point accepted.");
 dryEmptyWorld.Characters.Phase=TablePhase.Outside;
-Console.WriteLine($"PASS {n} native-source checks: unit settlement, default World refusal, exact route gate, and native refinery rate. No game/goal execution.");
+var stockHost=new DryQaCarryHost();
+using(var controlWorld=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0),[stockHost]))
+{
+    controlWorld.TellReady(false);controlWorld.RunTick(publish:false,views:false);
+    Assert(!stockHost.WantsRegistration&&stockHost.CommitVisits==0&&stockHost.PlannerPulses==0&&stockHost.Last is null&&
+        controlWorld.Machines.Version==0,"Default World dispatched dry goal/planner.");
+}
+var lockedHost=new DryQaCarryHost(DryQaCarryHost.Mode.Active);
+using(var lockedWorld=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0),[lockedHost]))
+{
+    lockedWorld.TellReady(false);lockedWorld.RunTick(publish:false,views:false);
+    Assert(!lockedHost.WantsRegistration&&lockedHost.CommitVisits==1&&lockedHost.PlannerPulses==0&&
+        lockedWorld.Machines.Version==0,"Active without stage approval dispatched planner.");
+}
+var nativeHost=new DryQaCarryHost(DryQaCarryHost.Mode.Active,physicalStageApproved:true);
+var extensions=new SimulationExtensions();
+const string claimOwner=DryQaCarryHost.GoalOwner;
+extensions.GoalTypes[DryCarryGoal]=new(claimOwner,"QA only");
+extensions.TaskOwners[DryCarryGoal]=claimOwner;
+extensions.TaskOwners[DryCarryWalk]=claimOwner;
+extensions.TaskOwners[DryQaCarryHost.WaitRow]=claimOwner;
+SimulationExtensions.Made(nativeHost,new(claimOwner,"qa-native-source-test",SystemAnchor.End,_=>nativeHost));
+var nativeAi=new AiSystem(PopulationData.Create(database,[])){Extensions=extensions};
+using(var unbound=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0),[nativeAi,production,nativeHost]))
+{
+    unbound.TellReady(false);
+    Assert(nativeHost.WantsRegistration&&nativeAi.Duties?.IsMod(DryCarryGoal)==true,
+        "Native chooser did not register the claimed QA goal.");
+    unbound.RunTick(publish:false,views:false);
+    Assert(nativeHost.CommitVisits==1&&nativeHost.PlannerPulses==1&&nativeHost.Last?.Reason=="exact-native-scope-not-ready"&&
+        nativeHost.StartCalls==0&&nativeHost.EndCalls==0&&unbound.Machines.Version==0,
+        "Claimed mode didn't dispatch the bounded scope check or touched an unauthenticated world.");
+}
+Console.WriteLine($"PASS {n} native-source checks: unit settlement, World refusal, exact route gate, native refinery rate, and real Commit/chooser registration/disabled cuts. No game/goal execution.");

@@ -31,6 +31,8 @@ $null=New-Item -ItemType Directory -Path $run
 if($LASTEXITCODE -ge 8){throw 'Source copy failed.'}
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'ProductionSystem.DryQaUnit.cs') -Destination (Join-Path $run 'src\Meitou.Simulation\Production')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'ProductionSystem.DryQaPlanner.cs') -Destination (Join-Path $run 'src\Meitou.Simulation\Production')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'ProductionSystem.DryQaHost.cs') -Destination (Join-Path $run 'src\Meitou.Simulation\Production')
+& (Join-Path $PSScriptRoot 'Apply-WorldHook.ps1') -Copy $run
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'DryEngineAssembly.csproj') -Destination $run
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'DryEngineTests') -Destination $run -Recurse
 $null=New-Item -ItemType Directory -Path (Join-Path $run 'offline-packages'),(Join-Path $run '.tmp')
