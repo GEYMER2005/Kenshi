@@ -34,3 +34,11 @@ numeric API 11 and precise .NET entry and prints all hashes. Rebuilding does
 not silently replace the runtime runner's independently pinned package.
 The first isolated boot (035429529) rejected an incomplete manifest before
 the observer loaded; it did not test any in-world cargo behavior.
+
+Live D 035652870-watch: exact API 11 observer loaded and independently read
+the native archive with variant 9BC2625028EBB1FA549683FD6E79C31F2F9CC2B07EBA443B34184133F592EA01.
+The child advanced to t4561 and cleanly exited after its bounded stop. No
+qualified continuous live actor/cargo and stationary post-motion cut was
+emitted; this does not prove that the NPC stood still. No Save As, no second
+process, no unload. All archive/copy hashes remained unchanged. stdout.txt
+SHA-256 D4007C5036727CDA259D9A261E5B2EA19538CBFF2BB29EE9C2C385346F944C41.
