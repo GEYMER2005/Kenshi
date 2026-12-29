@@ -1,0 +1,27 @@
+using LivingEconomyBridge.Meitou;
+using Meitou.Data.Gameplay.Ai;
+using Meitou.Data.Gameplay.Construction;
+using Meitou.Simulation;
+using Meitou.Simulation.Player;
+using Meitou.Simulation.Production;
+using S=LivingEconomyBridge.Meitou.NativeCivicAuthoredContact052;
+int passed=0;
+void Check(bool ok,string name){if(!ok)throw new Exception(name);passed++;Console.WriteLine("PASS "+name);}
+Check(S.NativeContactMethods,"exact native 0.52 marker and actual workplace contact delegates bind");
+Check(S.AuthorizedRole([TaskType.AutoLabouringMines],[TaskType.AutoLabouringMines,TaskType.StayInHome],TaskType.StayInHome),"native authored work role");
+Check(!S.AuthorizedRole([TaskType.StayInHome],[TaskType.StayInHome],null),"no authored work authority");
+Check(!S.AuthorizedRole([TaskType.AutoLabouringMines],[TaskType.AutoLabouringMines,TaskType.PatrolTown],TaskType.StayInHome),"security package rejected even when currently idle");
+Check(!S.AuthorizedRole([TaskType.AutoLabouringMines],[TaskType.AutoLabouringMines],TaskType.ManTheGate),"security duty rejected");
+Check(S.HourActive(0,24,12)&&S.HourActive(22,8,2)&&!S.HourActive(22,8,12)&&!S.HourActive(0,0,0),"native role window filter");
+Check(S.ExactlyOneBatch(2,2,0,0)&&S.ExactlyOneBatch(10,10,0,0),"physical exact integer single batch");
+Check(!S.ExactlyOneBatch(2,1,1,0)&&!S.ExactlyOneBatch(2,3,0,0)&&!S.ExactlyOneBatch(2,2,0,1)&&!S.ExactlyOneBatch(float.NaN,2,0,0)&&!S.ExactlyOneBatch(2.5f,3,0,0),"partial, excess, stray and invalid stock refuse");
+Check(S.PotentialSupply(new MachineData{Id="native-mine",Name="native mine",Function=MachineData.MineFunction,Output=new RecipeOutput("raw",10)},"raw"),"even empty possible producer refused by recipe, not stock count");
+Check(!S.PotentialSupply(new MachineData{Id="native-other",Name="native other",Function=MachineData.MineFunction,Output=new RecipeOutput("other",10)},"raw"),"unrelated recipe not a matching producer");
+Check(S.PotentialSupply(new MachineData{Id="native-storage",Name="native storage",Function=MachineData.ResourceStorageFunction,HasInventory=true,StorageLimit=["raw"]},"raw"),"possible raw storage refused before supply can emerge");
+var actor=new CharacterCold();const string site="townwork:offline-detached-test";
+Check(!S.PostOneNative(actor,site,false)&&actor.Jobs.Count==0,"unadmitted actor no real job write");
+Check(!S.PostOneNative(actor,"foreign-unregistered",true)&&actor.Jobs.Count==0,"non-townwork target refused");
+Check(S.PostOneNative(actor,site,true)&&actor.Jobs is [{Type:TaskType.OperateMachinery,HaulReach:HaulReach.Private} row]&&row.Site==site,"actual SDK PermaJobs.Add exactly one native private reach row on detached actor");
+Check(!S.PostOneNative(actor,site,true)&&actor.Jobs.Count==1,"no repeated assignment");
+Check(!S.ExactScope(@"C:\never-qa",@"C:\never-mod",null),"ordinary path denied");
+Console.WriteLine($"PASS {passed} native SDK source/guard checks; no game world or real actor mutated");

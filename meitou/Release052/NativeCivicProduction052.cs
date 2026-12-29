@@ -22,9 +22,9 @@ namespace LivingEconomyBridge.Meitou;
 internal sealed class NativeCivicProduction052(string save, IReadOnlySet<string> allowed, IReadOnlySet<string>? allowedSites, Action<string> log, string? flourGate=null)
     : ITickSystem, IWorldReady
 {
-    internal sealed record Config(bool Enabled,string SaveFolder,string[] Towns,string[]? Sites=null,bool PaidFlourActiveQa=false);
+    internal sealed record Config(bool Enabled,string SaveFolder,string[] Towns,string[]? Sites=null,bool PaidFlourActiveQa=false,bool AuthoredContactQa=false,string? AuthoredSaveSha256=null);
     private static StringComparison Compare=>OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal;
-    private static string? ExactQaSave(string? raw,string modFolder)
+    private static string? ExactQaSave(string? raw,string modFolder,bool authoredContact=false)
     {
         if(string.IsNullOrWhiteSpace(raw)||!Path.IsPathFullyQualified(raw))return null;
         string path=Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
@@ -38,8 +38,8 @@ internal sealed class NativeCivicProduction052(string save, IReadOnlySet<string>
             var runs=lab;
             var run=Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(path)));
             var checkpoint=Path.Combine(lab,"checkpoint","test-file-fingerprints.json");
-            if(Path.GetFileName(lab)!="Kenshi-LEB-Test"||Path.GetFileName(path)!="Bridge-QA-FlourInput052"||run is null||
-               !Path.GetFileName(run).StartsWith("Flour052-Run-",StringComparison.Ordinal)||
+            if(Path.GetFileName(lab)!="Kenshi-LEB-Test"||Path.GetFileName(path)!=(authoredContact?"Bridge-QA-CivicAuthored052":"Bridge-QA-FlourInput052")||run is null||
+               !Path.GetFileName(run).StartsWith(authoredContact?"CivicAuthored052-Run-":"Flour052-Run-",StringComparison.Ordinal)||
                !string.Equals(Path.GetDirectoryName(run),runs,Compare)||
                !string.Equals(Path.GetDirectoryName(path),Path.Combine(run,"profile","save"),Compare)||
                !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(modFolder)),Path.Combine(run,"game","mods","LivingEconomyBridge"),Compare)||
@@ -65,7 +65,7 @@ internal sealed class NativeCivicProduction052(string save, IReadOnlySet<string>
                 RespectRequiredConstructorParameters=true, UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow
             });
             if(c is null||!c.Enabled)return;
-            if(ExactQaSave(c.SaveFolder,context.Folder) is not {} scope||c.Towns is not {Length:>0 and <=24}||
+            if(ExactQaSave(c.SaveFolder,context.Folder,c.AuthoredContactQa) is not {} scope||c.Towns is not {Length:>0 and <=24}||
                c.Towns.Any(t=>string.IsNullOrWhiteSpace(t)||t.Length>180||t.Any(char.IsControl))||
                c.Towns.Distinct(StringComparer.Ordinal).Count()!=c.Towns.Length)
                 throw new InvalidDataException("Specify one exact copied QA save and distinct native town instances.");
@@ -73,6 +73,17 @@ internal sealed class NativeCivicProduction052(string save, IReadOnlySet<string>
                 throw new InvalidDataException("Sites must be exact distinct native producer identities.");
             if(Path.GetFileName(scope)=="Bridge-QA-FlourInput052"&&c.Sites is not {Length:1})
                 throw new InvalidDataException("A flour lane must name the one authorized fed silo, never the control twin.");
+            if(c.AuthoredContactQa)
+            {
+#if CIVIC_AUTHORED_CONTACT_QA
+                if(c.PaidFlourActiveQa||c.Towns.Length!=1||c.Sites is {Length:not 1}||
+                   !NativeCivicAuthoredContact052.ExactScope(scope,context.Folder,c.AuthoredSaveSha256))throw new InvalidDataException("Exact authored contact QA scope required.");
+                context.AddSystem("leb052-authored-contact-qa",_=>new NativeCivicAuthoredContact052(scope,c.Towns[0],c.Sites?.Single(),context.Log),SystemAnchor.End);
+                return;
+#else
+                throw new InvalidDataException("Authored contact QA is not compiled into this package.");
+#endif
+            }
             string? flourGate=null;
             if(c.PaidFlourActiveQa)
             {
