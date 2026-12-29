@@ -112,7 +112,7 @@ internal sealed class VolunteerNative(Action<string> log):IDisposable
             return Wait(w,"exact-unwrapped-native-navigation-unavailable");
         var a=StandMarker(w,ai,well,at);
         var b=a.HasValue?StandMarker(w,ai,farm,a.Value):null;
-        if(!a.HasValue||!b.HasValue)return Wait(w,"native-marker-center-fallback-or-floor-refused");    
+        if(!a.HasValue||!b.HasValue)return Wait(w,"native-marker-center-fallback-or-floor-refused");
         if(paths is null)
         {
             chosen=eligible.member;origin=at;wellStand=a.Value;farmStand=b.Value;walk=w.Walkability;nativeWorld=nav.World;doors=nav.Doors.Version;
