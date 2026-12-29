@@ -306,6 +306,15 @@ Assert(DryCarryPlanner.GeometryBits(true,true,true,true,true,true)==0&&
     DryCarryPlanner.GeometryBits(false,false,false,false,false,false)==7&&
     DryCarryPlanner.GeometryBits(true,true,true,false,false,false)==56,
     "Geometry telemetry distinguishes absent floor from rejected surface, snap and travel.");
+var approachOrigin=new Vector3(0,0,0);
+var approachMarker=new Vector3(150,0,0);
+Assert(DryCarryPlanner.ValidWorkApproach(approachOrigin,approachMarker,new(150,0,8),true,true)&&
+    !DryCarryPlanner.ValidWorkApproach(approachOrigin,approachMarker,new(150,0,8.01f),true,true)&&
+    !DryCarryPlanner.ValidWorkApproach(approachOrigin,approachMarker,approachMarker,false,true)&&
+    !DryCarryPlanner.ValidWorkApproach(approachOrigin,approachMarker,approachMarker,true,false)&&
+    !DryCarryPlanner.ValidWorkApproach(new(200,0,0),approachMarker,approachMarker,true,true)&&
+    !DryCarryPlanner.ValidWorkApproach(approachOrigin,approachMarker,new(float.NaN,0,0),true,true),
+    "Native marker approach still requires finite exact surface, prospective contact, <=8 snap and 100..280 spacing.");
 Console.WriteLine($"PASS {n} native-source checks, including positive synthetic native Wait→held→Walk and terminal next-tick barrier. No loaded-map outing or game launch.");
 
 sealed class GoalLifecycleProbe : ITickSystem,IChooserOwner,IModGoal

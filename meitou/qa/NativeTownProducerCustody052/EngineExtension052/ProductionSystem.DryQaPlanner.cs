@@ -88,9 +88,13 @@ public sealed partial class ProductionSystem
                     return new(_step,FormattableString.Invariant(
                         $"await-exact-empty-to-one-native-quarry-worker;reject={reject:X2};stockBand={Math.Clamp(output.Count,0,2)};task={(CharacterTask)w.Characters.Next[slot].Task};walk={w.Walkability.GetType().Name}"));
                 if(!DrySurface(w,position)||inventory.Searched(carriedBags:false).Any(i=>i.Record==DryQaRaw)||
-                   nav.FloorNear(target.Position.X,target.Position.Z,target.Position.Y,8) is not {} goal||
-                   !DrySurface(w,goal)||Vector3.Distance(goal,target.Position)>8||Vector3.Distance(position,goal) is <100 or >280)
+                   w.SystemOf<AiSystem>() is not {} nativeAi)
                     return Stop("no-strict-outdoor-contact-candidates");
+                // The native work marker, not the obstructed building center, defines the approach.
+                var marker=nativeAi.WorkMarker(w,target,position);
+                if(!Finite(marker)||nav.FloorNear(marker.X,marker.Z,marker.Y,8) is not {} goal||
+                   !ValidWorkApproach(position,marker,goal,DrySurface(w,goal),ProspectiveContact(w,slot,nativeAi,target,goal)))
+                    return Stop("no-strict-native-marker-approach");
                 _origin=position;_approach=goal;_walkability=w.Walkability;_navigation=nav;_mesh=nav.World;_doors=nav.Doors.Version;_requested=w.Tick;
                 _forward=new(w.Walkability,synchronous:false);_return=new(w.Walkability,synchronous:false);
                 float radius=CombatSteering.Radius(cold);
@@ -219,6 +223,18 @@ public sealed partial class ProductionSystem
             }
             return length>=100;
         }
+        internal static bool ValidWorkApproach(Vector3 origin,Vector3 marker,Vector3 goal,bool surface,bool contact)=>
+            Finite(origin)&&Finite(marker)&&Finite(goal)&&surface&&contact&&
+            Vector3.Distance(marker,goal)<=8&&Vector3.Distance(origin,goal) is >=100 and <=280;
+
+        private static bool ProspectiveContact(World w,int slot,AiSystem ai,TownBuilding target,Vector3 goal)
+        {
+            if(!Finite(goal))return false;
+            var sample=w.Characters.Next[slot];
+            sample.Position=goal;sample.Velocity=Vector3.Zero;sample.Task=(byte)CharacterTask.Idle;
+            return ai.AtWorkplace(w,in sample,target);
+        }
+
         internal static int GeometryBits(bool origin,bool bagEmpty,bool floorFound,bool floorSurface,bool snap,bool distance)=>
             (origin?0:1)|(bagEmpty?0:2)|(floorFound?0:4)|(floorFound&&!floorSurface?8:0)|
             (floorFound&&!snap?16:0)|(floorFound&&!distance?32:0);
@@ -243,9 +259,7 @@ public sealed partial class ProductionSystem
             {
                 if(q is not {} p||!Finite(p)||ai is null)return null;
                 // Prospective stopped candidate, not an actual arrival or movement.
-                var sample=native;
-                sample.Position=p;sample.Velocity=Vector3.Zero;sample.Task=(byte)CharacterTask.Idle;
-                return ai.AtWorkplace(w,in sample,target);
+                return ProspectiveContact(w,slot,ai,target,p);
             }
             return new{reject=GeometryBits(originSurface,bagEmpty,floor.HasValue,floorSurface,snap is <=8,distance is >=100 and <=280),
                 origin=Point(origin),targetCenter=Point(center),floor=Point(floor),originSurface,bagEmpty,floorSurface,
