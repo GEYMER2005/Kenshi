@@ -4,6 +4,7 @@
     <AssemblyName>LivingEconomyBridge.ConnectedOrder</AssemblyName>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DefineConstants Condition="&apos;$(PhysicalEconomyReceiptAudit)&apos; == &apos;true&apos;">$(DefineConstants);LEB_PHYSICAL_RECEIPT_AUDIT</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll" Private="false"/>
