@@ -1,0 +1,1 @@
+{"id":"leb-native-warehouse-product-cold-052-qa","apiVersion":11,"gameVersion":"0.52.0","version":"0.1.0","entry":"LebQa.Warehouse.ColdObserver","assemblies":["LebWarehouseNonemptyCold052.dll"]}

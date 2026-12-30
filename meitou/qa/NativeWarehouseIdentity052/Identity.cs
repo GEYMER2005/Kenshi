@@ -15,7 +15,7 @@ namespace LebQa.Warehouse;
 internal static class Identity
 {
     internal sealed record Key(string WorldLineage,string Town,string TownRecord,string Owner,ZoneCoordinate Zone,
-        string Instance,string Record,Vector3 Position,string SavedState, int Width,int Height)
+        string Instance,string Record,Vector3 Position,string SavedState, int Width,int Height,Vector3? SavedPosition=null)
     {
         public string NativeKey=>BuildingKey.Of(Zone,Instance);
         public string MachineKey=>"townwork:"+NativeKey;
@@ -29,7 +29,8 @@ internal static class Identity
     static bool Seal(string value)=>value.Length==64&&value.All(char.IsAsciiHexDigit);
     static bool Valid(Key k)=>Text(k.WorldLineage)&&Text(k.Town)&&Text(k.TownRecord)&&Text(k.Owner)&&Text(k.Instance)&&
         Text(k.Record)&&Text(k.SavedState)&&k.Zone.IsInsideGrid&&float.IsFinite(k.Position.X)&&float.IsFinite(k.Position.Y)&&float.IsFinite(k.Position.Z)&&
-        WorldLayout.ZoneOf(k.Position.X,k.Position.Z)==k.Zone&&k.Width>0&&k.Height>0;
+        WorldLayout.ZoneOf(k.Position.X,k.Position.Z)==k.Zone&&k.Width>0&&k.Height>0&&
+        (k.SavedPosition is not {} raw||raw.X==k.Position.X&&raw.Z==k.Position.Z&&float.IsFinite(raw.Y));
     internal static Answer Resolve(World world,Permit permit,string lineage,string generation)
     {
         Answer Fail(string reason)=>new(null,reason);
@@ -45,6 +46,7 @@ internal static class Identity
            world.Walkability.AwaitsMesh(k.Position.X,k.Position.Z)||
            town.Buildings.Where(b=>b.Key==k.NativeKey).Take(2).ToArray() is not [var b]||
            p.Sites.SelectMany(t=>t.Buildings).Count(b=>b.Key==k.NativeKey)!=1||
+           k.SavedPosition is {} raw&&(b.Resolved is not {} resolved||resolved.Placement.Position!=raw||resolved.Placement.StateId!=k.SavedState)||
            p.LevelOwnerOf(b,owner)!=owner||world.Fixtures.IsDestroyed(b)||world.Fixtures.IsEmptied(b.Key)||
            world.Squads.All.Any(s=>s.Shop is {} shop&&(shop.Building==k.NativeKey||shop.Containers.Contains(k.NativeKey)||shop.Containers.Contains(k.MachineKey))))
             return Fail("native-town-owner-load-scope-unresolved");
@@ -106,7 +108,7 @@ internal static class Identity
         if(!Seal(treeSeal)||!Valid(k)||zone is null||zone.Coordinate!=k.Zone||
            zone.File.Records.Where(r=>r.RecordType==FcsRecordType.InstanceCollection&&r.StringId.EndsWith("-buildinglist",StringComparison.Ordinal)).Take(2).ToArray() is not [var list]||
            list.Instances.Where(i=>i.Id==k.Instance).Take(2).ToArray() is not [var placed]||
-           placed.Target!=k.Record||placed.Position!=k.Position ||
+           placed.Target!=k.Record||placed.Position!=(k.SavedPosition??k.Position) ||
            placed.States.Distinct(StringComparer.Ordinal).Count()!=placed.States.Count||
            zone.File.Records.GroupBy(r=>r.StringId,StringComparer.Ordinal).Any(g=>g.Count()!=1))
             return Fail("wrong-or-ambiguous-zone-instance");
