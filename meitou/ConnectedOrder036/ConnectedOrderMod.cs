@@ -97,7 +97,7 @@ internal sealed class RetailReadiness(RetailScope cfg,Action<string> log):ITickS
         return !actor.IsNone&&w.Characters.TryResolveNext(actor,out var i)&&w.Characters.IsAlive(actor)&&
             w.Characters.Cold(i) is {IsPlayer:false,InCombat:false,Fleeing:false,InSomething:HeldState.None,Inventory:{}} c&&
             c.LastingId.Value==stable&&c.Faction==owner&&
-            w.ActiveZones?.Contains(Meitou.Data.World.WorldLayout.ZoneOf(w.Characters.Next[i].Position.X,w.Characters.Next[i].Position.Z))==true&&
+            w.ActiveZones?.Contains(global::Meitou.Data.World.WorldLayout.ZoneOf(w.Characters.Next[i].Position.X,w.Characters.Next[i].Position.Z))==true&&
             !c.IsImprisoned&&c.Medical is {Dead:false,Incapacitated:false}&&c.Carrying.IsNone&&c.CarriedBy.IsNone&&
             !CarrySystem.Asleep(w.Characters,i)&&(!needsQueueFree||c.OrderQueue.Count==0&&c.Running is null);
     }

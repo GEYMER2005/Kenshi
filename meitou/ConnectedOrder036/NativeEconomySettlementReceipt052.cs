@@ -272,6 +272,7 @@ internal sealed class NativeEconomySettlementReceipt052(World world,FencedBusine
     }
     // Future economy sink must consume this exact live ticket at its issuing serial cut.
     // No TradeObservers.Report, persistence or price mutation is performed here.
+    internal bool IsIssuingWorld(World actual)=>ReferenceEquals(world,actual);
     internal bool TakeForIndependentEconomy(Receipt receipt)
     {
         if(!Scope()||receipt.NativeTick!=world.Tick||Logical()!=receipt.LogicalTick||!completed.Contains(receipt.Order)||

@@ -5,8 +5,11 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <DefineConstants Condition="&apos;$(PhysicalEconomyReceiptAudit)&apos; == &apos;true&apos;">$(DefineConstants);LEB_PHYSICAL_RECEIPT_AUDIT</DefineConstants>
+    <DefineConstants Condition="&apos;$(PhysicalEconomyReceiptAudit)&apos; == &apos;true&apos; and &apos;$(CityFlowV2Audit)&apos; == &apos;true&apos;">$(DefineConstants);LEB_CITY_FLOW_V2;LEB_NATIVE_PAID_FLOW_AUDIT</DefineConstants>
+    <ImplicitUsings Condition="&apos;$(PhysicalEconomyReceiptAudit)&apos; == &apos;true&apos; and &apos;$(CityFlowV2Audit)&apos; == &apos;true&apos;">enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../CityPrices052/CityFlow.cs;../CityPrices052/CityFlowV2.cs;../CityPrices052/NativePaidFlowAudit052.cs" Condition="&apos;$(PhysicalEconomyReceiptAudit)&apos; == &apos;true&apos; and &apos;$(CityFlowV2Audit)&apos; == &apos;true&apos;" />
     <Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll" Private="false"/>
     <Reference Include="Meitou.Data" HintPath="$(MeitouClientDirectory)/Meitou.Data.dll" Private="false"/>
     <Reference Include="Meitou.Simulation" HintPath="$(MeitouClientDirectory)/Meitou.Simulation.dll" Private="false"/>

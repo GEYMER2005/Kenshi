@@ -53,7 +53,7 @@ internal sealed class FencedBusinessTransactions : IModSaveData
        return journal.TryApply(world,current.Revision,staged,()=>PreparedCustodyJournal.ApplyResult.Committed);
     }
     internal PreparedNativeCarriedReservation.Outcome PickUp(World world,PreparedNativeCarriedReservation reservation,Guid id,
-            Meitou.Simulation.Items.ItemInstance unmarkedActualVariant,long logicalNow)
+            global::Meitou.Simulation.Items.ItemInstance unmarkedActualVariant,long logicalNow)
     {
        const PreparedNativeCarriedReservation.Outcome Refused=PreparedNativeCarriedReservation.Outcome.Invalid;
        if(!Serial(world)||ReadBound(world) is not {} current||

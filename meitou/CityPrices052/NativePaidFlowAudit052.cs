@@ -26,6 +26,8 @@ internal sealed class NativePaidFlowAudit052
     const int MaxCandidates=64, MaxCallbacks=256, MaxGrids=16, MaxRows=512;
     readonly Dictionary<CharacterId,Cut> candidates=new();
     readonly List<TradeSale> callbacks=new();
+    readonly Dictionary<Receipt,object> issued=new(ReferenceEqualityComparer.Instance);
+    long issuedTick=-1;
     long started=-1;
     bool stopped=true, invalid;
 
@@ -90,7 +92,7 @@ internal sealed class NativePaidFlowAudit052
     internal bool Begin(long priorTick,IEnumerable<Cut> cuts)
     {
         if(!stopped||priorTick<0||priorTick<=started||priorTick==long.MaxValue)return false;
-        started=priorTick;stopped=false;invalid=false;candidates.Clear();callbacks.Clear();
+        started=priorTick;stopped=false;invalid=false;candidates.Clear();callbacks.Clear();issued.Clear();issuedTick=-1;
         foreach(var cut in cuts.Take(MaxCandidates+1))
         {
             if(cut.Tick!=priorTick||candidates.Count==MaxCandidates||!candidates.TryAdd(cut.Native.Actor,cut))
@@ -134,6 +136,10 @@ internal sealed class NativePaidFlowAudit052
     // All callback sources have to be collected, including legacy delivered/non-shopping events.
     // Close only after native serial systems complete and independently re-read actual objects.
     // One callback touching either purse per tick; ambiguous parallel sale is lost, not guessed.
+    // Exact one-use warm ticket from this observer, never an equivalent DTO or old archive.
+    internal bool Take(Receipt receipt,long currentNativeTick,object nativeWorld)=>stopped&&currentNativeTick==issuedTick&&
+        issued.TryGetValue(receipt,out var exact)&&ReferenceEquals(exact,nativeWorld)&&issued.Remove(receipt);
+
     internal IReadOnlyList<Receipt> Close(long tick,IEnumerable<(Cut Callback,Cut End)> cuts)
     {
         if(stopped)return [];
@@ -146,8 +152,9 @@ internal sealed class NativePaidFlowAudit052
         {
             if(!candidates.TryGetValue(after.Native.Actor,out var before))continue;
             var matching=callbacks.Where(s=>Touches(s,before.Native.Buyer,before.Native.Seller)).Take(2).ToArray();
-            if(matching is [var sale]&&Reconcile(before,after,end,sale) is {} receipt)result.Add(receipt);
+            if(matching is [var sale]&&Reconcile(before,after,end,sale) is {} receipt){result.Add(receipt);issued.Add(receipt,before.Native.World);}
         }
+        issuedTick=tick;
         return result.AsReadOnly();
     }
 }

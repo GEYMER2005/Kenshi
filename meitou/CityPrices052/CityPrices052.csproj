@@ -6,12 +6,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <DefineConstants Condition="&apos;$(NativePaidFlowAudit)&apos; == &apos;true&apos;">$(DefineConstants);LEB_NATIVE_PAID_FLOW_AUDIT</DefineConstants>
+    <DefineConstants Condition="&apos;$(NativePaidFlowAudit)&apos; == &apos;true&apos; or &apos;$(CityFlowV2Audit)&apos; == &apos;true&apos;">$(DefineConstants);LEB_NATIVE_PAID_FLOW_AUDIT</DefineConstants>
+    <DefineConstants Condition="&apos;$(CityFlowV2Audit)&apos; == &apos;true&apos;">$(DefineConstants);LEB_CITY_FLOW_V2</DefineConstants>
     <DefineConstants Condition="'$(CityPricesAcceptanceProbe)' == 'true'">$(DefineConstants);CITY_PRICE_QA</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="CityPricesMod.cs;CityFlow.cs" />
-    <Compile Include="NativePaidFlowAudit052.cs" Condition="&apos;$(NativePaidFlowAudit)&apos; == &apos;true&apos;" />
+    <Compile Include="NativePaidFlowAudit052.cs" Condition="&apos;$(NativePaidFlowAudit)&apos; == &apos;true&apos; or &apos;$(CityFlowV2Audit)&apos; == &apos;true&apos;" />
+    <Compile Include="CityFlowV2.cs" Condition="&apos;$(CityFlowV2Audit)&apos; == &apos;true&apos;" />
     <Compile Include="../LivingEconomyBridge/StockPricing.cs" />
     <Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll" Private="false"/>
     <Reference Include="Meitou.Data" HintPath="$(MeitouClientDirectory)/Meitou.Data.dll" Private="false"/>
