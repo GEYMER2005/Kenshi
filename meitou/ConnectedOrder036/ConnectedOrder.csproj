@@ -7,6 +7,7 @@
     <DefineConstants Condition="&apos;$(PhysicalEconomyReceiptAudit)&apos; == &apos;true&apos;">$(DefineConstants);LEB_PHYSICAL_RECEIPT_AUDIT</DefineConstants>
     <DefineConstants Condition="&apos;$(PhysicalEconomyReceiptAudit)&apos; == &apos;true&apos; and &apos;$(CityFlowV2Audit)&apos; == &apos;true&apos;">$(DefineConstants);LEB_CITY_FLOW_V2;LEB_NATIVE_PAID_FLOW_AUDIT</DefineConstants>
     <ImplicitUsings Condition="&apos;$(PhysicalEconomyReceiptAudit)&apos; == &apos;true&apos; and &apos;$(CityFlowV2Audit)&apos; == &apos;true&apos;">enable</ImplicitUsings>
+    <DefineConstants Condition="&apos;$(PhysicalEconomyReceiptAudit)&apos; == &apos;true&apos; and &apos;$(CityFlowV2Audit)&apos; == &apos;true&apos; and &apos;$(CityFlowNativeSaveAudit)&apos; == &apos;true&apos;">$(DefineConstants);LEB_CITY_FLOW_NATIVE_SAVE_AUDIT</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../CityPrices052/CityFlow.cs;../CityPrices052/CityFlowV2.cs;../CityPrices052/NativePaidFlowAudit052.cs" Condition="&apos;$(PhysicalEconomyReceiptAudit)&apos; == &apos;true&apos; and &apos;$(CityFlowV2Audit)&apos; == &apos;true&apos;" />
@@ -16,6 +17,7 @@
     <Reference Include="MeitouClient" HintPath="$(MeitouClientDirectory)/MeitouClient.dll" Private="false"/>
   </ItemGroup>
   <Target Name="VerifyClient" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="&apos;$(CityFlowNativeSaveAudit)&apos; == &apos;true&apos; and (&apos;$(PhysicalEconomyReceiptAudit)&apos; != &apos;true&apos; or &apos;$(CityFlowV2Audit)&apos; != &apos;true&apos;)" Text="Native save audit requires both explicit receipt and v2 audit flags." />
     <Error Condition="!Exists('$(MeitouClientDirectory)/MeitouClient.dll')" Text="Supply the isolated Meitou 0.36.0 client directory." />
   </Target>
 </Project>
