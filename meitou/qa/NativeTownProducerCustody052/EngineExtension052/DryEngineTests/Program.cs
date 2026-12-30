@@ -403,6 +403,32 @@ Assert(DryCarryPlanner.RecertificationCutFresh(true,1,1)&&
     !DryCarryPlanner.RecertificationCutFresh(true,0,0)&&
     !DryCarryPlanner.RecertificationCutFresh(true,1,float.NaN),
     "Post-pick recertification must require a stable new snapshot and strict current-origin tolerance.");
+Meitou.Simulation.Navigation.ZoneNavMesh EmptyZone(int x,int z)=>new(){ZoneX=x,ZoneZ=z,Vertices=[],Polygons=[],Neighbours=[],Areas=[],Kept=[],BoundsMin=Vector2.Zero,BoundsMax=Vector2.One};
+// Native With/Without changes actual immutable stamps; no mocked equality or numeric drift waiver.
+var localOrigin=new Vector3(56613.96f,949.29114f,-94063.164f);var localGoal=new Vector3(56616.496f,947.50757f,-93992.93f);
+var localZone=Meitou.Data.World.WorldLayout.ZoneOf(localOrigin.X,localOrigin.Z);
+var localMesh=EmptyZone(localZone.X,localZone.Y);var remoteMesh=EmptyZone(localZone.X+6,localZone.Y+6);
+var priorNative=Meitou.Simulation.Navigation.NavWorld.Empty.With(remoteMesh).With(localMesh);
+var distantRemoved=priorNative.Without(new Meitou.Data.World.ZoneCoordinate(remoteMesh.ZoneX,remoteMesh.ZoneZ));
+var neighborAdded=priorNative.With(EmptyZone(localZone.X+1,localZone.Y));
+var ownReplaced=priorNative.With(EmptyZone(localZone.X,localZone.Y));
+var localForward=new PathResult([localOrigin,localGoal]);var localReverse=new PathResult([localGoal,localOrigin]);
+var localPaths=new[]{localForward,localReverse};var localGoals=new[]{localOrigin,localGoal};
+Assert(priorNative.ZoneCount==2&&distantRemoved.ZoneCount==1&&priorNative.StampOf(localZone)>0&&priorNative.StampOf(localZone)==distantRemoved.StampOf(localZone)&&
+    DryCarryPlanner.SameNativeSingleZone(priorNative,distantRemoved,localOrigin,localGoals,localPaths),"Actual native remote zone removal preserves exact immutable local mesh/stamp even if slot closes.");
+Assert(!DryCarryPlanner.SameNativeSingleZone(priorNative,neighborAdded,localOrigin,localGoals,localPaths)&&
+    !DryCarryPlanner.SameNativeSingleZone(priorNative,ownReplaced,localOrigin,localGoals,localPaths)&&
+    !DryCarryPlanner.SameNativeSingleZone(priorNative,priorNative.Without(localZone),localOrigin,localGoals,localPaths)&&
+    !DryCarryPlanner.SameNativeSingleZone(priorNative,distantRemoved,localOrigin,localGoals,[localForward with{Exact=1},localReverse])&&
+    !DryCarryPlanner.SameNativeSingleZone(priorNative,distantRemoved,localOrigin,localGoals,[new PathResult([localOrigin,new(0,0,0),localGoal]),localReverse]),"Reject actual neighbor relink, local rebuild/unload, provisional or cross-zone route even on remote stamp change.");
+var currentMoved=localOrigin+new Vector3(.07f,-.02014f,1);var goalXZ=new Vector2(localGoal.X,localGoal.Z);
+Assert(Vector3.Distance(currentMoved,localOrigin)>1&&!DryCarryPlanner.RecertificationCutFresh(true,1,Vector3.Distance(currentMoved,localOrigin))&&
+    DryCarryPlanner.ExactNativeSuffix(currentMoved,localGoal,[localGoal],0,int.MaxValue,goalXZ,goalXZ,true,_=>true,(_,_)=>true),"Measured >1 native motion is not a new origin tolerance; actual full accepted suffix and exact native stamp can continue.");
+Assert(!DryCarryPlanner.ExactNativeSuffix(currentMoved,localGoal,[localGoal],0,1,goalXZ,goalXZ,true,_=>true,(_,_)=>true)&&
+    !DryCarryPlanner.ExactNativeSuffix(currentMoved,localGoal,[localGoal],0,int.MaxValue,goalXZ,goalXZ,false,_=>true,(_,_)=>true)&&
+    !DryCarryPlanner.ExactNativeSuffix(currentMoved,localGoal,[localGoal],0,int.MaxValue,goalXZ,goalXZ+Vector2.One,true,_=>true,(_,_)=>true)&&
+    !DryCarryPlanner.ExactNativeSuffix(currentMoved,localGoal,[localGoal],0,int.MaxValue,goalXZ,goalXZ,true,_=>true,(_,_)=>false)&&
+    !DryCarryPlanner.ExactNativeSuffix(currentMoved,localGoal,[localGoal],0,int.MaxValue,goalXZ,goalXZ,true,p=>p.Z!=localGoal.Z,(_,_)=>true),"Native suffix refuses provisional, no path, wrong goal, blocked collision/line or unsafe contact surface.");
 var meshA=new object();var meshB=new object();var meshC=new object();var meshD=new object();
 Assert(DryCarryPlanner.MayRecertifyGeneration(0,meshA,meshA,meshB,true)&&
     DryCarryPlanner.MayRecertifyGeneration(1,meshA,meshB,meshC,true)&&
@@ -525,7 +551,8 @@ if(DryQaCarryHost.WarehouseRouteCompiled)
     productExtensions.GoalTypes[DryQaCarryHost.WarehouseProductGoal]=new(claimOwner,"QA product goal");
     productExtensions.TaskOwners[DryQaCarryHost.WarehouseProductGoal]=claimOwner;
     productExtensions.TaskOwners[DryQaCarryHost.WarehouseProductWait]=claimOwner;
-    if(DryQaCarryHost.WarehouseCustodyCompiled)productExtensions.TaskOwners[DryQaCarryHost.WarehouseProductWalk]=claimOwner;
+    bool custodyCompiled=DryQaCarryHost.WarehouseCustodyCompiled;
+    if(custodyCompiled)productExtensions.TaskOwners[DryQaCarryHost.WarehouseProductWalk]=claimOwner;
     SimulationExtensions.Made(productProbe,new(claimOwner,"qa-product-goal-lifetime-test",SystemAnchor.End,_=>productProbe));
     var productAi=new AiSystem(PopulationData.Create(database,[])){Extensions=productExtensions};
     using var productWorld=new World(new WorldSettings(),flat,[new MovementSystem(paths),productAi,productProbe]);
@@ -540,7 +567,6 @@ if(DryQaCarryHost.WarehouseRouteCompiled)
     Assert(productProbe.Starts==1&&ModGoals.Holds(productWorld,porterId.Slot,DryQaCarryHost.WarehouseProductGoal)&&
         productNpc.Running is {Row:DryQaCarryHost.WarehouseProductWait,Source:TaskSource.Goal,Task:CharacterTask.Idle}&&productWorld.Machines.Version==0&&productWorld.Characters.Next[porterId.Slot].Position==productPos,
         "Native product goal Wait is a real owned hold and no movement/stock mutation");
-    bool custodyCompiled=DryQaCarryHost.WarehouseCustodyCompiled;
     if(custodyCompiled)
     {
         Assert(DryQaCarryHost.StartProductWalk(productWorld,porterId.Slot,productPos+new Vector3(40,0,0))==StartResult.Started&&

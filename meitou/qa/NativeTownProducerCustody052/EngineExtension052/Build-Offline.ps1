@@ -1,8 +1,9 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Dotnet,[switch]$WarehouseSibling,[switch]$WarehouseRouteSibling,[switch]$WarehouseCustodySibling)
+param([Parameter(Mandatory)][string]$Dotnet,[switch]$WarehouseSibling,[switch]$WarehouseRouteSibling,[switch]$WarehouseCustodySibling,[switch]$LocalStampSibling)
 $ErrorActionPreference='Stop'
 if($WarehouseRouteSibling -and !$WarehouseSibling){throw 'Route sibling requires exact warehouse sibling compile.'}
 if($WarehouseCustodySibling -and !$WarehouseRouteSibling){throw 'Custody sibling requires route sibling compile.'}
+if($LocalStampSibling -and !$WarehouseRouteSibling){throw 'Local stamp needs exact route sibling.'}
 $lab='D:\Kenshi-LEB-Test'
 $offline=Join-Path $lab 'FoodSaveRead052\MeitouClient-0.52.0'
 $sdk=Join-Path $lab 'client\0.52.0'
@@ -51,7 +52,7 @@ try {
     try {
         & $Dotnet build .\DryEngineAssembly.csproj -c Release "-p:SdkDir=$sdk" '-p:DryEnable=false' -m:1
         if($LASTEXITCODE){throw 'Default-compiled Simulation failed.'}
-        & $Dotnet run --project .\DryEngineTests -c Release "-p:SdkDir=$sdk" "-p:WarehouseEnable=$($WarehouseSibling.IsPresent.ToString().ToLowerInvariant())" "-p:WarehouseRouteEnable=$($WarehouseRouteSibling.IsPresent.ToString().ToLowerInvariant())" "-p:WarehouseCustodyEnable=$($WarehouseCustodySibling.IsPresent.ToString().ToLowerInvariant())"
+        & $Dotnet run --project .\DryEngineTests -c Release "-p:SdkDir=$sdk" "-p:WarehouseEnable=$($WarehouseSibling.IsPresent.ToString().ToLowerInvariant())" "-p:WarehouseRouteEnable=$($WarehouseRouteSibling.IsPresent.ToString().ToLowerInvariant())" "-p:WarehouseCustodyEnable=$($WarehouseCustodySibling.IsPresent.ToString().ToLowerInvariant())" "-p:LocalStampEnable=$($LocalStampSibling.IsPresent.ToString().ToLowerInvariant())"
         if($LASTEXITCODE){throw 'Opt-in native transfer tests failed.'}
     } finally {Pop-Location}
 } finally {

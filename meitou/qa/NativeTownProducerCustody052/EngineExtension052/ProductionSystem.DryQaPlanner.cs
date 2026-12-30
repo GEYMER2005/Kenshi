@@ -44,7 +44,7 @@ public sealed partial class ProductionSystem
         private NavWorld? _initialMesh;
         private NavWorld? _recertMesh;
         private long _recertAt;
-        private Vector3 _recertOrigin;
+        private Vector3 _recertOrigin,_certificateOrigin;
 
         internal CharacterId BoundActor => _worker;
         internal int WalkFrames => _movingFrames;
@@ -103,7 +103,7 @@ public sealed partial class ProductionSystem
                 if(!Finite(marker)||nav.FloorNear(marker.X,marker.Z,marker.Y,8) is not {} goal||
                    !ValidWorkApproach(position,marker,goal,DrySurface(w,goal),ProspectiveContact(w,slot,nativeAi,target,goal)))
                     return Stop("no-strict-native-marker-approach");
-                _origin=position;_approach=goal;_walkability=w.Walkability;_navigation=nav;_mesh=nav.World;_initialMesh=_mesh;_doors=nav.Doors.Version;_requested=w.Tick;
+                _origin=position;_certificateOrigin=position;_approach=goal;_walkability=w.Walkability;_navigation=nav;_mesh=nav.World;_initialMesh=_mesh;_doors=nav.Doors.Version;_requested=w.Tick;
                 _forward=new(w.Walkability,synchronous:false);_return=new(w.Walkability,synchronous:false);
                 float radius=CombatSteering.Radius(cold);
                 _forwardId=_forward.Submit(who,PathService.NpcOwner,position,goal,radius,WaterCost.Of(cold),cold.RoadPreference);
@@ -212,7 +212,22 @@ public sealed partial class ProductionSystem
             if(!_recertPending)
             {
                 var currentMesh=nav.World;
+                // A native immutable snapshot can change solely because a distant zone leaves.
+                // Preserve both exact positively certified routes only if their single local zone mesh
+                // and native stamp (which includes all four neighbours and border links) did not change.
+                _recertAt=w.Tick;_recertOrigin=position;
                 StaleTrace=MeshTrace("recertification-generation-admission",w,currentMesh,position);
+                if(LocalStampCompiled&&MayRecertifyGeneration(_recertCount,_initialMesh,_mesh,currentMesh,_forward is not null&&_return is not null)&&
+                   _mesh is {} oldMesh&&_forwardResult is {} forward&&_returnResult is {} reverse&&
+                   ExactDryRoute(forward,_certificateOrigin,_approach,p=>DrySurface(w,p))&&ExactDryRoute(reverse,_approach,_certificateOrigin,p=>DrySurface(w,p))&&
+                   SameNativeSingleZone(oldMesh,currentMesh,position,[_certificateOrigin,_approach], [forward,reverse])&&
+                   NativeHeldSuffix(w,slot,cold,position,_approach,p=>DrySurface(w,p)))
+                {
+                    _recertCount++;
+                    StaleTrace=MeshTrace("recertification-local-native-stamp-certified",w,currentMesh,position);
+                    _mesh=currentMesh;
+                    return new(_step,"carried-recertification-same-local-native-stamp-no-action");
+                }
                 if(!MayRecertifyGeneration(_recertCount,_initialMesh,_mesh,currentMesh,_forward is not null&&_return is not null))
                     return Stop("recertification-generation-refused");
                 _recertCount++;_recertPending=true;_recertMesh=currentMesh;_recertAt=w.Tick;_recertOrigin=position;
@@ -243,8 +258,45 @@ public sealed partial class ProductionSystem
             }
             // Only replace the mesh certificate after both paths and this tick's live custody/goal/surface pass.
             StaleTrace=MeshTrace("recertification-certified",w,nav.World,position);
-            _mesh=_recertMesh;_recertPending=false;
+            _mesh=_recertMesh;_certificateOrigin=_recertOrigin;_recertPending=false;
             return new(_step,"carried-recertification-two-native-paths-certified-no-action");
+        }
+#if MEITOU_DRY_LOCAL_STAMP_QA
+        internal const bool LocalStampCompiled=true;
+#else
+        internal const bool LocalStampCompiled=false;
+#endif
+        internal static bool SameNativeSingleZone(NavWorld oldMesh,NavWorld newMesh,Vector3 position,Vector3[] goals,PathResult[] paths)
+        {
+            if(!Finite(position)||ReferenceEquals(oldMesh,newMesh)||paths.Length<2||goals.Length<2)return false;
+            var zone=WorldLayout.ZoneOf(position.X,position.Z);
+            // zone rectangles are convex in XZ; all consecutive endpoint pairs remain inside the same zone.
+            bool Local(Vector3 p)=>Finite(p)&&WorldLayout.ZoneOf(p.X,p.Z)==zone;
+            long stamp=oldMesh.StampOf(zone);
+            return stamp>0&&newMesh.StampOf(zone)==stamp&&oldMesh.Find(zone) is {} mesh&&ReferenceEquals(newMesh.Find(zone),mesh)&&
+                goals.All(Local)&&paths.All(path=>path.Found&&!path.Unreachable&&!path.IsProvisional&&!path.IsDeadEnd&&path.Points.Count is >=2 and <=128&&path.Points.All(Local));
+        }
+        internal static bool ExactNativeSuffix(Vector3 position,Vector3 approach,Vector3[] path,int cursor,int exact,Vector2 recordedGoal,Vector2 rowGoal,bool hasPath,Func<Vector3,bool> safe,Func<Vector3,Vector3,bool> clear)
+        {
+            if(!hasPath||exact!=int.MaxValue||cursor<0||cursor>=path.Length||path.Length-cursor>128||!Finite(position)||!Finite(approach)||recordedGoal!=rowGoal||rowGoal!=new Vector2(approach.X,approach.Z)||Vector3.Distance(path[^1],approach)>2)return false;
+            var zone=WorldLayout.ZoneOf(position.X,position.Z);bool Local(Vector3 p)=>Finite(p)&&WorldLayout.ZoneOf(p.X,p.Z)==zone&&safe(p);
+            if(!Local(position)||!Local(approach))return false;
+            var prev=position;float length=0;
+            for(int i=cursor;i<path.Length;i++)
+            {
+                var point=path[i];if(!Local(point)||!clear(prev,point))return false;
+                float leg=Vector3.Distance(prev,point);length+=leg;if(!float.IsFinite(length)||length>600)return false;
+                for(int j=1;j<Math.Ceiling(leg/8);j++)if(!Local(Vector3.Lerp(prev,point,(float)(j*8/leg))))return false;
+                prev=point;
+            }
+            return length>=MathF.Max(0,Vector3.Distance(position,approach)-2);
+        }
+        internal static bool NativeHeldSuffix(World w,int slot,CharacterCold cold,Vector3 position,Vector3 approach,Func<Vector3,bool> safe)
+        {
+            var row=w.Characters.Next[slot];
+            // Native movement records the actual accepted full path, cursor and XZ goal; no fabricated path or reissue.
+            return ExactNativeSuffix(position,approach,cold.Path,row.PathCursor,cold.PathExact,cold.PathGoal,row.Goal,
+                (row.Flags&(ushort)MoveFlags.HasPath)!=0,safe,(a,b)=>w.Walkability.LineOfSight(a,b));
         }
         // Two replacements at most. A previously certified object cannot be admitted again.
         internal static bool MayRecertifyGeneration(int count,object? initial,object? certified,object? current,bool services)=>
