@@ -8,6 +8,7 @@
   <DefineConstants Condition="&apos;$(DryEnable)&apos; != &apos;false&apos; And &apos;$(WarehouseEnable)&apos; == &apos;true&apos; And &apos;$(WarehouseRouteEnable)&apos; == &apos;true&apos;">$(DefineConstants);MEITOU_DRY_WAREHOUSE_ROUTE_QA</DefineConstants>
   <DefineConstants Condition="&apos;$(DryEnable)&apos; != &apos;false&apos; And &apos;$(WarehouseEnable)&apos; == &apos;true&apos; And &apos;$(WarehouseRouteEnable)&apos; == &apos;true&apos; And &apos;$(WarehouseCustodyEnable)&apos; == &apos;true&apos;">$(DefineConstants);MEITOU_DRY_WAREHOUSE_CUSTODY_QA</DefineConstants>
   <DefineConstants Condition="&apos;$(DryEnable)&apos; != &apos;false&apos; And &apos;$(WarehouseEnable)&apos; == &apos;true&apos; And &apos;$(WarehouseRouteEnable)&apos; == &apos;true&apos; And &apos;$(LocalStampEnable)&apos; == &apos;true&apos;">$(DefineConstants);MEITOU_DRY_LOCAL_STAMP_QA</DefineConstants>
+  <DefineConstants Condition="&apos;$(DryEnable)&apos; != &apos;false&apos; And &apos;$(WarehouseEnable)&apos; == &apos;true&apos; And &apos;$(WarehouseRouteEnable)&apos; == &apos;true&apos; And &apos;$(PassivePorterEnable)&apos; == &apos;true&apos;">$(DefineConstants);MEITOU_DRY_PASSIVE_PORTER_QA</DefineConstants>
   <RestoreSources>$(MSBuildProjectDirectory)/offline-packages</RestoreSources>
   <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
   <EnableNETAnalyzers>false</EnableNETAnalyzers>

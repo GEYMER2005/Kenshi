@@ -83,31 +83,49 @@ internal sealed partial class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoa
         }
     }
 
-    internal static bool WarehouseRole(World w,CharacterId actor,CharacterCold c,bool porter)
+    internal static bool WarehouseRole(World w,CharacterId actor,CharacterCold c,bool porter)=>c.Jobs.Count==0&&WarehouseIdentityRole(w,actor,c,porter);
+    internal static bool WarehouseIdentityRole(World w,CharacterId actor,CharacterCold c,bool porter)
     {
         string name=porter?"18205505-LEBWarehousePorter052QA.mod":ProductionSystem.DryQaWorker;
         string teamId=porter?"18205506-LEBWarehousePorter052QA.mod":ProductionSystem.DryQaSquad;
         string package=porter?"18205507-LEBWarehousePorter052QA.mod":"18205512-LEBWarehousePorter052QA.mod";
         string home=porter?"44.11:18205508-LEBWarehousePorter052QA-INGAME":"44.11:18205513-LEBWarehousePorter052QA-INGAME";
-        return c.RecordId==name&&c.Jobs.Count==0&&w.Squads.Find(c.SquadId) is {} team&&team.TemplateId==teamId&&
+        return c.RecordId==name&&w.Squads.Find(c.SquadId) is {} team&&team.TemplateId==teamId&&
             team.Leader==actor&&team.Members.Count==1&&team.Members.Contains(actor)&&w.Squads.All.Sum(q=>q.Members.Count(m=>m==actor))==1&&
             team.Shop is null&&team.Ai?.Contract is null&&team.Ai?.Current?.Id==package&&team.HomeBuilding?.Key==home&&
             AiSystem.RoleOf(w,team,actor,c)==AiRole.Leader;
     }
+#if MEITOU_DRY_PASSIVE_PORTER_QA
+    internal const bool PassivePorterDutyCompiled=true;
+#else
+    internal const bool PassivePorterDutyCompiled=false;
+#endif
     // Only the explicit route sibling may treat an injured registered porter as a passive identity.
     // All identity, owner, roster, medical death and grid checks remain in AdmitWarehouse.
     // LiveProductCut retains the independent full operational/medical gates before any route claim.
     internal static bool WarehousePassivePorterEligible(bool registered,bool routeSibling,bool exactActor,bool incapacitated)=>
         !incapacitated||(registered&&routeSibling&&exactActor);
-    internal static bool WarehousePorterAdmitted(CharacterCold? pc,int owner,bool alive,bool nativeRole,bool registered,bool explicitIndependentRaw,bool exactBoundActor)=>
-        alive&&nativeRole&&pc is {IsPlayer:false,Age:>=.9f,SlaveOwner:<0,SlaveState:0,IsImprisoned:false,Medical:{Dead:false} medical}&&
-        pc.NpcClass.ToString()=="Civilian"&&pc.Faction==owner&&pc.OrderQueue.Count==0&&!pc.Guarding&&pc.Carrying.IsNone&&pc.CarriedBy.IsNone&&
-        WarehousePassivePorterEligible(registered,explicitIndependentRaw,exactBoundActor,medical.Incapacitated);
+    internal static bool WarehousePorterAdmitted(CharacterCold? pc,int owner,bool alive,bool nativeRole,bool registered,bool explicitIndependentRaw,bool exactBoundActor,bool passiveDuties=false)
+    {
+        if(!alive||!nativeRole||pc is not {IsPlayer:false,Age:>=.9f,SlaveOwner:<0,SlaveState:0,IsImprisoned:false,Medical:{Dead:false} medical}||
+           pc.NpcClass.ToString()!="Civilian"||pc.Faction!=owner)return false;
+        // Identity-only after actual virgin grid registration. Independent raw mining/processing gives this actor no work/cargo authority.
+        if(passiveDuties&&registered&&explicitIndependentRaw&&exactBoundActor)return true;
+        return pc.Jobs.Count==0&&pc.OrderQueue.Count==0&&!pc.Guarding&&pc.Carrying.IsNone&&pc.CarriedBy.IsNone&&
+            WarehousePassivePorterEligible(registered,explicitIndependentRaw,exactBoundActor,medical.Incapacitated);
+    }
+    internal static bool StrictProductPorterTask(CharacterCold? c)=>c is {Medical:{Dead:false,Incapacitated:false},InCombat:false,Fleeing:false,Jobs.Count:0}&&
+        c.OrderQueue.Count==0&&!c.Guarding&&!c.Operating&&c.HaulSite is null&&c.HaulFetch is null&&c.Carrying.IsNone&&c.CarriedBy.IsNone;
     private string? _warehouseScopeState;
+    private int _warehouseScopeNotes;
     private void WarehouseScopeTelemetry(World w,string reason)
     {
-        if(_warehouseScopeState==reason)return;
-        _warehouseScopeState=reason;
+        // Include only the independently reserved actor's bounded queue provenance in transition identity.
+        string signature=reason;
+        if(!_warehousePorter.IsNone&&w.Characters.TryResolveNext(_warehousePorter,out int porterSlot)&&w.Characters.Cold(porterSlot) is {} resident)
+            signature+=":"+resident.Jobs.Count+":"+resident.OrderQueue.Count+":"+string.Join(",",resident.OrderQueue.Take(4).Select(o=>o.Row+"/"+o.Owner.GetType().Name+"/"+o.Started));
+        if(_warehouseScopeState==signature)return;
+        _warehouseScopeState=signature;if(_warehouseScopeNotes>=64&&reason!="scope-refused")return;_warehouseScopeNotes++;
         try
         {
             var teams=w.Squads.All.Where(s=>(s.TemplateId=="18205506-LEBWarehousePorter052QA.mod"||s.TemplateId==ProductionSystem.DryQaSquad)).Take(4).ToArray();
@@ -116,7 +134,7 @@ internal sealed partial class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoa
                 if(!w.Characters.TryResolveNext(a,out int slot))return (object)new {actor=a.ToString(),resolved=false,alive=w.Characters.IsAlive(a)};
                 var c=w.Characters.Cold(slot);
                 if(c is null)return (object)new {actor=a.ToString(),resolved=true,cold=false};
-                return (object)new {actor=a.ToString(),resolved=true,alive=w.Characters.IsAlive(a),c.RecordId,c.Faction,c.IsPlayer,c.Age,c.SlaveOwner,c.SlaveState,c.IsImprisoned,dead=c.Medical?.Dead,incapacitated=c.Medical?.Incapacitated,c.InCombat,c.Fleeing,orders=c.OrderQueue.Count,c.Guarding,carrying=!c.Carrying.IsNone,carried=!c.CarriedBy.IsNone,role=WarehouseRole(w,a,c,t.TemplateId=="18205506-LEBWarehousePorter052QA.mod")};
+                return (object)new {actor=a.ToString(),resolved=true,alive=w.Characters.IsAlive(a),c.RecordId,c.Faction,c.IsPlayer,c.Age,c.SlaveOwner,c.SlaveState,c.IsImprisoned,dead=c.Medical?.Dead,incapacitated=c.Medical?.Incapacitated,c.InCombat,c.Fleeing,orders=c.OrderQueue.Count,orderRows=c.OrderQueue.Take(4).Select(o=>new{row=o.Row.ToString(),owner=o.Owner.GetType().FullName,o.Started,o.Interrupts,site=o.Site,target=o.Target.ToString()}).ToArray(),jobs=c.Jobs.Count,nativeDuty=c.Ai?.Duty?.Task.Type.ToString(),runningSource=c.Running?.Source.ToString(),runningRow=c.Running?.Row.ToString(),c.Guarding,carrying=!c.Carrying.IsNone,carried=!c.CarriedBy.IsNone,role=WarehouseIdentityRole(w,a,c,t.TemplateId=="18205506-LEBWarehousePorter052QA.mod"),strictProductTask=StrictProductPorterTask(c)};
             }).ToArray()}).ToArray();
             _log?.Invoke("WAREHOUSE_SCOPE052 STATE "+JsonSerializer.Serialize(new{w.Tick,reason,registered=_warehousePassed,expectedMiner=_warehouseMiner.ToString(),expectedPorter=_warehousePorter.ToString(),teams=rows}));
         }
@@ -142,14 +160,14 @@ internal sealed partial class DryQaCarryHost : ITickSystem,IChooserOwner,IModGoa
            w.Squads.All.Where(s=>s.Town==town.Index&&s.Faction==owner&&s.TemplateId=="18205506-LEBWarehousePorter052QA.mod").Take(2).ToArray() is not [var team]||
            team.Members.Take(2).ToArray() is not [var porter]||porter==cohort.Who||!w.Characters.TryResolveNext(porter,out int ps)||
            w.Characters.Cold(ps) is not {} pc||
-           !WarehousePorterAdmitted(pc,owner,w.Characters.IsAlive(porter),WarehouseRole(w,porter,pc,true),_warehousePassed,_warehouseIndependentRaw&&WarehouseRouteCompiled,porter==_warehousePorter)||
+           !WarehousePorterAdmitted(pc,owner,w.Characters.IsAlive(porter),WarehouseIdentityRole(w,porter,pc,true),_warehousePassed,_warehouseIndependentRaw&&WarehouseRouteCompiled,porter==_warehousePorter,PassivePorterDutyCompiled)||
            !WarehouseRole(w,cohort.Who,cohort.Cold,false))
         {
             WarehouseScopeTelemetry(w,"scope-refused");
             _warehouseAbsent=-1;_warehouseLast=-1;
             return _warehousePassed||w.Tick>1800?Refuse("exact-two-role-scope-unavailable"):false;
         }
-        WarehouseScopeTelemetry(w,pc.Medical?.Incapacitated==true?"passive-exact-porter-incapacitated":"exact-porter-not-incapacitated");
+        WarehouseScopeTelemetry(w,pc.Medical?.Incapacitated==true?"passive-exact-porter-incapacitated":!StrictProductPorterTask(pc)?"passive-exact-porter-temporary-native-duty":"exact-porter-available-by-basic-task-gates");
         var z=WorldLayout.ZoneOf(store.Position.X,store.Position.Z);
         if(w.ActiveZones?.Contains(z)!=true||w.LoadedZones?.Contains(z)!=true||w.RequestedZones?.Contains(z)!=true||w.Walkability.AwaitsMesh(store.Position.X,store.Position.Z))
         { _warehouseAbsent=-1;_warehouseLast=-1;return _warehousePassed||w.Tick>1800?Refuse("unloaded"):false; }

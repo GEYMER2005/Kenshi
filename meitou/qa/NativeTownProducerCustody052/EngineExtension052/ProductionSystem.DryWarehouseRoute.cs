@@ -74,7 +74,7 @@ internal sealed partial class DryQaCarryHost
            source.Output is not {} output||output.Count!=expectedStock||source.Site==store.Site||!store.Data.Accepts(output.Recipe.Item,FcsRecordType.Item)||
            _warehousePorter==_warehouseMiner||_warehousePorter.IsNone||!w.Characters.TryResolveNext(_warehousePorter,out int slot)||!w.Characters.IsAlive(_warehousePorter)||
            w.Characters.Cold(slot) is not {IsPlayer:false,Age:>=.9f,SlaveOwner:<0,SlaveState:0,IsImprisoned:false,InCombat:false,Fleeing:false,Medical:{Dead:false,Incapacitated:false},Inventory:{} bag} c||
-           c.Faction!=owner||c.NpcClass.ToString()!="Civilian"||c.Guarding||c.Operating||c.OrderQueue.Count!=0||c.HaulSite is not null||c.HaulFetch is not null||!c.Carrying.IsNone||!c.CarriedBy.IsNone||
+           c.Faction!=owner||c.NpcClass.ToString()!="Civilian"||!StrictProductPorterTask(c)||
            !WarehouseRole(w,_warehousePorter,c,true)||bag.Backpack is not null||grid.Backpack is not null||ReferenceEquals(bag,grid)||bag.All().Any(i=>i.Record==ProductionSystem.DryQaRaw)||!ExpectedProductBag(bag,output.Recipe.Item,held)||
            !LoadedPoint(w,sourceSite.Position)||!LoadedPoint(w,storeSite.Position))return false;
         cut=new(p,owner,sourceSite,storeSite,source,store,cohort.Who,_warehousePorter,slot,c,bag,grid,output.Recipe.Item);return true;

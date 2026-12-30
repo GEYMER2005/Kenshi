@@ -523,6 +523,26 @@ Assert(!DryQaCarryHost.WarehousePorterAdmitted(null,19,true,true,true,true,true)
     !DryQaCarryHost.WarehousePorterAdmitted(passivePorter,19,true,true,true,true,false),"Missing/dead-registry, wrong role, foreign owner or changed exact actor cannot use passive injury exception.");
 passiveMedic.Kill();
 Assert(passiveMedic.Dead&&!DryQaCarryHost.WarehousePorterAdmitted(passivePorter,19,true,true,true,true,true),"Actual native medically dead porter must refuse, even with live registry and exact prior identity.");
+// Exercise the actual native BodyOrders.Woke serial pass, not hand-authored player movement.
+using(var wakeWorld=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0)))
+{
+    var wakeCold=new CharacterCold{Medical=new Meitou.Simulation.Bodies.MedicalState([]),NpcClass=FundamentalType.Civilian,Faction=19,IsPlayer=false};
+    var wakeId=wakeWorld.Characters.Spawn(new CharacterHot{Alive=true,Task=(byte)CharacterTask.Idle,Position=new(100,0,100)},wakeCold,wakeWorld.Tick);
+    wakeWorld.Characters.Phase=TablePhase.Commit;
+    var bodyOrders=new Meitou.Simulation.Combat.BodyOrders();wakeCold.BodyEvents=Meitou.Simulation.Combat.BodyEvents.Woke;bodyOrders.NoteEvent();bodyOrders.Pass(wakeWorld);
+    Assert(wakeCold.OrderQueue is [{Row:TaskType.GetUp,Owner:Meitou.Simulation.Combat.BodyOrders,Interrupts:true}]&&wakeWorld.Machines.Version==0,"Actual native non-player wake serial pass posts body-owned GetUp order without stock mutation.");
+    Assert(DryQaCarryHost.WarehousePorterAdmitted(wakeCold,19,true,true,true,true,true,true)&&
+        !DryQaCarryHost.WarehousePorterAdmitted(wakeCold,19,true,true,false,true,true,true)&&
+        !DryQaCarryHost.WarehousePorterAdmitted(wakeCold,19,true,true,true,true,true,false)&&
+        !DryQaCarryHost.WarehousePorterAdmitted(wakeCold,19,true,true,true,true,false,true)&&
+        !DryQaCarryHost.StrictProductPorterTask(wakeCold),"Only exact registered passive identity tolerates real native wake queue; initial, old mode, wrong actor and actual product action refuse.");
+    Assert(!DryQaCarryHost.WarehousePorterAdmitted(wakeCold,20,true,true,true,true,true,true)&&
+        !DryQaCarryHost.WarehousePorterAdmitted(wakeCold,19,false,true,true,true,true,true)&&
+        !DryQaCarryHost.WarehousePorterAdmitted(wakeCold,19,true,false,true,true,true,true)&&
+        !DryQaCarryHost.WarehousePorterAdmitted(null,19,true,true,true,true,true,true),"Passive ordinary task cannot hide foreign, replaced, dead-registry or missing identity.");
+    wakeCold.Medical!.Kill();Assert(!DryQaCarryHost.WarehousePorterAdmitted(wakeCold,19,true,true,true,true,true,true),"Passive body queue cannot hide native death.");
+    wakeWorld.Characters.Phase=TablePhase.Outside;
+}
 Assert(DryQaCarryHost.ProductWalkSample(11,10,new(1,0,0),Vector3.Zero)&&
     !DryQaCarryHost.ProductWalkSample(12,10,new(1,0,0),Vector3.Zero)&&
     !DryQaCarryHost.ProductWalkSample(11,10,new(13,0,0),Vector3.Zero),"Product owned walk continuity refuses missing native frames or impossible jump.");
