@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors><DefineConstants>LEB_PRODUCER_PORTER_DISCOVERY</DefineConstants></PropertyGroup>
+ <ItemGroup><Compile Include="../NativeProducerPorterDiscovery052.cs" Link="NativeProducerPorterDiscovery052.cs" />
+  <Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll"/><Reference Include="Meitou.Data" HintPath="$(MeitouClientDirectory)/Meitou.Data.dll"/>
+  <Reference Include="Meitou.Simulation" HintPath="$(MeitouClientDirectory)/Meitou.Simulation.dll"/><Reference Include="MeitouClient" HintPath="$(MeitouClientDirectory)/MeitouClient.dll"/>
+  <Reference Include="CoreMathSharp" HintPath="$(MeitouClientDirectory)/CoreMathSharp.dll"/><Reference Include="0Harmony" HintPath="$(MeitouClientDirectory)/0Harmony.dll"/>
+ </ItemGroup>
+</Project>
