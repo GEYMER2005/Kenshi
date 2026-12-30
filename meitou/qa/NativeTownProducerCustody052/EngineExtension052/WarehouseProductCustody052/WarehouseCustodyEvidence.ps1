@@ -44,3 +44,10 @@ function Invoke-WarehouseCustodyLoop {
         $next=& $Ask 'step 1';if([long]$next.tick -ne $last+1){throw 'Lost exact native one-tick continuity after route evidence'};$last=[long]$next.tick
     }
 }
+
+# The driver calls this before any later native phase, while its same process is paused.
+function Read-WarehouseCustodyPrefix([string]$LogPath,[string]$Profile){
+    $save=Join-Path $Profile 'save';if((Test-Path -LiteralPath $save) -and @(Get-ChildItem -LiteralPath $save -Force).Count){throw 'Unexpected native save before phase continuation'}
+    $f=[IO.File]::Open($LogPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)
+    try{$size=$f.Length;if($size -lt 1 -or $size -gt 33554432){throw 'Native intermediate prefix length invalid'};$bytes=[byte[]]::new([int]$size);$read=0;while($read -lt $size){$n=$f.Read($bytes,$read,[int]($size-$read));if(!$n){throw 'Native intermediate prefix truncated'};$read+=$n};if($bytes[-1]-ne 10){throw 'Incomplete native intermediate prefix'};([Text.UTF8Encoding]::new($false,$true).GetString($bytes) -split '\r?\n')}finally{$f.Dispose()}
+}
