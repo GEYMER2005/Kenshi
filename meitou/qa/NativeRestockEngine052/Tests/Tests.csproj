@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>Meitou.Tests</AssemblyName><OutputType>Exe</OutputType><RestoreSources>$(MSBuildProjectDirectory)/../offline-packages</RestoreSources></PropertyGroup>
+ <ItemGroup><ProjectReference Include="../RestockEngine.csproj"/>
+ <Reference Include="Meitou.Core" HintPath="$(SdkDir)/Meitou.Core.dll"/><Reference Include="Meitou.Data" HintPath="$(SdkDir)/Meitou.Data.dll"/></ItemGroup>
+</Project>
