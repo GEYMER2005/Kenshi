@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+*.pkcs8
+*.der
+*.mod
+*.native-save/
+*.native-save-epoch2/
+*.external-authority/
+*.signed-head.json

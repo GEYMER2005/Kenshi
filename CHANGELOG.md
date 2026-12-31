@@ -101,3 +101,6 @@
 
 ## 2026-12-31 / NY QA 1.3
 - Bounded discovery identity census and indexed conflicts; 52 Windows tests (1000 seeded equivalence batches) and three clean builds. Strict second-lot marker diagnostic changed no guard; 121 engine canary checks. Live diagnostic in progress.
+
+## 2026-12-31 / NY QA 1.4
+- Ported detached native M01/M28 durable authority to stock Windows 0.52 SDK, including real concurrent OS claimants, cold continuation with seven actors and 120 cats over two genuine sales, crash/no-replay negatives. Two independent runs passed. Source and reproducible runner only; not mounted in original game or a complete release.
