@@ -1,0 +1,7 @@
+**/bin/
+**/obj/
+windows-run-*/
+*.mod
+*.save
+*.native-save/
+engine/TradeSystem.Patched.cs

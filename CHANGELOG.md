@@ -119,3 +119,6 @@
 
 ## 2026-12-31 / NY QA 1.9
 - Ported M21 narrow opt-in city budget priority canary to Windows. 98 exact enabled and 11 default-excluded native assertions, four clean builds. Hungry limited NPC paid real food rather than material, injured NPC retained medkit, no food/no purse preserved stock; rich resident actual Fed=0.5. Not general treasury or live release.
+
+## 2026-12-31 / NY QA 1.10
+- Ported two managed native shop no-magic-restock warm canary to Windows. 41 actual native checks plus 2 independent compile metadata checks: two distinct paid/source-bound stores preserve physical stock and cash across original due ticks; unmanaged controls/native genesis unchanged, foreign stale owner and cap controls. Detached singleton catalogue QA only, no live/cold multi-shop rollout.
