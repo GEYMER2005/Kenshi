@@ -104,3 +104,6 @@
 
 ## 2026-12-31 / NY QA 1.4
 - Ported detached native M01/M28 durable authority to stock Windows 0.52 SDK, including real concurrent OS claimants, cold continuation with seven actors and 120 cats over two genuine sales, crash/no-replay negatives. Two independent runs passed. Source and reproducible runner only; not mounted in original game or a complete release.
+
+## 2026-12-31 / NY QA 1.5
+- Ported M19 native city construction, repair, and cold continuation to stock Windows SDK. Two independent 42 warm + 7 cold assertions passed: actual miner, pickup, 330 frames of builder movement, exact one material; repair and cold continuation no duplicate material. Detached test only; no automatic finished-building producer yet.
