@@ -168,7 +168,7 @@ internal sealed class NativeProducerPorterDiscovery052(Action<string> log,IReadO
     {
         if(!ValidDeclarations([role])||extensions is null||db.Find(role.TaskRecord) is not {Type:FcsRecordType.AiTask} record)return null;
         var task=AiTask.From(record);var type=(TaskType)role.TaskCode;
-        if(task.Type!=type||task.Priority!=TaskPriority.NonUrgent||
+        if(!RoleSafety.RecordSafe(task,type,role.TaskRecord)||
            !extensions.GoalTypes.TryGetValue(type,out var claim)||claim.Owner!=role.OwnerMod||extensions.TaskOwners.GetValueOrDefault(type)!=role.OwnerMod)return null;
         // Explicit semantic declaration plus actual loader claim, still not proof of dispatch or transaction authority.
         return new(role.Purpose,type,role.TaskRecord,role.OwnerMod,true);
@@ -176,7 +176,8 @@ internal sealed class NativeProducerPorterDiscovery052(Action<string> log,IReadO
     internal static bool DeclaredRole(IEnumerable<AiGoal> active,IEnumerable<AiGoal> all,TaskType needed,int hour,AiGoal? current,string? exactRecord=null)
     {
         if(hour is <0 or >23||all.Any(g=>Security(g.Task.Type))||current is {} duty&&(Security(duty.Task.Type)||duty.Task.Priority is not(TaskPriority.NonUrgent or TaskPriority.Fluff)))return false;
-        return active.Count(g=>g.Task.Type==needed&&(exactRecord is null||g.Task.Id==exactRecord)&&g.Task.Priority==TaskPriority.NonUrgent&&float.IsFinite(g.Weight)&&g.Weight>0&&g.InWindow(hour))==1;
+        var exact=active.Where(g=>g.Task.Type==needed&&g.Task.Priority==TaskPriority.NonUrgent&&float.IsFinite(g.Weight)&&g.Weight>0&&g.InWindow(hour)).Take(2).ToArray();
+        return exact is [var one]&&(exactRecord is null||one.Task.Id==exactRecord);
     }
     sealed record Worker(CharacterId Id,int Slot,CharacterCold Cold,Squad Team,AiRole Role,IReadOnlyList<AiGoal> Goals,IReadOnlyList<AiGoal> All);
     static Worker? ResolveWorker(World w,PopulationData p,TownSite town,int owner,Squad team,CharacterId who)
@@ -209,16 +210,30 @@ internal sealed class NativeProducerPorterDiscovery052(Action<string> log,IReadO
            !AtWorkplace!(ai,w,in row,source.Site)||!Approach(w,ai,source.Site,row,row.Position,out contact)||Vector3.Distance(row.Position,contact)>4)return false;
         return true;
     }
+    // Custom logistics are opt-in only: evaluate the same effective native role list
+    // used by the chooser, not merely the authored package, and reject collisions
+    // with race/faction own lists even when they are outside the current hour.
+    static bool EffectivePorterRole(World w,Worker worker,RoleSpec spec,int hour,out IReadOnlyList<AiGoal> goals)
+    {
+        goals=worker.Goals;
+        if(spec.RegisteredModGoal)
+        {
+            if(spec.Record is not {} record||worker.Cold.Ai is not {} ai||worker.Team.Ai is not {Current:{}} board)return false;
+            goals=(board.RelaxWithLeader.Of(w,worker.Role)??board.Roles[(int)worker.Role]).ToArray();
+            if(!RoleSafety.Admitted(goals,ai.RaceGoals,spec.Task,record,hour))return false;
+        }
+        return DeclaredRole(goals,worker.All,spec.Task,hour,worker.Cold.Ai?.Duty,spec.Record);
+    }
     static bool PorterContact(World w,AiSystem ai,Endpoint source,Endpoint target,Worker worker,ItemInfo item,RoleSpec spec,int hour,out Vector3 from,out Vector3 to,out string actualRoleRecord)
     {
         from=to=default;actualRoleRecord="";var c=worker.Cold;var row=w.Characters.Next[worker.Slot];
-        if(!DeclaredRole(worker.Goals,worker.All,spec.Task,hour,c.Ai?.Duty,spec.Record)||c.Operating||worker.Team.AssignedWork is not null||c.Ai?.WorkActive==true||c.Race is not {} race||race.SpecialFood.Contains(item.Id)||
+        if(!EffectivePorterRole(w,worker,spec,hour,out var eligibleGoals)||c.Operating||worker.Team.AssignedWork is not null||c.Ai?.WorkActive==true||c.Race is not {} race||race.SpecialFood.Contains(item.Id)||
            c.Ai?.Duty is {} duty&&duty.Task.Type!=spec.Task&&duty.Task.Type is not(TaskType.StayInHome or TaskType.Idle or TaskType.StandStill)||
            row.Task!=(byte)CharacterTask.Idle||row.Velocity.LengthSquared()>1||c.Inventory is not {} bag||bag.Backpack is not null||
            bag.All().Any(i=>i.Record==item.Id)||!bag.FindCell("main",item.Width,item.Height,out _,out _)||
            !Approach(w,ai,source.Site,row,row.Position,out from)||!Approach(w,ai,target.Site,row,from,out to)||
            Vector3.Distance(row.Position,from)>280||Vector3.Distance(from,to) is <8 or >280)return false;
-        actualRoleRecord=worker.Goals.Single(g=>g.Task.Type==spec.Task&&(spec.Record is null||g.Task.Id==spec.Record)&&g.Task.Priority==TaskPriority.NonUrgent&&float.IsFinite(g.Weight)&&g.Weight>0&&g.InWindow(hour)).Task.Id;
+        actualRoleRecord=eligibleGoals.Single(g=>g.Task.Type==spec.Task&&(spec.Record is null||g.Task.Id==spec.Record)&&g.Task.Priority==TaskPriority.NonUrgent&&float.IsFinite(g.Weight)&&g.Weight>0&&g.InWindow(hour)).Task.Id;
         // Geometry only; actual independent full native paths and real goal/contact must be certified later.
         return true;
     }

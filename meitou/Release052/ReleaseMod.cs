@@ -22,6 +22,9 @@ public sealed class ReleaseMod : IMod
         NativeCivicProduction052.Register(ctx);
 #if LEB_PRODUCER_PORTER_DISCOVERY
         NativeProducerPorterDiscovery052.Register(ctx);
+#if LEB_PRODUCER_PORTER_VOLUNTARY
+        NativeVoluntaryPorter052.Register(ctx);
+#endif
 #endif
         Freight052.Register(ctx);
         new CityPricesMod().Initialize(ctx);

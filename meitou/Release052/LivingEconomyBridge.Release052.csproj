@@ -15,6 +15,7 @@
     <DefineConstants Condition="&apos;$(BridgeSlice)&apos; == &apos;Autonomy&apos; and &apos;$(CivicAuthoredContactQa)&apos; == &apos;true&apos;">$(DefineConstants);CIVIC_AUTHORED_CONTACT_QA</DefineConstants>
     <DefineConstants Condition="&apos;$(BridgeSlice)&apos; == &apos;Autonomy&apos; and &apos;$(WarehouseOrderReceiptAudit)&apos; == &apos;true&apos;">$(DefineConstants);LEB_ORDER_RECEIPT_AUDIT</DefineConstants>
     <DefineConstants Condition="&apos;$(BridgeSlice)&apos; == &apos;Autonomy&apos; and &apos;$(ProducerPorterDiscovery)&apos; == &apos;true&apos;">$(DefineConstants);LEB_PRODUCER_PORTER_DISCOVERY</DefineConstants>
+    <DefineConstants Condition="&apos;$(BridgeSlice)&apos; == &apos;Autonomy&apos; and &apos;$(ProducerPorterDiscovery)&apos; == &apos;true&apos; and &apos;$(VoluntaryPorterClaim)&apos; == &apos;true&apos;">$(DefineConstants);LEB_PRODUCER_PORTER_VOLUNTARY</DefineConstants>
     <ImplicitUsings Condition="'$(BridgeSlice)' == 'Autonomy'">enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
@@ -24,7 +25,8 @@
     <Compile Include="../LivingEconomyBridge/NativeHaulOrder.cs" Condition="'$(BridgeSlice)' == 'Haul' or '$(BridgeSlice)' == 'Warehouse' or '$(BridgeSlice)' == 'Autonomy'" />
     <Compile Include="WarehousePreview052.cs;../ConnectedOrder036/WarehouseCatalogPublisher.cs;../ConnectedOrder036/WarehouseOnlyQuote.cs;../ConnectedOrder036/ManagedBusinessStock.cs;../ConnectedOrder036/OfferCatalog.cs;../ConnectedOrder036/PlainGoodsIdentity.cs" Condition="'$(BridgeSlice)' == 'Warehouse' or '$(BridgeSlice)' == 'Autonomy'" />
     <Compile Include="NativeProductionAssignment.cs;NativeCivicProduction052.cs;NativeCivicAuthoredContact052.cs;CivicInputGate052.cs;Freight052.cs;Freight052Receipt.cs;../LivingEconomyBridge/InventoryTransfer.cs;../LivingEconomyBridge/StockPricing.cs;../CityPrices052/CityPricesMod.cs;../CityPrices052/CityFlow.cs" Condition="'$(BridgeSlice)' == 'Autonomy'" />
-    <Compile Include="NativeProducerPorterDiscovery052.cs" Condition="&apos;$(BridgeSlice)&apos; == &apos;Autonomy&apos; and &apos;$(ProducerPorterDiscovery)&apos; == &apos;true&apos;" />
+    <Compile Include="NativeVoluntaryPorter052.cs" Condition="&apos;$(BridgeSlice)&apos; == &apos;Autonomy&apos; and &apos;$(ProducerPorterDiscovery)&apos; == &apos;true&apos; and &apos;$(VoluntaryPorterClaim)&apos; == &apos;true&apos;" />
+    <Compile Include="NativeProducerPorterDiscovery052.cs;NativeVoluntaryRoleSafety052.cs" Condition="&apos;$(BridgeSlice)&apos; == &apos;Autonomy&apos; and &apos;$(ProducerPorterDiscovery)&apos; == &apos;true&apos;" />
     <Compile Include="WarehouseNativeModal052.cs;WarehouseOrderReceiptAudit052.cs;../ConnectedOrder036/WarehouseConsentBridge.cs;../ConnectedOrder036/PreparedNativeQuoteBinding.cs;../ConnectedOrder036/BusinessCustodyEnvelope.cs;../ConnectedOrder036/CarriedCheckoutEnvelope.cs;../ConnectedOrder036/ExactBusinessConsent.cs;../ConnectedOrder036/PreparedNativeCarriedSettlement.cs;../ConnectedOrder036/NativeDeliverySettlement.cs;../ConnectedOrder036/ExactCargoTransfer.cs;../ConnectedOrder036/NativeCustodyScan.cs" Condition="&apos;$(BridgeSlice)&apos; == &apos;Autonomy&apos; and &apos;$(WarehouseOrderReceiptAudit)&apos; == &apos;true&apos;" />
     <Reference Include="0Harmony" HintPath="$(MeitouClientDirectory)/0Harmony.dll" Private="false"/>
     <Reference Include="Meitou.Core" HintPath="$(MeitouClientDirectory)/Meitou.Core.dll" Private="false"/>
@@ -33,6 +35,7 @@
     <Reference Include="MeitouClient" HintPath="$(MeitouClientDirectory)/MeitouClient.dll" Private="false"/>
   </ItemGroup>
   <Target Name="VerifyReleaseInput" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="&apos;$(VoluntaryPorterClaim)&apos; == &apos;true&apos; and (&apos;$(ProducerPorterDiscovery)&apos; != &apos;true&apos; or &apos;$(BridgeSlice)&apos; != &apos;Autonomy&apos;)" Text="Voluntary porter claim requires explicit Autonomy discovery compilation." />
     <Error Condition="&apos;$(ProducerPorterDiscovery)&apos; == &apos;true&apos; and &apos;$(BridgeSlice)&apos; != &apos;Autonomy&apos;" Text="Producer/porter discovery requires explicit Autonomy slice." />
     <Error Condition="&apos;$(WarehouseOrderReceiptAudit)&apos; == &apos;true&apos; and &apos;$(BridgeSlice)&apos; != &apos;Autonomy&apos;" Text="Order receipt audit requires explicit Autonomy slice." />
     <Error Condition="!Exists('$(MeitouClientDirectory)/MeitouClient.dll')" Text="Supply the Meitou 0.52.0 client directory." />

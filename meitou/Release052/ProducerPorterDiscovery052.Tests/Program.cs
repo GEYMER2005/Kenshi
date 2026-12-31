@@ -1,4 +1,8 @@
 using System.Numerics;
+using System.Reflection;
+using Meitou.Simulation.Factions;
+using Meitou.Simulation.Movement;
+using LivingEconomyBridge.Meitou;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Meitou.Content;
@@ -71,13 +75,15 @@ var storageBuilding=Clone(warehouse.Id,18206106,"Test product warehouse");
 storageBuilding.References["limit inventory"]=[new(Sid(18206101),0,0,0)];
 var storageTask=Clone("5261-gamedata.base",18206107,"Declared test porter storage");storageTask.Ints["enum"]=(int)TaskType.OperateStorage;
 var inputTask=Clone("5261-gamedata.base",18206108,"Declared test porter fill");inputTask.Ints["enum"]=(int)TaskType.FillMachine;
-const int CustomTaskCode=38011;var customTask=Clone("5261-gamedata.base",18206110,"Explicit custom declared product porter");customTask.Ints["enum"]=CustomTaskCode;
+const int CustomTaskCode=38011;var customTask=Clone("5261-gamedata.base",18206110,"Explicit custom declared product porter");customTask.Ints["enum"]=CustomTaskCode;customTask.Ints["classification"]=(int)TaskPriority.NonUrgent;customTask.Ints["targeting"]=(int)TaskTargetType.Specific;customTask.Ints["ending"]=(int)TaskEndEvent.Nothing;
+var unsafeEnding=Clone("5261-gamedata.base",18206111,"Unsafe custom ending");unsafeEnding.Ints["enum"]=CustomTaskCode;unsafeEnding.Ints["classification"]=(int)TaskPriority.NonUrgent;unsafeEnding.Ints["targeting"]=(int)TaskTargetType.Specific;unsafeEnding.Ints["ending"]=(int)TaskEndEvent.RemoveWholeSquads;
+var unsafeTarget=Clone("5261-gamedata.base",18206112,"Unsafe implicit target");unsafeTarget.Ints["enum"]=CustomTaskCode;unsafeTarget.Ints["classification"]=(int)TaskPriority.NonUrgent;unsafeTarget.Ints["targeting"]=(int)TaskTargetType.HomeGate;unsafeTarget.Ints["ending"]=(int)TaskEndEvent.Nothing;
 var rolePackage=Clone("42198-rebirth.mod",18206109,"Declared test logistics package");rolePackage.References.Clear();
 rolePackage.References["Leader AI Goals"]=[new(Sid(18206107),0,24,100),new(Sid(18206108),0,24,100),new(Sid(18206110),0,24,100)];
-var privateFile=new FcsFile{FileType=(FcsFileType)16,Version=1,Author="LEB QA",Description="Detached catalogue test, no placements or stock",NextId=18206111};
-privateFile.Records.AddRange([newOre,newProduct,producerBuilding,producerFunction,consumerBuilding,consumerFunction,storageBuilding,storageTask,inputTask,rolePackage,customTask]);
+var privateFile=new FcsFile{FileType=(FcsFileType)16,Version=1,Author="LEB QA",Description="Detached catalogue test, no placements or stock",NextId=18206113};
+privateFile.Records.AddRange([newOre,newProduct,producerBuilding,producerFunction,consumerBuilding,consumerFunction,storageBuilding,storageTask,inputTask,rolePackage,customTask,unsafeEnding,unsafeTarget]);
 string modFile=Path.Combine(output,Mod+".mod");FcsWriter.WriteFile(privateFile,modFile);
-Assert(FcsReader.ReadFile(modFile).Records.Count==11,"Native FCS writer/readback");
+Assert(FcsReader.ReadFile(modFile).Records.Count==13,"Native FCS writer/readback");
 var customOrder=LoadOrder.BaseGame(install);customOrder.Entries.Add(new LoadOrderEntry(Path.GetFileName(modFile),modFile));var custom=GameDatabase.Load(customOrder);
 var customPop=PopulationData.Create(custom,[]);
 var customProducer=MachineData.From(custom,custom.Find(Sid(18206102))!)!;var customConsumer=MachineData.From(custom,custom.Find(Sid(18206104))!)!;var customStore=MachineData.From(custom,custom.Find(Sid(18206106))!)!;
@@ -95,6 +101,8 @@ var declaration=new RoleDeclaration(Purpose.ResourceWarehouse,CustomTaskCode,Sid
 Assert(ResolveCustomRole(custom,extensions,declaration) is null,"No authored mod declaration without actual loader claim");
 extensions.GoalTypes[(TaskType)CustomTaskCode]=new("qa-custom-owner","QA declared custom goal");extensions.TaskOwners[(TaskType)CustomTaskCode]="qa-custom-owner";
 var customSpec=ResolveCustomRole(custom,extensions,declaration);
+Assert(ResolveCustomRole(custom,extensions,declaration with{TaskRecord=Sid(18206111)}) is null,"Native registered custom task with unsafe ending denied by real resolver");
+Assert(ResolveCustomRole(custom,extensions,declaration with{TaskRecord=Sid(18206112)}) is null,"Native registered custom task with implicit target denied by real resolver");
 Assert(customSpec is {RegisteredModGoal:true}&&DeclaredRole(declared,declared,customSpec.Task,12,null,customSpec.Record),"Actual custom FCS role and exact native loader claim resolve purpose declaration");
 Assert(ResolveCustomRole(custom,extensions,declaration with{OwnerMod="foreign"}) is null&&ResolveCustomRole(custom,extensions,declaration with{TaskRecord=Sid(18206108)}) is null&&
     !ValidDeclarations([declaration,declaration with{Purpose=Purpose.ConsumerInput}]),"Foreign claim, mismatched record and ambiguous declaration refused");
@@ -111,6 +119,7 @@ Assert(!DeclaredRole([work],[work,Goal(TaskType.PatrolTown)],TaskType.AutoLabour
        !DeclaredRole([Goal(TaskType.OperateStorage,TaskPriority.NonUrgent,8,9)],[porter],RoleTask(Purpose.ResourceWarehouse),12,null)&&
        !DeclaredRole([porter,porter],[porter],RoleTask(Purpose.ResourceWarehouse),12,null)&&
        !DeclaredRole([Goal(TaskType.StayInHome)],[Goal(TaskType.StayInHome)],RoleTask(Purpose.ResourceWarehouse),12,null),"Reject security, urgent, closed hours, duplicate role and idle civilian-only takeover");
+Assert(!DeclaredRole([declared.Single(g=>(int)g.Task.Type==CustomTaskCode),Goal((TaskType)CustomTaskCode)],declared,(TaskType)CustomTaskCode,12,null,declaration.TaskRecord),"Competing active record for same custom task code refused");
 Console.WriteLine($"Stock chooser actual mappings: native FillMachine={TaskBehaviours.Of(TaskType.FillMachine)}, OperateStorage={TaskBehaviours.Of(TaskType.OperateStorage)} (declarations are not dispatch).");
 var candidate=new Candidate("town","owner","source","target",customSku,"1.0","2.0",Purpose.ConsumerInput,customProducer.Id,customConsumer.Id,"Leader","Leader",(int)TaskType.FillMachine,TaskType.FillMachine.ToString(),"synthetic-native-fill-record",null,TaskBehaviours.Of(TaskType.FillMachine)!=AiBehaviour.None,false,1,1,3,0,Vector3.Zero,Vector3.One,Vector3.UnitX,Vector3.UnitZ);
 Assert(SelectUnique([candidate],out var amb).Length==1&&amb==0,"Unique detached candidate");
@@ -138,4 +147,81 @@ Assert(GoodsMatch(goods,nativeStore.Site,depot.Key,depot.BuildingId,owner,depot.
 Assert(!GoodsMatch(goods,nativeStore.Site,depot.Key,depot.BuildingId,owner+1,depot.Position)&&
        !GoodsMatch(goods,nativeStore.Site,"other",depot.BuildingId,owner,depot.Position)&&
        !GoodsMatch(null,nativeStore.Site,depot.Key,depot.BuildingId,owner,depot.Position)&&nativeStore.Storage!.Items.Count==0&&scratch.Tick==0,"Foreign/alias/unowned rejected and scratch grid stays empty");
-Console.WriteLine($"PASS {checks} native SDK/catalog/role/identity checks; actual native source decoding only, no game launch or production/haul claim.");
+
+var claimRow=candidate with{PorterTaskCode=CustomTaskCode,PorterNativeTask=((TaskType)CustomTaskCode).ToString(),PorterRoleRecord=declaration.TaskRecord,PorterClaimOwner=declaration.OwnerMod,RegisteredModGoal=true,StockChooserImplemented=false};
+Assert(NativeVoluntaryPorter052.RunName("VoluntaryPorter052-Run-20261230-032500000")&&!NativeVoluntaryPorter052.RunName("VoluntaryPorter052-Run-20261230-032500000-active")&&!NativeVoluntaryPorter052.RunName("ordinary"),"Exact separate QA run namespace");
+var claimActor=new CharacterId(2,0);
+var offer=new NativeVoluntaryPorter052.Offer(claimRow,claimActor,9,17,3,"exact-package",AiRole.Leader,100);
+Assert(NativeVoluntaryPorter052.OwnedRoles(declaration.OwnerMod,[declaration])&&!NativeVoluntaryPorter052.OwnedRoles("foreign",[declaration])&&!NativeVoluntaryPorter052.OwnedRoles(declaration.OwnerMod,[]),"Own explicit role only");
+Assert(NativeVoluntaryPorter052.Matches(offer,claimActor,9,17,3,"exact-package",AiRole.Leader,(TaskType)CustomTaskCode,115,true),"Exact authored candidate immutable offer");
+Assert(!NativeVoluntaryPorter052.Matches(offer,new CharacterId(2,1),9,17,3,"exact-package",AiRole.Leader,(TaskType)CustomTaskCode,115,true)&&
+       !NativeVoluntaryPorter052.Matches(offer,claimActor,9,17,3,"other-package",AiRole.Leader,(TaskType)CustomTaskCode,115,true)&&
+       !NativeVoluntaryPorter052.Matches(offer,claimActor,9,17,3,"exact-package",AiRole.Leader,(TaskType)CustomTaskCode,131,true)&&
+       !NativeVoluntaryPorter052.Matches(offer,claimActor,9,17,3,"exact-package",AiRole.Leader,(TaskType)CustomTaskCode,115,false),"Stale, recycled, wrong package and unsafe body offers refused");
+var strictHost=new NativeVoluntaryPorter052(_=>{},[declaration]);
+using(var emptyWorld=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0)))
+{
+    strictHost.Ready(emptyWorld,false);strictHost.SlowWorld(emptyWorld);
+    var emptySquad=new Squad{Id=17,TemplateId="unbound-test"};
+    Assert(!strictHost.Start(emptyWorld,new ModGoalStart(2,claimActor,emptySquad,(TaskType)CustomTaskCode,default))&&
+        emptyWorld.Machines.Version==0&&emptyWorld.Characters.HighWater==0,"Actual host Start refuses unbound world/no candidate without mutation");
+}
+// Stock native chooser lifecycle canary: no act-out at all, actual native Held record and Done.
+// This is deliberately separate from the strict production host whose live resolver must not accept synthetic stock.
+var nativeProbe=new IdleClaimProbe((TaskType)CustomTaskCode);
+var nativeFactory=new SystemFactory(declaration.OwnerMod,"qa-idle-claim-canary",SystemAnchor.End,_=>nativeProbe);
+typeof(SimulationExtensions).GetMethod("Made",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,[nativeProbe,nativeFactory]);
+var chooserAi=new AiSystem(customPop){Extensions=extensions};
+using(var chooserWorld=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0),[chooserAi,nativeProbe]))
+{
+    var squad=new Squad{Id=21,TemplateId="offline-chooser-canary"};
+    var selected=declared.Single(g=>(int)g.Task.Type==CustomTaskCode);
+    var mind=new AiMind{Squad=squad,Goal=selected,Behaviour=AiBehaviour.Duty};
+    var cold=new CharacterCold{Ai=mind,IsPlayer=false};
+    var who=chooserWorld.Characters.Spawn(new CharacterHot{Alive=true,Task=(byte)CharacterTask.Idle,Position=new(100,0,100)},cold,chooserWorld.Tick);
+    var duties=typeof(AiSystem).GetProperty("Duties",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public)!.GetValue(chooserAi)!;
+    var type=duties.GetType();var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+    typeof(CharacterTable).GetProperty("Phase",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public)!.SetValue(chooserWorld.Characters,TablePhase.Commit);
+    Assert(!ModGoals.Holds(chooserWorld,who.Slot,(TaskType)CustomTaskCode)&&nativeProbe.Starts==0,"Native chooser does not hold unstarted goal");
+    type.GetMethod("PrepareStartMailbox",flags)!.Invoke(duties,[1]);
+    type.GetMethod("Ask",flags)!.Invoke(duties,[mind,who.Slot,-1]);
+    type.GetMethod("Step",flags)!.Invoke(duties,[chooserWorld,1]);
+    Assert(nativeProbe.Starts==1&&ModGoals.Holds(chooserWorld,who.Slot,(TaskType)CustomTaskCode)&&cold.Running is null&&chooserWorld.Characters.Next[who.Slot].Position==new Vector3(100,0,100),"Stock SDK selected goal serial callback creates actual held record without act-out");
+    ModGoals.Done(chooserWorld,who.Slot,(TaskType)CustomTaskCode);
+    Assert(!ModGoals.Holds(chooserWorld,who.Slot,(TaskType)CustomTaskCode)&&cold.Running is null&&chooserWorld.Machines.Version==0&&cold.OrderQueue.Count==0&&cold.Jobs.Count==0,"Stock SDK releases actual held record without inventory, order, task or job mutation");
+    typeof(CharacterTable).GetProperty("Phase",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public)!.SetValue(chooserWorld.Characters,TablePhase.Outside);
+}
+
+var strictFactory=new SystemFactory(declaration.OwnerMod,"qa-real-voluntary-refusal",SystemAnchor.End,_=>strictHost);
+typeof(SimulationExtensions).GetMethod("Made",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,[strictHost,strictFactory]);
+var strictAi=new AiSystem(customPop){Extensions=extensions};
+using(var w=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0),[strictAi,strictHost]))
+{
+    strictHost.Ready(w,false);
+    strictHost.SlowWorld(w);
+    // Native selected callback delivered through actual native mailbox but no real stock,
+    // owner/placement proof or authored actor roster: real strict host must not hold.
+    var squad=new Squad{Id=22,TemplateId="offline-real-refusal"};
+    var mind=new AiMind{Squad=squad,Goal=declared.Single(g=>(int)g.Task.Type==CustomTaskCode),Behaviour=AiBehaviour.Duty};
+    var cold=new CharacterCold{Ai=mind,IsPlayer=false};
+    var who=w.Characters.Spawn(new CharacterHot{Alive=true,Task=(byte)CharacterTask.Idle,Position=new(100,0,100)},cold,w.Tick);
+    var duties=typeof(AiSystem).GetProperty("Duties",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public)!.GetValue(strictAi)!;
+    var flags=BindingFlags.Instance|BindingFlags.NonPublic;var type=duties.GetType();
+    var phase=typeof(CharacterTable).GetProperty("Phase",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public)!;
+    phase.SetValue(w.Characters,TablePhase.Commit);
+    type.GetMethod("PrepareStartMailbox",flags)!.Invoke(duties,[1]);
+    type.GetMethod("Ask",flags)!.Invoke(duties,[mind,who.Slot,-1]);
+    type.GetMethod("Step",flags)!.Invoke(duties,[w,1]);
+    Assert(!ModGoals.Holds(w,who.Slot,(TaskType)CustomTaskCode)&&mind.Duty is null&&cold.Running is null&&w.Machines.Version==0&&cold.OrderQueue.Count==0&&cold.Jobs.Count==0,"Actual strict host receives native selected callback but no live candidate, refuses held duty and all mutations");
+    phase.SetValue(w.Characters,TablePhase.Outside);
+}
+Console.WriteLine($"PASS {checks} native SDK/catalog/role/identity/chooser checks; no game launch or production/haul claim.");
+
+sealed class IdleClaimProbe(TaskType type):ITickSystem,IChooserOwner,IModGoal
+{
+    internal int Starts;
+    public void Register(ChooserRegistry chooser)=>chooser.Goal(type,this);
+    public float Desire(in ModGoalAsk ask)=>0;
+    public bool Start(World w,in ModGoalStart ask){Starts++;return ask.Type==type;}
+    public void End(World w,int slot,CharacterId id,TaskType t,ModGoalEnd why){}
+}

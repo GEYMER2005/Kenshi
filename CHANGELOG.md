@@ -95,3 +95,6 @@
 
 ## 2026-12-31 / NY QA 1.1
 - Recovered source checkpoint; rebuilt and ran 16 role admission checks and five chooser lifecycle arms on Windows Meitou 0.52. Last real two-lot run remains blocked on native marker approach; no release claim.
+
+## 2026-12-31 / NY QA 1.2
+- Integrated opt-in voluntary native porter role claim and canonical exact role gate. Windows: 49 catalogue/identity/chooser checks, 16 guard checks and 5 chooser arms; 3 PE compile gates. No live release.

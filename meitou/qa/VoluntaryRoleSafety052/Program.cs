@@ -44,4 +44,4 @@ Check(ownFaction.Count==1&&!Admitted(role,ownFaction,type,Id(1),12),"native own 
 Check(!Admitted([],ownFaction,type,Id(1),12)&&!Admitted([],[],type,Id(1),12),"own-list and idle alone do not enrol");
 Check(!Admitted([role[0] with{Start=0,End=6}],[],type,Id(1),12)&&!Admitted([role[0] with{Weight=float.NaN}],[],type,Id(1),12),"closed hours and nonfinite weight denied");
 Check(Selected(role[0],type,Id(1),TaskTargetType.Specific,12)&&!Selected(role[0] with{Task=e},type,Id(1),TaskTargetType.Specific,12)&&!Selected(role[0],type,Id(1),TaskTargetType.HomeGate,12)&&!Selected(duplicated[1],type,Id(1),TaskTargetType.Specific,12),"exact selected record, targeting and ending rechecked at native Start boundary");
-Console.WriteLine($"PASS {checks} stock Linux 0.52 ABI/FCS admission checks; no game/world/stock/chooser act-out.");
+Console.WriteLine($"PASS {checks} stock Meitou 0.52 ABI/FCS admission checks; no game/world/stock/chooser act-out.");
