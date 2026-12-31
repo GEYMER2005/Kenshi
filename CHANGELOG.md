@@ -116,3 +116,6 @@
 
 ## 2026-12-31 / NY QA 1.8
 - V2 per-predecessor durable authority now permits new valid successors without releasing unresolved current holds; two actual native sale/cold cases preserved and three separate administrative signed successor CAS transitions (6 real OS contenders). Pointer rollback, old token, wrong signer, crash and corruption refused. Source QA only, no third native sale or live release claimed.
+
+## 2026-12-31 / NY QA 1.9
+- Ported M21 narrow opt-in city budget priority canary to Windows. 98 exact enabled and 11 default-excluded native assertions, four clean builds. Hungry limited NPC paid real food rather than material, injured NPC retained medkit, no food/no purse preserved stock; rich resident actual Fed=0.5. Not general treasury or live release.
