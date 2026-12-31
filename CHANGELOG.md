@@ -125,3 +125,6 @@
 
 ## 2026-12-31 / NY QA 1.11
 - Ported M19 exact runtime workplace seam to Windows stock SDK source. 61 enabled plus 49 disabled assertions with same FCS, four clean builds. Native NPC chooses and walks to completed/repaired runtime factory and produces first real physical output only with exact opt-in owner/site authority. Foreign and wrong-town denied. No live release or cold workplace acceptance.
+
+## 2026-12-31 / NY QA 1.12
+- Static common source preflight: runtime factory, managed restock and city budget three distinct flags, 9 exact disjoint native source files, 18 single-match anchors under the same isolated source corpus. Combined compilation/live chain remains next, not acceptance.
