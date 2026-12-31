@@ -100,9 +100,16 @@ public sealed partial class ProductionSystem
                     return Stop("no-strict-outdoor-contact-candidates");
                 // The native work marker, not the obstructed building center, defines the approach.
                 var marker=nativeAi.WorkMarker(w,target,position);
-                if(!Finite(marker)||nav.FloorNear(marker.X,marker.Z,marker.Y,8) is not {} goal||
-                   !ValidWorkApproach(position,marker,goal,DrySurface(w,goal),ProspectiveContact(w,slot,nativeAi,target,goal)))
+                Vector3? floor=Finite(marker)?nav.FloorNear(marker.X,marker.Z,marker.Y,8):null;
+                bool surface=floor is {} f&&DrySurface(w,f),contact=floor is {} c&&ProspectiveContact(w,slot,nativeAi,target,c);
+                if(floor is not {} goal||!ValidWorkApproach(position,marker,goal,surface,contact))
+                {
+                    var snap=Range(marker,floor);var travel=Range(position,floor);
+                    StaleTrace=new{kind="strict-native-marker-reject",targetBaseline,twoProof,origin=Point(position),nativeMarker=Point(marker),
+                        markerFloor=Point(floor),markerFinite=Finite(marker),floorFound=floor.HasValue,floorSurface=surface,prospectiveContact=contact,
+                        snap,travel,spacing=travel is >=100 and <=280,notCenter=marker!=target.Position};
                     return Stop("no-strict-native-marker-approach");
+                }
                 _origin=position;_certificateOrigin=position;_approach=goal;_walkability=w.Walkability;_navigation=nav;_mesh=nav.World;_initialMesh=_mesh;_doors=nav.Doors.Version;_requested=w.Tick;
                 _forward=new(w.Walkability,synchronous:false);_return=new(w.Walkability,synchronous:false);
                 float radius=CombatSteering.Radius(cold);

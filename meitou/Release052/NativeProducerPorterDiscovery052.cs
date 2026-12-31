@@ -36,7 +36,7 @@ internal sealed class NativeProducerPorterDiscovery052(Action<string> log,IReadO
     internal sealed record RoleSpec(Purpose Purpose,TaskType Task,string? Record,string? Owner,bool RegisteredModGoal);
     sealed record Config(bool Enabled,bool ReadOnly,RoleDeclaration[]? Roles=null);
     private World? _world;private long _next;private string? _last;
-    const int MaxTowns=32,MaxSites=512,MaxActors=256,MaxRows=128;
+    const int MaxTowns=32,MaxSites=512,MaxActors=256,MaxRows=128,MaxGlobalMembershipVisits=262144;
     internal static void Register(ModContext context)
     {
         string path=Path.Combine(context.Folder,"producer-porter-discovery-052.json");
@@ -180,12 +180,29 @@ internal sealed class NativeProducerPorterDiscovery052(Action<string> log,IReadO
         return exact is [var one]&&(exactRecord is null||one.Task.Id==exactRecord);
     }
     sealed record Worker(CharacterId Id,int Slot,CharacterCold Cold,Squad Team,AiRole Role,IReadOnlyList<AiGoal> Goals,IReadOnlyList<AiGoal> All);
-    static Worker? ResolveWorker(World w,PopulationData p,TownSite town,int owner,Squad team,CharacterId who)
+    // One exact global census per serial observation; retain only locally relevant
+    // identities. Saturate duplicate counts at two: the only admission is exactly one.
+    // A truncated census is never accepted as uniqueness evidence.
+    internal static Dictionary<CharacterId,int>? CountMembership(IEnumerable<CharacterId> all,IReadOnlySet<CharacterId> needed,int maxVisits,out int visited)
+    {
+        visited=0;
+        if(maxVisits<0)return null;
+        var counts=new Dictionary<CharacterId,int>();
+        if(needed.Count==0)return counts;
+        foreach(var id in all)
+        {
+            if(visited==maxVisits)return null;
+            visited++;
+            if(needed.Contains(id))counts[id]=Math.Min(2,counts.GetValueOrDefault(id)+1);
+        }
+        return counts;
+    }
+    static Worker? ResolveWorker(World w,PopulationData p,TownSite town,int owner,Squad team,CharacterId who,IReadOnlyDictionary<CharacterId,int> membership)
     {
         if(team.Town!=town.Index||team.Faction!=owner||team.Shop is not null||team.Ai is not {Contract:null,Current:{} pkg} mind||
            team.HomeBuilding is not {CanHouse:true} home||home.IsShop||w.Fixtures.IsDestroyed(home)||
            p.LevelOwnerOf(home,owner)!=owner||town.Buildings.Count(b=>ReferenceEquals(b,home))!=1||
-           w.Squads.All.Sum(q=>q.Members.Count(m=>m==who))!=1||!w.Characters.TryResolveNext(who,out int i)||!w.Characters.IsAlive(who)||
+           membership.GetValueOrDefault(who)!=1||!w.Characters.TryResolveNext(who,out int i)||!w.Characters.IsAlive(who)||
            w.Characters.Cold(i) is not {IsPlayer:false,Age:>=.9f,SlaveOwner:<0,SlaveState:0,IsImprisoned:false,InCombat:false,Fleeing:false,Medical:{Dead:false,Incapacitated:false},Inventory:{},Jobs.Count:0} c||
            c.SquadId!=team.Id||c.Faction!=owner||c.NpcClass!=FundamentalType.Civilian||c.OrderQueue.Count!=0||c.Guarding||!c.Carrying.IsNone||!c.CarriedBy.IsNone||
            c.HaulSite is not null||c.HaulFetch is not null||CarrySystem.Asleep(w.Characters,i)||!Surface(w,w.Characters.Next[i].Position))return null;
@@ -247,8 +264,11 @@ internal sealed class NativeProducerPorterDiscovery052(Action<string> log,IReadO
             (x.Destination==Purpose.ConsumerInput?x.InputSlot>=0&&float.IsFinite(x.InputRate)&&x.InputRate>0:x.Destination==Purpose.ResourceWarehouse&&x.InputSlot==-1&&x.InputRate==0);
         a=a.Where(Valid).ToArray();
         // Reject repeated/competing physical endpoints AND actor conflict, not merely duplicate strings.
-        var selected=a.Where(x=>a.Count(y=>y.Source==x.Source||y.Target==x.Source||y.Source==x.Target||y.Target==x.Target||
-                y.Producer==x.Producer||y.Porter==x.Producer||y.Producer==x.Porter||y.Porter==x.Porter)==1).ToArray();
+        var endpoints=new Dictionary<string,int>(StringComparer.Ordinal);
+        var actors=new Dictionary<string,int>(StringComparer.Ordinal);
+        static void Add(Dictionary<string,int> counts,string key)=>counts[key]=counts.GetValueOrDefault(key)+1;
+        foreach(var row in a){Add(endpoints,row.Source);Add(endpoints,row.Target);Add(actors,row.Producer);Add(actors,row.Porter);}
+        var selected=a.Where(x=>endpoints[x.Source]==1&&endpoints[x.Target]==1&&actors[x.Producer]==1&&actors[x.Porter]==1).ToArray();
         ambiguous=a.Length-selected.Length;
         return selected.OrderBy(x=>x.Town,StringComparer.Ordinal).ThenBy(x=>x.Source,StringComparer.Ordinal).ToArray();
     }
@@ -276,15 +296,24 @@ internal sealed class NativeProducerPorterDiscovery052(Action<string> log,IReadO
         var towns=p.Sites.Where(t=>Key(t.InstanceId)&&t.Buildings.Any(b=>Loaded(w,b.Position))).Take(MaxTowns+1).ToArray();
         if(towns.Length>MaxTowns)return Fail("bounded-town-census-exceeded");
         int seenSites=0,seenActors=0,producerCount=0,demandCount=0,localAmbiguous=0,hour=(int)(w.GameHours%24);var rows=new List<Candidate>();
+        // Prequalify local rosters before the single bounded global membership scan.
+        var rosters=new Dictionary<int,(int Owner,(Squad Team,CharacterId Id)[] Members)>();
         foreach(var town in towns)
         {
-            if(p.Sites.Count(t=>t.InstanceId==town.InstanceId)!=1||p.FactionOfSite(town.Index) is not (>=0 and var owner)||owner==w.Player.Faction||
-               !Key(p.FactionId(owner)))continue;
+            if(p.Sites.Count(t=>t.InstanceId==town.InstanceId)!=1||p.FactionOfSite(town.Index) is not (>=0 and var owner)||owner==w.Player.Faction||!Key(p.FactionId(owner)))continue;
+            var local=w.Squads.All.Where(s=>s.Town==town.Index&&s.Faction==owner).SelectMany(s=>s.Members.Select(id=>(s,id))).Take(MaxActors-seenActors+1).ToArray();
+            seenActors+=local.Length;if(seenActors>MaxActors)return Fail("bounded-actor-census-exceeded");
+            if(!rosters.TryAdd(town.Index,(owner,local)))return Fail("duplicate-native-town-index");
+        }
+        var required=rosters.Values.SelectMany(x=>x.Members).Select(x=>x.Id).ToHashSet();
+        var membership=CountMembership(w.Squads.All.SelectMany(x=>x.Members),required,MaxGlobalMembershipVisits,out _);
+        if(membership is null)return Fail("bounded-global-membership-census-exceeded");
+        foreach(var town in towns)
+        {
+            if(!rosters.TryGetValue(town.Index,out var scoped))continue; var owner=scoped.Owner;
             var placements=town.Buildings.Where(b=>Loaded(w,b.Position)).ToArray();seenSites+=placements.Length;if(seenSites>MaxSites)return Fail("bounded-site-census-exceeded");
             var sites=placements.Select(b=>Resolve(w,p,production,town,owner,b)).OfType<Endpoint>().ToArray();
-            var roster=w.Squads.All.Where(s=>s.Town==town.Index&&s.Faction==owner).SelectMany(s=>s.Members.Select(id=>(s,id))).ToArray();
-            seenActors+=roster.Length;if(seenActors>MaxActors)return Fail("bounded-actor-census-exceeded");
-            var people=roster.Select(x=>ResolveWorker(w,p,town,owner,x.s,x.id)).OfType<Worker>().ToArray();
+            var people=scoped.Members.Select(x=>ResolveWorker(w,p,town,owner,x.Team,x.Id,membership)).OfType<Worker>().ToArray();
             foreach(var source in sites)
             {
                 if(!StockOutput(source.Machine,out string sku)||p.Items.Info(sku) is not {} item||!PassiveSku(item))continue;

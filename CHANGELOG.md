@@ -98,3 +98,6 @@
 
 ## 2026-12-31 / NY QA 1.2
 - Integrated opt-in voluntary native porter role claim and canonical exact role gate. Windows: 49 catalogue/identity/chooser checks, 16 guard checks and 5 chooser arms; 3 PE compile gates. No live release.
+
+## 2026-12-31 / NY QA 1.3
+- Bounded discovery identity census and indexed conflicts; 52 Windows tests (1000 seeded equivalence batches) and three clean builds. Strict second-lot marker diagnostic changed no guard; 121 engine canary checks. Live diagnostic in progress.

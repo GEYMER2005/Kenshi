@@ -126,6 +126,27 @@ Assert(SelectUnique([candidate],out var amb).Length==1&&amb==0,"Unique detached 
 Assert(SelectUnique([candidate,candidate with{Target="target2"}],out amb).Length==0&&amb==2&&
        SelectUnique([candidate,candidate with{Source="source2",Producer="3.0",Porter="4.0"}],out amb).Length==0&&amb==2&&
        SelectUnique([candidate,candidate],out amb).Length==0&&amb==2&&SelectUnique([candidate with{Porter="1.0"}],out _).Length==0,"Reject source/target/actor ambiguity, repeated row and same actor");
+// Verify the single-pass identity census against the previous exhaustive count.
+var allMembers=Enumerable.Range(0,16384).Select(i=>new CharacterId(i,0)).Concat([new CharacterId(3,0),new CharacterId(3,0),new CharacterId(4,1)]).ToArray();
+var neededMembers=Enumerable.Range(0,256).Select(i=>new CharacterId(i,0)).Append(new CharacterId(4,1)).Append(new CharacterId(20000,0)).ToHashSet();
+var singleCensus=CountMembership(allMembers,neededMembers,allMembers.Length,out int visited);
+Assert(singleCensus is not null&&visited==allMembers.Length&&neededMembers.All(a=>singleCensus.GetValueOrDefault(a)==Math.Min(2,allMembers.Count(b=>b==a))),"Single global census exactly matches prior exhaustive identity count, including recycled generations and duplicates");
+Assert(CountMembership(allMembers,neededMembers,allMembers.Length-1,out int cut) is null&&cut==allMembers.Length-1&&CountMembership(allMembers,new HashSet<CharacterId>(),0,out int zero)?.Count==0&&zero==0,"Truncated membership never certifies uniqueness; empty scope makes zero visits");
+var rng=new Random(52027); bool equivalent=true; var sw=System.Diagnostics.Stopwatch.StartNew();
+for(int trial=0;trial<1000;trial++)
+{
+    var rows=Enumerable.Range(0,rng.Next(1,129)).Select(i=>{
+        int a=rng.Next(256),b=rng.Next(255); if(b>=a)b++;
+        int c=rng.Next(256),d=rng.Next(255); if(d>=c)d++;
+        return candidate with {Town="town"+rng.Next(3),Source="site"+a,Target="site"+b,Producer="actor"+c,Porter="actor"+d};
+    }).ToArray();
+    var expected=rows.Where(x=>rows.Count(y=>y.Source==x.Source||y.Target==x.Source||y.Source==x.Target||y.Target==x.Target||y.Producer==x.Producer||y.Porter==x.Producer||y.Producer==x.Porter||y.Porter==x.Porter)==1).OrderBy(x=>x.Town,StringComparer.Ordinal).ThenBy(x=>x.Source,StringComparer.Ordinal).ToArray();
+    var actual=SelectUnique(rows,out int rejected);
+    equivalent &= actual.SequenceEqual(expected)&&rejected==rows.Length-expected.Length;
+}
+sw.Stop();
+Assert(equivalent,"Indexed candidate conflict filter preserves exhaustive cross-endpoint/cross-actor rejection in 1,000 seeded comparisons");
+Console.WriteLine($"Bounded census: {visited} native identity visits vs {allMembers.Length*(long)neededMembers.Count} old repeated comparisons; 1000 equivalence batches elapsedMs={sw.ElapsedMilliseconds} (not game FPS)");
 using(var blank=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0)))
 using(var other=new World(new WorldSettings(),new OpenGroundWalkability((_,_)=>0)))
 {
