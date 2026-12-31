@@ -52,6 +52,36 @@ d=Test(false);Check(Run(d with{Sale=d.Sale with{Units=2}})==null,"unqualified mu
 d=Test(false);Check(Run(d with{Sale=d.Sale with{Site="counter"}})==null,"actual sold grid cannot be swapped with chosen native counter");
 d=Test(false);Check(!d.Audit.Begin(d.Before.Tick,[d.Before,d.Before])&&d.Audit.Close(d.Sale.Tick,[(d.After,d.End)]).Count==0,"duplicate candidates fail closed");
 d=Test(false);Check(d.Audit.Begin(d.Before.Tick,[d.Before]),"bounded callback test armed");for(int i=0;i<257;i++)d.Audit.Callback(d.Sale);Check(d.Audit.Close(d.Sale.Tick,[(d.After,d.End)]).Count==0,"callback overflow fails closed");
+
+// Native inventory regressions: aggregate -1 stock and exact cats do NOT prove a legal
+// shelf debit if the surviving stack was silently replaced, split, or repositioned.
+(A Audit,A.Cut Before,A.Cut After,A.Cut End,TradeSale Sale) Recapture((A Audit,A.Cut Before,A.Cut After,A.Cut End,TradeSale Sale) x)
+{
+    var a=x.After;var z=x.End;
+    return x with{After=A.Capture(a.Tick,a.Hour,a.Native,a.Position,a.NextBuy,a.BuyerMoney,a.SellerMoney,a.PlayerMoney)!,
+        End=A.Capture(z.Tick,z.Hour,z.Native,z.Position,z.NextBuy,z.BuyerMoney,z.SellerMoney,z.PlayerMoney)!};
+}
+var reboxed=Test(false);var shelf=reboxed.After.Native.Grids["sold"];
+shelf.Items[0]=shelf.Items[0].Copy();
+Check(Run(Recapture(reboxed)) is null,"matching stock count with substituted surviving physical stack is refused");
+var split=Test(false);shelf=split.After.Native.Grids["sold"];shelf.Items[0].Quantity=1;shelf.Items.Add(shelf.Items[0].WithQuantity(1));shelf.Items[1].X=1;
+Check(Run(Recapture(split)) is null,"matched aggregate stock with split/reinserted residual stacks is refused");
+var relocated=Test(false);relocated.After.Native.Grids["sold"].Items[0].X=2;
+Check(Run(Recapture(relocated)) is null,"same sold object at different physical cell is refused");
+var unrelated=Test(false);unrelated.After.Native.Grids["counter"].Items[0].Y=1;
+Check(Run(Recapture(unrelated)) is null,"unrelated native grid cell drift is refused");
+var drift=Test(true);drift.End.Native.Bag.Items[0].X=2;
+Check(Run(drift with{End=A.Capture(drift.End.Tick,drift.End.Hour,drift.End.Native,drift.End.Position,drift.End.NextBuy,drift.End.BuyerMoney,drift.End.SellerMoney,drift.End.PlayerMoney)!}) is null,"retained physical bag cell drift between callback and terminal denied");
+var alias=Test(false);var n=alias.End.Native;n.Grids["counter"].Items.Add(n.Grids["sold"].Items[0]);
+Check(A.Capture(alias.End.Tick,alias.End.Hour,n,alias.End.Position,alias.End.NextBuy,alias.End.BuyerMoney,alias.End.SellerMoney,alias.End.PlayerMoney) is null,"same native item object aliased between inventories refuses capture");
+var reusedSource=new Inventory(3,3);var fakeBag=new Inventory(3,3);var removed=Item("native-singleton",1);reusedSource.Items.Add(removed);
+var fakeActor=new CharacterId(99,0);var fakeBinding=new A.Binding("native-town","home","sold",9,20,17,fakeActor,[fakeActor],new(),new(),new(),new(),fakeBag,new Dictionary<string,Inventory>{{"sold",reusedSource}});
+var fakeBefore=A.Capture(80,4,fakeBinding,Vector3.Zero,81,100,1000,750)!;reusedSource.Items.Remove(removed);fakeBag.Items.Add(removed);
+var fakeAfter=A.Capture(81,4,fakeBinding,Vector3.Zero,81,75,1025,750)!;var fakeEnd=A.Capture(81,4,fakeBinding,Vector3.Zero,100,75,1025,750)!;
+Check(Run((new(),fakeBefore,fakeAfter,fakeEnd,new TradeSale(81,TradeSaleKind.Shopping,removed.Record,1,25,new TradeParty(fakeActor,20,9),new TradeParty(CharacterId.None,17,9),"sold",true,false))) is null,"retained item cannot be reused source object: native WithQuantity creates a copy");
+var malformed=Test(false);malformed.End.Native.Grids["sold"].Items[0].Charges=float.NaN;
+Check(A.Capture(malformed.End.Tick,malformed.End.Hour,malformed.End.Native,malformed.End.Position,malformed.End.NextBuy,malformed.End.BuyerMoney,malformed.End.SellerMoney,malformed.End.PlayerMoney) is null,"nonfinite native item fields fail closed before fingerprint serialization");
+NativePurchaseCanary.Run(Check);
 var historical=Environment.GetEnvironmentVariable("LEB_PAID_RETAINED_ARCHIVE");
 if(historical is not null)
 {
@@ -62,4 +92,4 @@ if(historical is not null)
 }
 var flow=new CityFlow(72,40,25);
 Check(flow.Commit("native-town","native-item",4,1)&&flow.Commit("native-town","native-item",4,1)&&flow.Rows().Single().Units==2,"current v1 sink demonstrably not idempotent by receipt identity");
-Console.WriteLine($"PASS {checks} SDK/pure checks, no live world, registration, callback forge or pressure intake.");
+Console.WriteLine($"PASS {checks} SDK/pure and detached stock native transaction checks; no installed-game launch, no release mount or pressure intake.");

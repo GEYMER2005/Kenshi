@@ -19,7 +19,7 @@ internal sealed class NativePaidFlowAudit052
         int Owner,int Buyer,int Seller,CharacterId Actor,CharacterId[] Members,
         object World,object Home,object BuyerPurse,object SellerPurse,
         Inventory Bag, IReadOnlyDictionary<string,Inventory> Grids);
-    internal sealed record Row(string Record,string Variant,int Units,ItemInstance Object);
+    internal sealed record Row(string Record,string Variant,int Units,ItemInstance Object,string Section,int X,int Y,bool Rotated);
     internal sealed record Cut(long Tick,long Hour,Binding Native,Vector3 Position,long NextBuy,
         long BuyerMoney,long SellerMoney,long PlayerMoney,Row[] BagRows,Dictionary<string,Row[]> GridRows);
 
@@ -35,14 +35,14 @@ internal sealed class NativePaidFlowAudit052
     static bool Finite(Vector3 v)=>float.IsFinite(v.X)&&float.IsFinite(v.Y)&&float.IsFinite(v.Z);
     static string VariantOf(ItemInstance i)=>Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
         new{i.Record,i.Type,i.ItemFunction,i.Quality,i.Level,i.MaterialId,i.CompanyId,i.ColourId,i.Tags,i.ModTag,
-            i.Crafter,i.CrafterClan,i.CrafterPlayers,i.Uniform,i.Width,i.Height,i.StackLimit,i.Charges,i.MaxCharges,i.Mark})));
+            i.Crafter,i.CrafterClan,i.CrafterPlayers,i.Uniform,i.Width,i.Height,i.StackLimit,i.Charges,i.MaxCharges,i.Mark,i.DyeEnabled,i.LimbDamage,i.LimbWear,i.LimbStun,i.EquipmentSection,i.AttachSlot,i.IsFood})));
     static bool Valid(ItemInstance i)=>Key(i.Record)&&i.Quantity>0&&!i.Death&&!i.Unique&&!i.IsLocked&&!i.LockedOn&&
-        i.Lock is null&&i.Contents is null&&i.Mark.Equals(StolenMark.None)&&float.IsFinite(i.Quality);
+        i.Lock is null&&i.Contents is null&&i.Mark.Equals(StolenMark.None)&&float.IsFinite(i.Quality)&&float.IsFinite(i.Charges)&&float.IsFinite(i.MaxCharges)&&float.IsFinite(i.LimbDamage)&&float.IsFinite(i.LimbWear)&&float.IsFinite(i.LimbStun);
     static Row[]? Rows(Inventory grid)
     {
         var items=grid.All().Take(MaxRows+1).ToArray();
         return items.Length<=MaxRows&&items.All(Valid)&&items.Distinct(ReferenceEqualityComparer.Instance).Count()==items.Length
-            ? items.Select(i=>new Row(i.Record,VariantOf(i),i.Quantity,i)).ToArray():null;
+            ? items.Select(i=>new Row(i.Record,VariantOf(i),i.Quantity,i,i.Section,i.X,i.Y,i.Rotated)).ToArray():null;
     }
     static bool ValidBinding(Binding b)=>Key(b.Town)&&Key(b.Building)&&Key(b.Counter)&&
         b.Owner>=0&&b.Buyer>=0&&b.Seller>=0&&b.Buyer!=b.Seller&&b.Actor!=CharacterId.None&&
@@ -57,10 +57,10 @@ internal sealed class NativePaidFlowAudit052
     {
         if(tick<0||hour is <0 or >int.MaxValue||!ValidBinding(b)||!Finite(position)||nextBuy<=0||
             buyer<0||seller<0||player<0||Rows(b.Bag) is not {} bag)return null;
-        var grids=new Dictionary<string,Row[]>(StringComparer.Ordinal);
+        var grids=new Dictionary<string,Row[]>(StringComparer.Ordinal);var itemIdentities=new HashSet<ItemInstance>(ReferenceEqualityComparer.Instance);foreach(var row in bag)if(!itemIdentities.Add(row.Object))return null;
         foreach(var g in b.Grids)
         {
-            if(Rows(g.Value) is not {} rows)return null;
+            if(Rows(g.Value) is not {} rows||rows.Any(row=>!itemIdentities.Add(row.Object)))return null;
             grids.Add(g.Key,rows);
         }
         // Detach mutable membership/map state from the candidate snapshot.
@@ -81,11 +81,40 @@ internal sealed class NativePaidFlowAudit052
             &&SameRows(prior.Where(x=>x.Record!=item||x.Variant!=variant).ToArray(),
                 next.Where(x=>x.Record!=item||x.Variant!=variant).ToArray());
     }
+    static bool SameObjectCell(Row a,Row b)=>ReferenceEquals(a.Object,b.Object)&&a.Record==b.Record&&a.Variant==b.Variant&&
+        a.Section==b.Section&&a.X==b.X&&a.Y==b.Y&&a.Rotated==b.Rotated;
     static bool SameRows(Row[] a,Row[] b)=>a.Length==b.Length&&a.All(x=>b.Count(y=>
-        x.Record==y.Record&&x.Variant==y.Variant&&x.Units==y.Units&&ReferenceEquals(x.Object,y.Object))==1);
+        SameObjectCell(x,y)&&x.Units==y.Units)==1);
+    // Stock NpcTrade.Buy calls TradeSystem.Take(stock, chosen, 1): the selected
+    // exact stack is reduced by one in place, or removed if it was a singleton.
+    // A replacement/split/reinserted same-variant remainder or cell drift is
+    // not that native adjacent operation, regardless of aggregate quantity.
+    static bool ExactShelfDebit(Row[] prior,Row[] next,string item,string variant)
+    {
+        var before=new Dictionary<ItemInstance,Row>(ReferenceEqualityComparer.Instance);
+        var after=new Dictionary<ItemInstance,Row>(ReferenceEqualityComparer.Instance);
+        foreach(var row in prior)if(!before.TryAdd(row.Object,row))return false;
+        foreach(var row in next)if(!after.TryAdd(row.Object,row)||!before.ContainsKey(row.Object))return false;
+        int debited=0;
+        foreach(var row in prior)
+        {
+            bool selected=row.Record==item&&row.Variant==variant;
+            if(!after.TryGetValue(row.Object,out var current))
+            {
+                if(!selected||row.Units!=1||++debited>1)return false;
+            }
+            else
+            {
+                if(!SameObjectCell(row,current))return false;
+                if(current.Units==row.Units)continue;
+                if(!selected||row.Units-current.Units!=1||current.Units<=0||++debited>1)return false;
+            }
+        }
+        return debited==1;
+    }
     static bool SameTerminal(Cut a,Cut b)=>a.Tick==b.Tick&&a.Hour==b.Hour&&Same(a.Native,b.Native)&&
         a.Position==b.Position&&a.BuyerMoney==b.BuyerMoney&&a.SellerMoney==b.SellerMoney&&a.PlayerMoney==b.PlayerMoney&&
-        SameRows(a.BagRows,b.BagRows)&&a.GridRows.All(g=>b.GridRows.TryGetValue(g.Key,out var rows)&&SameRows(g.Value,rows));
+        SameRows(a.BagRows,b.BagRows)&&a.GridRows.Count==b.GridRows.Count&&a.GridRows.All(g=>b.GridRows.TryGetValue(g.Key,out var rows)&&SameRows(g.Value,rows));
 
     // Arm only once per monotonically increasing tick. No sampling across unload, missed tick,
     // oversized candidate sets or multiple authorized sale cuts for one actor.
@@ -121,12 +150,12 @@ internal sealed class NativePaidFlowAudit052
             before.PlayerMoney!=after.PlayerMoney)return null;
         string soldGrid=sale.Site;var stock=before.GridRows[soldGrid];var afterStock=after.GridRows[soldGrid];string item=sale.Record;
         var variants=stock.Where(r=>r.Record==item).Select(r=>r.Variant).Distinct().Take(2).ToArray();
-        if(variants is not [var variant]||!Delta(stock,afterStock,item,variant,-1)||
+        if(variants is not [var variant]||!Delta(stock,afterStock,item,variant,-1)||!ExactShelfDebit(stock,afterStock,item,variant)||
             before.GridRows.Any(g=>g.Key!=soldGrid&&!SameRows(g.Value,after.GridRows[g.Key])))return null;
         if(sale.Delivered)
         {
             if(Qty(before.BagRows,item,variant)!=0||!Delta(before.BagRows,after.BagRows,item,variant,1)||
-                after.BagRows.Where(r=>r.Record==item&&r.Variant==variant).ToArray() is not [{Units:1}])return null;
+                after.BagRows.Where(r=>r.Record==item&&r.Variant==variant).ToArray() is not [{Units:1} retained]||before.GridRows.Values.SelectMany(rows=>rows).Concat(before.BagRows).Any(r=>ReferenceEquals(r.Object,retained.Object)))return null;
         }
         else if(!SameRows(before.BagRows,after.BagRows))return null;
         return new(n.Town,item,sale.Tick,after.Hour,n.Buyer,n.Seller,n.Actor,soldGrid,variant,1,sale.Price,

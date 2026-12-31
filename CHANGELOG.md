@@ -110,3 +110,6 @@
 
 ## 2026-12-31 / NY QA 1.6
 - Reproducible, pinned cumulative detached Windows runner: 10 existing suites, 226 checks, two independent runs exit0. Covers freight, civic inputs, prices, contact, order modal, settlement, v2 journal, custody, caravan route, porter ledger. No live release claim.
+
+## 2026-12-31 / NY QA 1.7
+- Fixed exact physical NPC shopping receipt: rejects cloned/replaced shelf rows, cell drift, object alias and reused source object. Windows regression 72 paid-flow, 52 v2 serialization, 14 collector checks all passed; four real stock direct sales plus three real negatives in detached synthetic worlds. No live market intake.
