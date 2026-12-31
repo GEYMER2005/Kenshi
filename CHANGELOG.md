@@ -107,3 +107,6 @@
 
 ## 2026-12-31 / NY QA 1.5
 - Ported M19 native city construction, repair, and cold continuation to stock Windows SDK. Two independent 42 warm + 7 cold assertions passed: actual miner, pickup, 330 frames of builder movement, exact one material; repair and cold continuation no duplicate material. Detached test only; no automatic finished-building producer yet.
+
+## 2026-12-31 / NY QA 1.6
+- Reproducible, pinned cumulative detached Windows runner: 10 existing suites, 226 checks, two independent runs exit0. Covers freight, civic inputs, prices, contact, order modal, settlement, v2 journal, custody, caravan route, porter ledger. No live release claim.
