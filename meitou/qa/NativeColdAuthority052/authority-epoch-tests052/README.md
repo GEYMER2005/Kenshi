@@ -1,0 +1,5 @@
+# Detached authority epoch canary (Windows v0.52 source QA)
+
+This project links the identical V2 Authority.cs from sibling native-durable-mutation052. Test population is signed administrative metadata only: no game world or simulated/fake purchase rows. Run Run-Windows.ps1 with an explicit fresh -RunRoot under D:\Kenshi-LEB-Test, and an explicit local .NET11 -Dotnet. The runner validates plain directories, local NTFS, and a fresh root; child modes require the marked synthetic fixture and fixed barrier names.
+
+The runner exercises three sequential ECDSA-signed successor CAS operations (four signed heads) and six actual contender processes, separate fresh readers, stale token/head and signature/predecessor/lineage/epoch controls, immutable audit, pointer-only rollback with an independent resolution intent, corrupted head and missing format marker. An actual separate OS process exits 73 after claiming epoch4, leaving current authority blocked without publishing epoch5. No automated recovery or actual third native sale. Native two-sale regression remains in sibling package. Do not copy test keys, saved run data or generated binaries.

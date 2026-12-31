@@ -6,9 +6,9 @@ using System.Security.Cryptography;
 using System.Text.Json;
 static class Authority
 {
-    const string Latest="latest.json", Public="public.der", Private="TEST-PRIVATE.pkcs8", Lockname="authority.lock", Initialized="initialized";
+    const string Latest="latest.json", Public="public.der", Private="TEST-PRIVATE.pkcs8", Lockname="authority.lock", Initialized="initialized", Format="authority-format-v2";
     public static string DirectoryPath(string mod)=>Path.GetFullPath(mod)+".external-authority";
-    static string Hash(byte[] bytes)=>EconomicJournal.Hash(bytes);
+    internal static string Hash(byte[] bytes)=>Convert.ToHexString(SHA256.HashData(bytes));
     static string P(string dir,string name)=>Path.Combine(dir,name);
     static FileStream OpenWrite(string path)
     {
@@ -47,40 +47,113 @@ static class Authority
             var acl=new DirectorySecurity();acl.SetAccessRuleProtection(true,false);
             acl.AddAccessRule(new FileSystemAccessRule(user,FileSystemRights.FullControl,InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
             new DirectoryInfo(dir).Create(acl);
-        }else throw new PlatformNotSupportedException();var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);WriteNew(P(dir,Private),key.ExportPkcs8PrivateKey());WriteNew(P(dir,Public),key.ExportSubjectPublicKeyInfo());WriteNew(P(dir,Lockname),[]);FlushDirectory(dir);FlushDirectory(Path.GetDirectoryName(dir)!);return key;}
+        }else throw new PlatformNotSupportedException();var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);WriteNew(P(dir,Private),key.ExportPkcs8PrivateKey());WriteNew(P(dir,Public),key.ExportSubjectPublicKeyInfo());WriteNew(P(dir,Lockname),[]);WriteNew(P(dir,Format),"LEB-QA-HEAD-V2"u8.ToArray());FlushDirectory(dir);FlushDirectory(Path.GetDirectoryName(dir)!);return key;}
+    // New format only. Never silently reinterpret a v1 hold from an existing authority.
+    static void CheckFormat(string dir)
+    {
+        if(!OperatingSystem.IsLinux()&&!OperatingSystem.IsWindows())throw new PlatformNotSupportedException();
+        if(!File.ReadAllBytes(P(dir,Format)).AsSpan().SequenceEqual("LEB-QA-HEAD-V2"u8)||Path.Exists(P(dir,"mutation-held")))
+            throw new InvalidDataException("legacy or unsupported authority");
+    }
+    static bool IsHash(string? value)=>value is {Length:64} && value.All(c=>c is >= '0' and <= '9' or >= 'A' and <= 'F');
+    static bool IsToken(string? value)=>Guid.TryParseExact(value,"N",out var token)&&token.ToString("N")==value;
+    static string Named(string dir,string prefix,string hash)
+    {
+        if(!IsHash(hash))throw new InvalidDataException("invalid exact head hash");
+        return P(dir,prefix+hash+".json");
+    }
+    internal static string HoldPath(string dir,string hash)=>Named(dir,"mutation-held-",hash);
+    internal static string ResolutionPath(string dir,string hash)=>Named(dir,"mutation-resolved-",hash);
+    internal static string HeadPath(string dir,string hash)=>Named(dir,"head-",hash);
+    sealed record Held(string Head,string Token);
+    // This immutable record is a commit *intent*, prepared before replacing the
+    // latest pointer. Its presence does not claim that a crash interrupted commit
+    // completed. A current held/intended head is still blocked until independent recovery.
+    sealed record ResolutionIntent(string Head,string Token,string Successor);
+    static byte[] LatestBytes(string dir)
+    {
+        if(!File.Exists(P(dir,Initialized)))throw new InvalidDataException("missing initialized authority marker");
+        byte[] latest=File.ReadAllBytes(P(dir,Latest));
+        if(!latest.AsSpan().SequenceEqual(File.ReadAllBytes(HeadPath(dir,Hash(latest)))))
+            throw new InvalidDataException("latest head differs from immutable archive");
+        return latest;
+    }
+    static bool Blocked(string dir,string head)=>Path.Exists(HoldPath(dir,head))||Path.Exists(ResolutionPath(dir,head));
     public static (byte[] Latest,byte[] Public) Read(string dir)
     {
-        if(!OperatingSystem.IsLinux()&&!OperatingSystem.IsWindows())throw new PlatformNotSupportedException();
+        CheckFormat(dir);
         using var locked=new FileStream(P(dir,Lockname),FileMode.Open,FileAccess.ReadWrite,FileShare.None);
-        if(!File.Exists(P(dir,Initialized)))throw new InvalidDataException("missing initialized authority marker");var latest=File.ReadAllBytes(P(dir,Latest));if(File.Exists(P(dir,"mutation-held"))){var hold=JsonSerializer.Deserialize<Held>(File.ReadAllBytes(P(dir,"mutation-held")))??throw new InvalidDataException("hold");if(hold.Head==Hash(latest))throw new InvalidDataException("unresolved mutation hold");}return (latest,File.ReadAllBytes(P(dir,Public)));
+        byte[] latest=LatestBytes(dir);
+        // Historical holds are audit only. An unresolved hold/resolution for the
+        // actual current signed head denies every normal read/mutation.
+        if(Blocked(dir,Hash(latest)))throw new InvalidDataException("unresolved mutation hold");
+        return (latest,File.ReadAllBytes(P(dir,Public)));
     }
-    sealed record Held(string Head,string Token);
     public static string? Claim(string dir,string head)
     {
-        if(!OperatingSystem.IsLinux()&&!OperatingSystem.IsWindows())throw new PlatformNotSupportedException();
-        try{using var locked=new FileStream(P(dir,Lockname),FileMode.Open,FileAccess.ReadWrite,FileShare.None);
-            if(!File.Exists(P(dir,Initialized))||Hash(File.ReadAllBytes(P(dir,Latest)))!=head||File.Exists(P(dir,"mutation-held")))return null;
-            var token=Guid.NewGuid().ToString("N");WriteNew(P(dir,"mutation-held"),JsonSerializer.SerializeToUtf8Bytes(new Held(head,token)));FlushDirectory(dir);return token;
-        }catch(IOException){return null;}
+        if(!IsHash(head))return null;
+        try{
+            CheckFormat(dir);
+            using var locked=new FileStream(P(dir,Lockname),FileMode.Open,FileAccess.ReadWrite,FileShare.None);
+            if(Hash(LatestBytes(dir))!=head||Blocked(dir,head))return null;
+            var token=Guid.NewGuid().ToString("N");
+            WriteNew(HoldPath(dir,head),JsonSerializer.SerializeToUtf8Bytes(new Held(head,token)));
+            FlushDirectory(dir);
+            return token;
+        }catch(Exception e)when(e is IOException or InvalidDataException){return null;}
     }
-    public static ECDsa Signer(string dir){var k=ECDsa.Create();var b=File.ReadAllBytes(P(dir,Private));k.ImportPkcs8PrivateKey(b,out int n);if(n!=b.Length||!k.ExportSubjectPublicKeyInfo().SequenceEqual(File.ReadAllBytes(P(dir,Public))))throw new InvalidDataException("test key");return k;}
+    public static ECDsa Signer(string dir)
+    {
+        CheckFormat(dir);
+        var k=ECDsa.Create();var b=File.ReadAllBytes(P(dir,Private));k.ImportPkcs8PrivateKey(b,out int n);
+        if(n!=b.Length||!k.ExportSubjectPublicKeyInfo().SequenceEqual(File.ReadAllBytes(P(dir,Public)))){k.Dispose();throw new InvalidDataException("test key");}
+        return k;
+    }
     public static bool Commit(string dir,string expected,string token,byte[] candidate,Func<byte[],byte[],(string Lineage,int Epoch,string Prev)> verify)
     {
-        if(!OperatingSystem.IsLinux()&&!OperatingSystem.IsWindows())throw new PlatformNotSupportedException();using var locked=new FileStream(P(dir,Lockname),FileMode.Open,FileAccess.ReadWrite,FileShare.None);
-        string latest=P(dir,Latest);byte[] old=File.ReadAllBytes(latest);if(Hash(old)!=expected)return false;
-        var held=JsonSerializer.Deserialize<Held>(File.ReadAllBytes(P(dir,"mutation-held")));if(held==null||held.Head!=expected||held.Token!=token)return false;
-        byte[] pub=File.ReadAllBytes(P(dir,Public));var previous=verify(old,pub);var next=verify(candidate,pub);if(next.Lineage!=previous.Lineage||next.Epoch!=previous.Epoch+1||next.Prev!=expected)return false;
-        var temp=P(dir,"pending-"+Guid.NewGuid().ToString("N"));try{WriteNew(temp,candidate);ReplaceHead(temp,latest);FlushDirectory(dir);return true;}finally{if(File.Exists(temp))File.Delete(temp);}
-        // Hold remains permanently as audit and prevents any second mutation grant. A future generalized workflow needs per-epoch durable holds.
+        if(!IsHash(expected)||!IsToken(token))return false;
+        CheckFormat(dir);
+        using var locked=new FileStream(P(dir,Lockname),FileMode.Open,FileAccess.ReadWrite,FileShare.None);
+        byte[] old=LatestBytes(dir);
+        if(Hash(old)!=expected||Path.Exists(ResolutionPath(dir,expected))||!File.Exists(HoldPath(dir,expected)))return false;
+        var heldBytes=File.ReadAllBytes(HoldPath(dir,expected));
+        var held=JsonSerializer.Deserialize<Held>(heldBytes);
+        if(held==null||held.Head!=expected||held.Token!=token||!heldBytes.AsSpan().SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(held)))return false;
+        byte[] pub=File.ReadAllBytes(P(dir,Public));
+        (string Lineage,int Epoch,string Prev) previous,next;
+        try{previous=verify(old,pub);next=verify(candidate,pub);}
+        catch(Exception e)when(e is InvalidDataException or CryptographicException or JsonException or FormatException or ArgumentException){return false;}
+        if(string.IsNullOrWhiteSpace(previous.Lineage)||previous.Epoch<1||previous.Epoch==int.MaxValue||next.Lineage!=previous.Lineage||next.Epoch!=previous.Epoch+1||next.Prev!=expected)return false;
+        string successor=Hash(candidate);
+        if(successor==expected||Path.Exists(HeadPath(dir,successor)))return false;
+        // Irreversible intent first. If interrupted after any write, a current
+        // predecessor remains blocked. Never automatically delete/replace this audit.
+        WriteNew(ResolutionPath(dir,expected),JsonSerializer.SerializeToUtf8Bytes(new ResolutionIntent(expected,token,successor)));
+        FlushDirectory(dir);
+        WriteNew(HeadPath(dir,successor),candidate);
+        FlushDirectory(dir);
+        var temp=P(dir,"pending-"+Guid.NewGuid().ToString("N"));
+        try{WriteNew(temp,candidate);ReplaceHead(temp,P(dir,Latest));FlushDirectory(dir);return true;}
+        finally{if(File.Exists(temp))File.Delete(temp);}
     }
     public static bool Publish(string dir,string? expected,byte[] candidate,Func<byte[],byte[],(string Lineage,int Epoch,string Prev)> verify)
     {
-        if(!OperatingSystem.IsLinux()&&!OperatingSystem.IsWindows())throw new PlatformNotSupportedException();
+        // Bootstrap only. Every successor MUST consume a per-predecessor hold;
+        // a generic direct CAS is no longer an alternate mutation doorway.
+        if(expected!=null)return false;
+        CheckFormat(dir);
         using var locked=new FileStream(P(dir,Lockname),FileMode.Open,FileAccess.ReadWrite,FileShare.None);
-        byte[] pub=File.ReadAllBytes(P(dir,Public));string latest=P(dir,Latest);byte[]? old=File.Exists(latest)?File.ReadAllBytes(latest):null;
-        if(File.Exists(P(dir,"mutation-held")))return false;if(expected==null?old!=null||File.Exists(P(dir,Initialized)):old==null||Hash(old)!=expected||!File.Exists(P(dir,Initialized)))return false;
-        var next=verify(candidate,pub);if(old==null){if(next.Epoch!=1||next.Prev!="")return false;WriteNew(P(dir,Initialized),[]);FlushDirectory(dir);}
-        else{var previous=verify(old,pub);if(next.Lineage!=previous.Lineage||next.Epoch!=previous.Epoch+1||next.Prev!=Hash(old))return false;}
-        var temp=P(dir,"pending-"+Guid.NewGuid().ToString("N"));try{WriteNew(temp,candidate);ReplaceHead(temp,latest);FlushDirectory(dir);return true;}finally{if(File.Exists(temp))File.Delete(temp);}
+        if(Path.Exists(P(dir,Latest))||Path.Exists(P(dir,Initialized)))return false;
+        byte[] pub=File.ReadAllBytes(P(dir,Public));
+        var next=verify(candidate,pub);
+        if(string.IsNullOrWhiteSpace(next.Lineage)||next.Epoch!=1||next.Prev!="")return false;
+        // Initialization marker makes partial bootstrap fail closed.
+        WriteNew(P(dir,Initialized),[]);
+        FlushDirectory(dir);
+        WriteNew(HeadPath(dir,Hash(candidate)),candidate);
+        FlushDirectory(dir);
+        var temp=P(dir,"pending-"+Guid.NewGuid().ToString("N"));
+        try{WriteNew(temp,candidate);ReplaceHead(temp,P(dir,Latest));FlushDirectory(dir);return true;}
+        finally{if(File.Exists(temp))File.Delete(temp);}
     }
 }

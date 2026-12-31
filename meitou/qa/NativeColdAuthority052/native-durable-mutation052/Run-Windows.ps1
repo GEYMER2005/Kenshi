@@ -80,13 +80,13 @@ function CrashManifest {
 $before=@(CrashManifest); $before | Set-Content -LiteralPath "$RunRoot\crash-before.txt" -Encoding UTF8
 Invoke-Case 'crash' 73 @($crashFixture,$crashArchive,'crash')
 Require-Text 'crash' '^EXPLICIT_CRASH_BEFORE_NATIVE_EVENT$'
-$hold=(Get-FileHash -LiteralPath "$authority\mutation-held").Hash
+$heldHead=(Get-FileHash -LiteralPath "$authority\latest.json").Hash; $holdPath=Join-Path $authority "mutation-held-$heldHead.json"; $hold=(Get-FileHash -LiteralPath $holdPath).Hash
 Invoke-Case 'crash-mutate-denied' 0 @($crashFixture,$crashArchive,'mutate')
 Require-Text 'crash-mutate-denied' '^MUTATION_DENIED_AUTHORITY unresolved mutation hold$'
 Invoke-Case 'crash-cold-denied' 0 @($crashFixture,$crashArchive,'deny')
 Require-Text 'crash-cold-denied' '^FRESH_DENIED before native activation: unresolved mutation hold$'
 $after=@(CrashManifest); $after | Set-Content -LiteralPath "$RunRoot\crash-after.txt" -Encoding UTF8
-if((Compare-Object $before $after)-or $hold -ne (Get-FileHash -LiteralPath "$authority\mutation-held").Hash -or (Test-Path -LiteralPath "$crashArchive-epoch2")){throw 'Crash state changed'}
+if((Compare-Object $before $after)-or $hold -ne (Get-FileHash -LiteralPath $holdPath).Hash -or (Test-Path -LiteralPath "$crashArchive-epoch2")){throw 'Crash state changed'}
 @(
     "PASS contenders A=$($a.Id)/exit=$($a.ExitCode), B=$($b.Id)/exit=$($b.ExitCode), winner=$($winners[0])"
     'PASS second actual native paid chain plus once-only CAS'

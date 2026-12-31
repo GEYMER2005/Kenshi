@@ -113,3 +113,6 @@
 
 ## 2026-12-31 / NY QA 1.7
 - Fixed exact physical NPC shopping receipt: rejects cloned/replaced shelf rows, cell drift, object alias and reused source object. Windows regression 72 paid-flow, 52 v2 serialization, 14 collector checks all passed; four real stock direct sales plus three real negatives in detached synthetic worlds. No live market intake.
+
+## 2026-12-31 / NY QA 1.8
+- V2 per-predecessor durable authority now permits new valid successors without releasing unresolved current holds; two actual native sale/cold cases preserved and three separate administrative signed successor CAS transitions (6 real OS contenders). Pointer rollback, old token, wrong signer, crash and corruption refused. Source QA only, no third native sale or live release claimed.
