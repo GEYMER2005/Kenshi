@@ -131,3 +131,6 @@
 
 ## 2026-12-31 / NY QA 1.13
 - Updated all 30 acceptance rows with verified Windows evidence and explicit remaining gaps; preserved separate detached/native scope. Loaded-map second raw lot pending, no claim of complete working assembly.
+
+## 2026-12-31 / NY QA 1.14
+- Real Windows D-only diagnosis: control passed, active first raw delivery succeeded; second exact noncenter native marker/floor/surface/contact all passed but 98.55783 distance failed artificial minimum100. Candidate 124 structural checks saved as unapplied source patch, full native rerun remains next. Clean quit, no released assembly.
