@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
+ <ItemGroup><Reference Include="Meitou.Core" HintPath="$(MeitouSdk)/Meitou.Core.dll"/><Reference Include="Meitou.Data" HintPath="$(MeitouSdk)/Meitou.Data.dll"/><Reference Include="Meitou.Simulation" HintPath="$(MeitouSdk)/Meitou.Simulation.dll"/><Reference Include="CoreMathSharp" HintPath="$(MeitouSdk)/CoreMathSharp.dll"/></ItemGroup>
+</Project>

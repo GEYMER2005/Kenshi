@@ -92,3 +92,6 @@
 - Структурный журнал больше не принимает платёжную квитанцию старше физического забора; при загрузке также отклоняет записи оплаты до даты подтверждения.
 
 - Отдельные QA: ограниченное ожидание заполненного склада, протокол сохранения посреди выгрузки и готовый к отдельной проверке перенос выхода Workshop. Не включены в обычную сборку.
+
+## 2026-12-31 / NY QA 1.1
+- Recovered source checkpoint; rebuilt and ran 16 role admission checks and five chooser lifecycle arms on Windows Meitou 0.52. Last real two-lot run remains blocked on native marker approach; no release claim.

@@ -1,0 +1,14 @@
+# Stock Linux Meitou 0.52 chooser lifecycle (detached, synthetic, no game)
+
+Independent canary of official SDK `World.RunTick`: stock native `AiSystem` chooser, actual mod-owned `IChooserOwner` registration, `IModGoal.Desire`, `Start`, `ModGoals.Holds`, `End`. Uses the synthetic FCS created in sibling `voluntary-role-safety052` (SHA-256 `f95e0e81f359d591e0df33ca360904095b3fd702a8667a795f65f4e712569cd1`). No Kenshi assets or user data; synthetic one-actor squad, flat walkability, and private native package. Reflective `SimulationExtensions.Made` only mirrors native loader's registration provenance, before constructing the world; neither goal nor native chooser result is injected. The synthetic actor starts idle. No TaskStart, orders, stock, jobs, movement, forced Start, manually set actor goal, or direct Done. Serial offer rechecks actual package role (native `board.RelaxWithLeader.Of(w,role) ?? board.Roles[(int)role]`), actual own-list, exact native registry owner and role admission. Desire only uses immutable offer and sanctioned ask. Start independently rechecks exact selected task target/ending/record. Withdrawing the offer after two native held frames lets normal chooser displace it and invokes actual End.
+
+Final run: positive native START tick0, HELD tick0 and tick1, END tick2 Displaced; 3 asks/2 positive/1 start/2 held/1 end, final tick3. Four controls run 45 ticks: own race urgent same-code, inherited package distinct-target urgent same-code, own faction even same-record, and disabled. All zero positive, start, hold, end. Every arm verifies stock version0, native order/job count0, exact unchanged position and idle task, alive. 0 build warnings/errors. The probe verifies selector lifecycle in a detached world, NOT a material-producing town, live game, release integration, installed Windows DLL, or native custody.
+
+Reproduce from this directory (restore local framework only with cleared `NuGet.Config`; no shared build servers or telemetry):
+```
+export DOTNET_CLI_HOME=../offline-052/.cli DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 MSBUILDDISABLENODEREUSE=1
+../workshop-fixture-check/runtime/sdk11/dotnet build --no-restore --disable-build-servers -p:UseSharedCompilation=false -p:MeitouSdk="$(realpath ../offline-052/sdk/Meitou-0.52.0-linux-x64)"
+../workshop-fixture-check/runtime/sdk11/dotnet bin/Debug/net11.0/Lifecycle.dll "$(realpath ../voluntary-role-safety052/native-fcs-1798592963.mod)"
+```
+
+Windows integration recommendation: extend exact voluntary candidate gate with native effective package role list and `AiMind.RaceGoals` conflict exclusion, exact Specific/Nothing declaration, actual selected record validation, no same-code duplicate across hours, preserve existing free civilian/health/ownership/stock/geometry gates and default-off compile flag. Distinct test confirms no forced idle enrolment or movement.
