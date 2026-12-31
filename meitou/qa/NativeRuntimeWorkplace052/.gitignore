@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+windows-run*/
+*.mod
+*.save
+*.native-save/
+engine/Patched/
+cli/

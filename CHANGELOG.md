@@ -122,3 +122,6 @@
 
 ## 2026-12-31 / NY QA 1.10
 - Ported two managed native shop no-magic-restock warm canary to Windows. 41 actual native checks plus 2 independent compile metadata checks: two distinct paid/source-bound stores preserve physical stock and cash across original due ticks; unmanaged controls/native genesis unchanged, foreign stale owner and cap controls. Detached singleton catalogue QA only, no live/cold multi-shop rollout.
+
+## 2026-12-31 / NY QA 1.11
+- Ported M19 exact runtime workplace seam to Windows stock SDK source. 61 enabled plus 49 disabled assertions with same FCS, four clean builds. Native NPC chooses and walks to completed/repaired runtime factory and produces first real physical output only with exact opt-in owner/site authority. Foreign and wrong-town denied. No live release or cold workplace acceptance.

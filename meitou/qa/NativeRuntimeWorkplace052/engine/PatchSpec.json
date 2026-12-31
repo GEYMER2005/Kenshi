@@ -1,0 +1,89 @@
+[
+  {
+    "path": "Ai/TownPlaceIndex.cs",
+    "changes": [
+      {
+        "old": "        foreach (string gone in _standIns.Keys.Where(id => !seen.Contains(id)).ToList())",
+        "new": "#if LEB_RUNTIME_WORKPLACE_QA\n        if (RuntimeWorkplace.KeepStandIn(world,data) is {} key) seen.Add(key);\n#endif\n        foreach (string gone in _standIns.Keys.Where(id => !seen.Contains(id)).ToList())"
+      },
+      {
+        "old": "            index._places[site] = layout with { Stock = stock,",
+        "new": "#if LEB_RUNTIME_WORKPLACE_QA\n            if (layout.Workplaces.Any(b=>b.RuntimeKey!=null))\n            {\n                layout=layout with { Workplaces=[..layout.Workplaces.Where(b=>b.RuntimeKey==null)] };\n                index._workplacesChanged=true;\n            }\n            if (RuntimeWorkplace.OfTown(world,data,site) is {} admitted)\n            {\n                int fn=ai.FunctionOf(admitted.Record);\n                if (fn>=0 && (WorkFunctions >> fn & 1)!=0 && NeedsWork(world,admitted,fn))\n                {\n                    layout=layout with { Workplaces=[..layout.Workplaces,index.StandIn(admitted,fn)] };\n                    index._workplacesChanged=true;\n                }\n            }\n#endif\n            index._places[site] = layout with { Stock = stock,"
+      }
+    ]
+  },
+  {
+    "path": "Ai/AiSystem.cs",
+    "changes": [
+      {
+        "old": "        mind.WorkRange = aimed is null ? WorkReach : WorkRangeOf(aimed);",
+        "new": "#if LEB_RUNTIME_WORKPLACE_QA\n        if(aimed is {} candidate && table.Cold(slot) is {} actual &&\n            (!RuntimeWorkplace.Allowed(world,candidate,actual.Faction,town.Site)\n             || !RuntimeWorkplace.Allowed(world,candidate,actual.Faction,mind.Squad.Town)))\n        {\n            AbandonWork(actual,mind);\n            Become(world,slot,CharacterTask.Idle);\n            return;\n        }\n#endif\n        mind.WorkRange = aimed is null ? WorkReach : WorkRangeOf(aimed);"
+      },
+      {
+        "old": "    public bool HoldWorkSlot(World world, string building, CharacterId worker) => ModWork.Hold(world, building, worker);",
+        "new": "    public bool HoldWorkSlot(World world, string building, CharacterId worker) =>\n#if LEB_RUNTIME_WORKPLACE_QA\n        RuntimeWorkplace.MayHold(world,building,worker) &&\n#endif\n        ModWork.Hold(world, building, worker);"
+      },
+      {
+        "old": "            return HasFreeSlot(assigned, held) && WorksAt(world, assigned, type) ? assigned : null;",
+        "new": "            return HasFreeSlot(assigned, held) && WorksAt(world, assigned, type)\n#if LEB_RUNTIME_WORKPLACE_QA\n                && RuntimeWorkplace.Allowed(world,assigned,world.Characters.Cold(self.Slot)?.Faction??-1,town.Site)\n                && RuntimeWorkplace.Allowed(world,assigned,world.Characters.Cold(self.Slot)?.Faction??-1,world.Squads.Find(world.Characters.Cold(self.Slot)?.SquadId??-1)?.Town??-1)\n#endif\n                ? assigned : null;"
+      },
+      {
+        "old": "        if (world.JobScoreFilters.Active) return ScoredWork.Pick(this, world, self, list, epoch, type, held);",
+        "new": "#if LEB_RUNTIME_WORKPLACE_QA\n        if (RuntimeWorkplace.HasAdmission(world))\n            list = [..list.Where(b=>RuntimeWorkplace.Allowed(world,b,world.Characters.Cold(self.Slot)?.Faction??-1,town.Site)\n                && RuntimeWorkplace.Allowed(world,b,world.Characters.Cold(self.Slot)?.Faction??-1,world.Squads.Find(world.Characters.Cold(self.Slot)?.SquadId??-1)?.Town??-1))];\n#endif\n        if (world.JobScoreFilters.Active) return ScoredWork.Pick(this, world, self, list, epoch, type, held);"
+      },
+      {
+        "old": "        HasFreeSlot(building, mind.WorkPost)\n        && FarmNeedsWork(world, building)",
+        "new": "        HasFreeSlot(building, mind.WorkPost)\n#if LEB_RUNTIME_WORKPLACE_QA\n        && RuntimeWorkplace.Allowed(world,building,mind.Squad.Faction,town.Site)\n        && RuntimeWorkplace.Allowed(world,building,mind.Squad.Faction,mind.Squad.Town)\n#endif\n        && FarmNeedsWork(world, building)"
+      }
+    ]
+  },
+  {
+    "path": "Production/ProductionSystem.TownWork.cs",
+    "changes": [
+      {
+        "old": "    public Crime.StealSource? TownGoods(string site)",
+        "new": "    public Crime.StealSource? TownGoods(World world,string site)\n    {\n#if LEB_RUNTIME_WORKPLACE_QA\n        if (Ai.RuntimeWorkplace.Goods(world,site) is {} runtime)\n            return new(site,runtime.Owner,runtime.Id,runtime.Position,runtime.Record,runtime.Parent);\n#endif\n        return TownGoods(site);\n    }\n    public Crime.StealSource? TownGoods(string site)"
+      },
+      {
+        "old": "            if (MachineFor(world, building, mind.WorkOwner)",
+        "new": "#if LEB_RUNTIME_WORKPLACE_QA\n            if (!Ai.RuntimeWorkplace.Allowed(world,building,cold.Faction,mind.Squad.Town)\n                || !Ai.RuntimeWorkplace.Allowed(world,building,mind.WorkOwner,mind.WorkTown.Site))\n            {\n                Ai.AiSystem.AbandonWork(cold,mind);\n                continue;\n            }\n#endif\n            if (MachineFor(world, building, mind.WorkOwner)"
+      }
+    ]
+  },
+  {
+    "path": "Production/ProductionSystem.cs",
+    "changes": [
+      {
+        "old": "var goods = TownGoods(take.Site);",
+        "new": "var goods = TownGoods(world,take.Site);"
+      }
+    ]
+  },
+  {
+    "path": "Production/ProductionSystem.Jobs.cs",
+    "changes": [
+      {
+        "old": "TownGoods(m.Site)",
+        "new": "TownGoods(world,m.Site)"
+      }
+    ]
+  },
+  {
+    "path": "Player/HeldItemTheft.cs",
+    "changes": [
+      {
+        "old": "TownGoods(site)",
+        "new": "TownGoods(world,site)"
+      }
+    ]
+  },
+  {
+    "path": "Trading/BlueprintReading.cs",
+    "changes": [
+      {
+        "old": "production.TownGoods(site)",
+        "new": "production.TownGoods(world,site)"
+      }
+    ]
+  }
+]
