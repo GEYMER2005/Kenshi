@@ -128,3 +128,6 @@
 
 ## 2026-12-31 / NY QA 1.12
 - Static common source preflight: runtime factory, managed restock and city budget three distinct flags, 9 exact disjoint native source files, 18 single-match anchors under the same isolated source corpus. Combined compilation/live chain remains next, not acceptance.
+
+## 2026-12-31 / NY QA 1.13
+- Updated all 30 acceptance rows with verified Windows evidence and explicit remaining gaps; preserved separate detached/native scope. Loaded-map second raw lot pending, no claim of complete working assembly.
