@@ -54,6 +54,10 @@ $out = 'D:\LEB-Test\package-quote'
 - [Описание экспериментальных срезов и реальные проверки](https://github.com/GEYMER2005/Kenshi/blob/dot/bridge-052-qa-1228/meitou/Release052/README-RU.md)
 - [Критерии приёмки единого пакета](https://github.com/GEYMER2005/Kenshi/blob/dot/bridge-052-qa-1228/meitou/Release052/ACCEPTANCE-TZ06-RU.md)
 - [Контрольная точка 01.01.2027](https://github.com/GEYMER2005/Kenshi/blob/1376600ce7dfe2c43d80425f3c00fb31aca27d73/meitou/qa/YearEnd052/RESUME-2027-RU.md)
-- [Общая витрина](README.md) · [обсуждение](https://github.com/GEYMER2005/Kenshi/discussions/1)
+- [Общая витрина](README.md) · [обсуждение](https://github.com/GEYMER2005/Kenshi/discussions)
 
 Перед сообщением об ошибке укажите коммит, срез, версию клиента и воспроизводимый сценарий. Для настоящего релиза обязательны совместная приёмка всех механик, проверка сохранений и аудит производительности.
+
+## 6. Разрешение на распространение и модификацию
+
+Автор разрешает использование, копирование, распространение и изменение LivingEconomyBridge, а также публикацию собственных версий и обновлений. Условия и исключения для сторонних материалов: [LICENSE.md](LICENSE.md).
