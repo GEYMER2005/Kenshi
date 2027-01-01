@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Linq;
 using Meitou.Modding;
 
@@ -10,6 +9,7 @@ public sealed class ReleaseMod : IMod
 {
     public void Initialize(ModContext ctx)
     {
+        ArgumentNullException.ThrowIfNull(ctx);
 #if LEB_WAREHOUSE
 #if LEB_ORDER_RECEIPT_AUDIT
         if(!WarehouseOrderReceiptAudit052.Register(ctx))WarehousePreview052.Register(ctx);
@@ -40,7 +40,11 @@ public sealed class ReleaseMod : IMod
 #endif
 #if LEB_HAUL
         NativeHaulOrder.Register(ctx);
+#if LEB_AUTONOMY
+        ctx.Log("LEB052: experimental autonomy; exact configuration gates remain required for autonomous behavior");
+#else
         ctx.Log("LEB052: inspection and manual native operate orders; no autonomous price or stock changes");
+#endif
 #else
         ctx.Log("LEB052: inspection only; no prices, inventory, jobs or save data modified");
 #endif

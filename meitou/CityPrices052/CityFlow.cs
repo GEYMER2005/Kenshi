@@ -19,7 +19,7 @@ internal sealed class CityFlow(int retentionHours, int pressureUnits, int maxCha
     private bool Fresh(long now, long then) => then >= 0 && now >= then && now - then < retentionHours;
     internal decimal Factor(string town, string item, long hour)
     {
-        if (Disabled || hour < 0) return 1m;
+        if (Disabled || hour is < 0 or > int.MaxValue) return 1m;
         long weighted = 0;
         for (long offset = 0; offset < retentionHours && offset <= hour; offset++)
             if (flow.TryGetValue((town, item, hour - offset), out int units))
@@ -30,7 +30,7 @@ internal sealed class CityFlow(int retentionHours, int pressureUnits, int maxCha
 
     internal bool Commit(string town, string item, long hour, int signedUnits)
     {
-        if (Disabled || hour < 0 || !ValidKey(town) || !ValidKey(item) ||
+        if (Disabled || hour is < 0 or > int.MaxValue || !ValidKey(town) || !ValidKey(item) ||
             signedUnits == 0 || signedUnits < -MaxPerBucket || signedUnits > MaxPerBucket)
             return false;
         var key = (town, item, hour);
@@ -97,7 +97,7 @@ internal sealed class CityFlow(int retentionHours, int pressureUnits, int maxCha
                 string town = reader.ReadString(), item = reader.ReadString();
                 long hour = reader.ReadInt64();
                 int units = reader.ReadInt32();
-                if (!allowed.Contains(town) || !ValidKey(item) || hour is < 0 or > int.MaxValue ||
+                if (!ValidKey(town) || !allowed.Contains(town) || !ValidKey(item) || hour is < 0 or > int.MaxValue ||
                     units == 0 || units is < -MaxPerBucket or > MaxPerBucket || !flow.TryAdd((town, item, hour), units))
                     throw new InvalidDataException("Bad city market row.");
             }

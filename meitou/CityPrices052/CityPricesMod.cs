@@ -15,6 +15,7 @@ public sealed class CityPricesMod : IMod
         int PressureUnits = 40, int MaxChangePercent = 25, string[]? Items = null);
     public void Initialize(ModContext ctx)
     {
+        ArgumentNullException.ThrowIfNull(ctx);
         ctx.AddConsoleCommand("leb-price-towns", "leb-price-towns [название или ID]",
             "Показать идентификаторы городов для city-prices.json.", command =>
             {

@@ -85,6 +85,15 @@ internal static class NativeWarehouseUi052
         }
     }
 
+    // Future SDK shapes with zero or multiple possible owners are unsupported,
+    // not an excuse to bind an arbitrary field or throw during mod initialization.
+    internal static FieldInfo? UniquePlayerInterfaceField(Type? ui)
+    {
+        if (ui is null) return null;
+        var matches = ui.GetFields(Any).Where(x => x.FieldType.Name == "PlayerInterface").Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
+    }
+
     internal static bool Install(ModContext c)
     {
         lock (Gate)
@@ -97,7 +106,7 @@ internal static class NativeWarehouseUi052
             var lift = inventory?.GetMethod("LiftAt", Any, null,
                 [typeof(string), typeof(UiControl), typeof(Vector2)], null);
             shown = ui?.GetField("ShownTrader", Any);
-            owner = ui?.GetFields(Any).SingleOrDefault(x => x.FieldType.Name == "PlayerInterface");
+            owner = UniquePlayerInterfaceField(ui);
             session = owner?.FieldType.GetProperty("Session", Any);
             snapshot = session?.PropertyType.GetProperty("CurrentSnapshot", Any);
             tradeView = snapshot?.PropertyType.GetProperty("Trade", Any);

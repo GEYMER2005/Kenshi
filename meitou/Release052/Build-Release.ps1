@@ -26,7 +26,7 @@ $sliceProperty = if($Slice -eq 'Quote'){''}else{$Slice}
 if ($LASTEXITCODE) { throw "Bridge compilation failed ($LASTEXITCODE)." }
 
 New-Item -ItemType Directory -Path $package | Out-Null
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'meitou.json'), (Join-Path $compiled 'LivingEconomyBridge.Release052.dll') -Destination $package
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'meitou.json'), (Join-Path $compiled 'LivingEconomyBridge.Release052.dll'), (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'LICENSE.md') -Destination $package
 $writer = [IO.BinaryWriter]::new([IO.File]::Open((Join-Path $package 'LivingEconomyBridge.mod'), [IO.FileMode]::CreateNew))
 try {
     $writer.Write([int]16)

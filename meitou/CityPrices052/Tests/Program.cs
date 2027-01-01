@@ -55,4 +55,23 @@ Check(!bounded.Commit("A", "one-more", 0, 1) &&
       bounded.Commit("A", "one-more", 4, 1) && bounded.Rows().Count() == 1, "bounded state evicts only expired rows");
 Check(CityFlow.Hour(double.NaN) == -1 && CityFlow.Hour(8.99) == 8,
     "only actual valid game clock buckets count");
+var clockBounded = new CityFlow(72, 40, 25);
+Check(!clockBounded.Commit("A", "test-item.mod", (long)int.MaxValue + 1, 25) &&
+      !clockBounded.Commit("A", "test-item.mod", long.MaxValue, 25) &&
+      clockBounded.Factor("A", "test-item.mod", long.MaxValue) == 1m &&
+      !clockBounded.Rows().Any(), "invalid future game hours cannot enter a save");
+Check(clockBounded.Commit("A", "test-item.mod", int.MaxValue, 25), "last representable game hour accepted");
+var clockRoundTrip = new CityFlow(72, 40, 25);
+clockRoundTrip.Deserialize(new MemoryStream(clockBounded.Serialize("cfg")), "cfg", scope);
+Check(!clockRoundTrip.Disabled && clockRoundTrip.Factor("A", "test-item.mod", int.MaxValue) ==
+      clockBounded.Factor("A", "test-item.mod", int.MaxValue), "maximum game hour survives cold load");
+using var malformedSave = new MemoryStream();
+using (var writer = new BinaryWriter(malformedSave, System.Text.Encoding.UTF8, leaveOpen:true))
+{
+    writer.Write(1); writer.Write("cfg"); writer.Write(false); writer.Write(1);
+    writer.Write("bad\n"); writer.Write("test-item.mod"); writer.Write(4L); writer.Write(1);
+}
+malformedSave.Position=0;
+clockRoundTrip.Deserialize(malformedSave,"cfg",new HashSet<string>{"bad\n"});
+Check(clockRoundTrip.Disabled && !clockRoundTrip.Rows().Any(), "malformed town identifiers refuse even if caller scope includes them");
 Console.WriteLine($"{total} checks passed");

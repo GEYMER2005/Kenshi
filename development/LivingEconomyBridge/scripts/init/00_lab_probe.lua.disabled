@@ -1,3 +1,0 @@
-print('[KenshiLab] LUA_STARTUP_OK probe-v1')
-print('[KenshiLab] Events.on=' .. tostring(type(Events)=='table' and type(Events.on)=='function'))
-print('[KenshiLab] legacy_registerHandler=' .. type(registerHandler))
