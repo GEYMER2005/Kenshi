@@ -30,3 +30,13 @@ Thumbs.db
 
 /meitou/LivingEconomyBridge/bin/
 /meitou/LivingEconomyBridge/obj/
+
+# Generated tooling output, not QA evidence or checked-in fixtures.
+**/bin/
+**/obj/
+**/node_modules/
+**/.pytest_cache/
+**/.ruff_cache/
+*.pyc
+*.swp
+.DS_Store

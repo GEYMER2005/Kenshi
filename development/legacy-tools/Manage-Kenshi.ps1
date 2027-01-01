@@ -1,7 +1,7 @@
 param([Parameter(Mandatory)][ValidateSet('Update','Install','Backup','Launch')][string]$Action)
 
 $ErrorActionPreference = 'Stop'
-$root = $PSScriptRoot
+$root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $game = Join-Path $root 'test-game'
 $exe = Join-Path $game 'kenshi_x64.exe'
 $modNames = 'LivingEconomyBridge', 'LivingEconomyBridge_Priority'
