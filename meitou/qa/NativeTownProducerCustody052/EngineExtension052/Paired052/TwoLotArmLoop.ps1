@@ -3,7 +3,7 @@
 function New-DryTwo052Cursor([string]$Path) {
     $stream=[IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)
     @{Stream=$stream;Tail=[Collections.Generic.List[byte]]::new();
-      Lines=[Collections.Generic.List[string]]::new();Terminal=$null;LegacyEnd=$null;Armed=$false;ConsoleStepTick=-1L;ConsoleStepCount=0}
+      Lines=[Collections.Generic.List[string]]::new();Terminal=$null;LegacyEnd=$null;Armed=$false;ConsoleStepTick=-1L;ConsoleStepCount=0;StartupFloor=$null}
 }
 function Read-DryTwo052Cursor($Cursor,[string]$Arm) {
     $s=$Cursor.Stream
@@ -25,6 +25,10 @@ function Read-DryTwo052Cursor($Cursor,[string]$Arm) {
             }
             $line=$utf.GetString($Cursor.Tail.ToArray()).TrimEnd([char]13)
             $Cursor.Tail.Clear()
+            if($line -cmatch 'DRY2_SPECTATOR052 FRAME (?<json>\{"tick":30,.*\})\s*$'){
+                if($Cursor.StartupFloor){throw 'Duplicate exact native startup floor sample.'}
+                $Cursor.StartupFloor=$Matches.json|ConvertFrom-Json -AsHashtable
+            }
             if($line -cmatch '\Aconsole\s+stepped (?<count>1|150) ticks? to (?<tick>[0-9]+)\s*\z'){
                 $Cursor.ConsoleStepTick=[long]$Matches.tick;$Cursor.ConsoleStepCount=[int]$Matches.count
             }
@@ -73,11 +77,12 @@ function Assert-DryTwo052TerminalPair($Cursor){
 function Invoke-DryTwo052ArmLoop {
     param([string]$LogPath,[ValidateSet('active-two','control-two')][string]$Arm,
           [long]$InitialTick,[long]$AbsoluteTickCap,[long]$ControlHorizonTick,
-          [ValidateRange(1,1800)][int]$WallSeconds,[scriptblock]$Ask)
+          [ValidateRange(1,1800)][int]$WallSeconds,[scriptblock]$Ask,[switch]$PaceNativeStartup,[ValidateRange(0,1000)][int]$StartupDelayMilliseconds=250)
     if($InitialTick -lt 0 -or $AbsoluteTickCap -le $InitialTick -or !$Ask -or
        ($Arm -ceq 'control-two' -and ($ControlHorizonTick -le $InitialTick -or $ControlHorizonTick -ge $AbsoluteTickCap))){
         throw 'Invalid explicit native arm budget.'
     }
+    if($PaceNativeStartup -and $InitialTick -gt 1){throw 'Native startup pace requires exact tick zero or one.'}
     $cursor=New-DryTwo052Cursor $LogPath
     $time=[Diagnostics.Stopwatch]::StartNew();$tick=$InitialTick
     try {
@@ -91,7 +96,9 @@ function Invoke-DryTwo052ArmLoop {
             # Only inert control may batch. Final control handoff, and every
             # active cut, retain the exactly one-tick native barrier.
             if($cursor.Tail.Count){throw 'Incomplete native stdout record before a new tick.'}
-            $count=if($Arm -ceq 'control-two' -and $tick+150 -le $ControlHorizonTick){150}else{1}
+            $startup=$PaceNativeStartup -and $tick -le 30
+            if($startup -and $StartupDelayMilliseconds){Start-Sleep -Milliseconds $StartupDelayMilliseconds}
+            $count=if(!$startup -and $Arm -ceq 'control-two' -and $tick+150 -le $ControlHorizonTick){150}else{1}
             $batchStart=$tick
             $reply=&$Ask "step $count"
             if($reply.tick -isnot [long] -or $reply.tick -ne ($tick+$count)){
@@ -108,6 +115,16 @@ function Invoke-DryTwo052ArmLoop {
                 Start-Sleep -Milliseconds 10
             }while($true)
             Assert-DryTwo052TerminalPair $cursor
+            # Do not relax the independent spectator validator or skip a bad frame.
+            # Native tick 30 must have an exact ready, attested floor; stop early if the
+            # asynchronous zone loader has not finished by then despite paced startup.
+            if($startup -and $tick -eq 31){
+                $f=$cursor.StartupFloor
+                if(!$f -or $f.tick -ne 30 -or $f.floorAttested -ne $true -or $f.navReady -ne $true -or
+                   $f.zoneActive -ne $true -or $f.zoneLoaded -ne $true -or $f.zoneRequested -ne $true -or $f.meshPending -ne $false){
+                    throw 'Paced startup did not attest the exact native floor at tick 30.'
+                }
+            }
             if($cursor.Terminal -and $count -gt 1){
                 $cut=$cursor.Terminal
                 if($cut.Pass -or $cut.Kind -cne 'END' -or

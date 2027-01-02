@@ -323,6 +323,31 @@ Assert(DryCarryPlanner.ValidWorkApproach(approachOrigin,approachMarker,new(150,0
     !DryCarryPlanner.ValidWorkApproach(new(200,0,0),approachMarker,approachMarker,true,true)&&
     !DryCarryPlanner.ValidWorkApproach(approachOrigin,approachMarker,new(float.NaN,0,0),true,true),
     "Native marker approach still requires finite exact surface, prospective contact, <=8 snap and 100..280 spacing.");
+var secondActor=new CharacterId(77,0); var foreignActor=new CharacterId(78,0);
+Assert(DryCarryPlanner.SecondLotSpacing(true,1,secondActor,secondActor,secondActor)&&
+    !DryCarryPlanner.SecondLotSpacing(false,1,secondActor,secondActor,secondActor)&&
+    !DryCarryPlanner.SecondLotSpacing(true,0,secondActor,secondActor,secondActor)&&
+    !DryCarryPlanner.SecondLotSpacing(true,1,null,secondActor,secondActor)&&
+    !DryCarryPlanner.SecondLotSpacing(true,1,foreignActor,secondActor,secondActor)&&
+    !DryCarryPlanner.SecondLotSpacing(true,1,secondActor,secondActor,foreignActor),
+    "Short native second-lot route is only allowed after exact prior actor receipt, not any shorter first route.");
+var shortMarker=new Vector3(98,0,0);
+Assert(!DryCarryPlanner.ValidWorkApproach(Vector3.Zero,shortMarker,shortMarker,true,true)&&
+    DryCarryPlanner.ValidWorkApproach(Vector3.Zero,shortMarker,shortMarker,true,true,true)&&
+    !DryCarryPlanner.ValidWorkApproach(Vector3.Zero,shortMarker,new(94.99f,0,0),true,true,true)&&
+    !DryCarryPlanner.ValidWorkApproach(Vector3.Zero,shortMarker,shortMarker,false,true,true)&&
+    !DryCarryPlanner.ValidWorkApproach(Vector3.Zero,shortMarker,shortMarker,true,false,true)&&
+    !DryCarryPlanner.ValidWorkApproach(Vector3.Zero,shortMarker,new(98,0,8.01f),true,true,true),
+    "Second native marker keeps finite floor, surface, contact, snap, maximum range and 95 actual movement minimum.");
+var shortRoute=new PathResult([Vector3.Zero,new Vector3(49,0,0),shortMarker]);
+Assert(!DryCarryPlanner.ExactDryRoute(shortRoute,Vector3.Zero,shortMarker,_=>true)&&
+    DryCarryPlanner.ExactDryRoute(shortRoute,Vector3.Zero,shortMarker,_=>true,true)&&
+    DryCarryPlanner.ExactDryRoute(new PathResult([shortMarker,new Vector3(49,0,0),Vector3.Zero]),shortMarker,Vector3.Zero,_=>true,true)&&
+    !DryCarryPlanner.ExactDryRoute(shortRoute with {Exact=1},Vector3.Zero,shortMarker,_=>true,true)&&
+    !DryCarryPlanner.ExactDryRoute(shortRoute,Vector3.Zero,shortMarker,p=>MathF.Abs(p.X-8)>.01f,true)&&
+    !DryCarryPlanner.ExactDryRoute(new PathResult([Vector3.Zero,new Vector3(94,0,0)]),Vector3.Zero,new Vector3(94,0,0),_=>true,true)&&
+    !DryCarryPlanner.ExactDryRoute(shortRoute,new(3,0,0),shortMarker,_=>true,true),
+    "Short second route still needs both exact native endpoints, >=95 complete path, nonprovisional, all sampled surfaces and no dead-end.");
 var chooserTrace=new DryQaChooserTrace();
 Parallel.For(0,840,i=>{chooserTrace.Ask(i%2==0);chooserTrace.Start(i%7);});
 var chooserCut=chooserTrace.Read();

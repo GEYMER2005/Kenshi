@@ -26,7 +26,7 @@ public sealed partial class ProductionSystem
         private DryCarryStep _step;
         private World? _associated;
         private CharacterId _worker=CharacterId.None;
-        private bool _empty;
+        private bool _empty; private bool _certifiedShortSecond;
         private int _movingFrames;
         private long _born,_requested,_issued,_lastWalkSample;
         private Vector3 _origin,_approach,_lastPosition;
@@ -102,14 +102,20 @@ public sealed partial class ProductionSystem
                 var marker=nativeAi.WorkMarker(w,target,position);
                 Vector3? floor=Finite(marker)?nav.FloorNear(marker.X,marker.Z,marker.Y,8):null;
                 bool surface=floor is {} f&&DrySurface(w,f),contact=floor is {} c&&ProspectiveContact(w,slot,nativeAi,target,c);
-                if(floor is not {} goal||!ValidWorkApproach(position,marker,goal,surface,contact))
-                {
-                    var snap=Range(marker,floor);var travel=Range(position,floor);
-                    StaleTrace=new{kind="strict-native-marker-reject",targetBaseline,twoProof,origin=Point(position),nativeMarker=Point(marker),
-                        markerFloor=Point(floor),markerFinite=Finite(marker),floorFound=floor.HasValue,floorSurface=surface,prospectiveContact=contact,
-                        snap,travel,spacing=travel is >=100 and <=280,notCenter=marker!=target.Position};
-                    return Stop("no-strict-native-marker-approach");
-                }
+                var snap=Range(marker,floor);var travel=Range(position,floor);
+                // The second adjacent receipt uses the same previously qualified actor, but its
+                // native quarry operation point can move slightly. Do not select another marker;
+                // only reconcile the fixture's 100-unit prospective minimum with the unchanged
+                // actual 95-unit walking-displacement fence. All other native gates stay exact.
+                bool shortSecond=SecondLotSpacing(twoProof,targetBaseline,sameActor,who,_worker)&&marker!=target.Position&&travel is >=95 and <100;
+                bool valid=floor is {} g&&ValidWorkApproach(position,marker,g,surface,contact,shortSecond);
+                if(!valid||shortSecond)
+                    StaleTrace=new{kind=valid?"strict-native-marker-qualified-short-second":"strict-native-marker-reject",targetBaseline,twoProof,
+                        origin=Point(position),nativeMarker=Point(marker),markerFloor=Point(floor),markerFinite=Finite(marker),floorFound=floor.HasValue,
+                        floorSurface=surface,prospectiveContact=contact,snap,travel,originalSpacing=travel is >=100 and <=280,
+                        shortSecond,notCenter=marker!=target.Position};
+                if(!valid||floor is not {} goal)return Stop("no-strict-native-marker-approach");
+                _certifiedShortSecond=shortSecond;
                 _origin=position;_certificateOrigin=position;_approach=goal;_walkability=w.Walkability;_navigation=nav;_mesh=nav.World;_initialMesh=_mesh;_doors=nav.Doors.Version;_requested=w.Tick;
                 _forward=new(w.Walkability,synchronous:false);_return=new(w.Walkability,synchronous:false);
                 float radius=CombatSteering.Radius(cold);
@@ -139,8 +145,8 @@ public sealed partial class ProductionSystem
                 if(!Collect(_forward!,_forwardId,who,ref _forwardResult)||!Collect(_return!,_returnId,who,ref _returnResult))
                     return Stop("unexpected-path-answer");
                 if(_forwardResult is null||_returnResult is null)return new(_step,"await-path-certificate");
-                if(!ExactDryRoute(_forwardResult,_origin,_approach,p=>DrySurface(w,p))||
-                   !ExactDryRoute(_returnResult,_approach,_origin,p=>DrySurface(w,p)))
+                if(!ExactDryRoute(_forwardResult,_origin,_approach,p=>DrySurface(w,p),_certifiedShortSecond)||
+                   !ExactDryRoute(_returnResult,_approach,_origin,p=>DrySurface(w,p),_certifiedShortSecond))
                     return Stop("incomplete-or-nonlocal-outdoor-path");
                 _step=DryCarryStep.Candidate;
                 return new(_step,"two-exact-native-paths-no-action");
@@ -226,7 +232,7 @@ public sealed partial class ProductionSystem
                 StaleTrace=MeshTrace("recertification-generation-admission",w,currentMesh,position);
                 if(LocalStampCompiled&&MayRecertifyGeneration(_recertCount,_initialMesh,_mesh,currentMesh,_forward is not null&&_return is not null)&&
                    _mesh is {} oldMesh&&_forwardResult is {} forward&&_returnResult is {} reverse&&
-                   ExactDryRoute(forward,_certificateOrigin,_approach,p=>DrySurface(w,p))&&ExactDryRoute(reverse,_approach,_certificateOrigin,p=>DrySurface(w,p))&&
+                   ExactDryRoute(forward,_certificateOrigin,_approach,p=>DrySurface(w,p),_certifiedShortSecond)&&ExactDryRoute(reverse,_approach,_certificateOrigin,p=>DrySurface(w,p),_certifiedShortSecond)&&
                    SameNativeSingleZone(oldMesh,currentMesh,position,[_certificateOrigin,_approach], [forward,reverse])&&
                    NativeHeldSuffix(w,slot,cold,position,_approach,p=>DrySurface(w,p)))
                 {
@@ -396,7 +402,7 @@ public sealed partial class ProductionSystem
                 start,end,Point(first),Point(last),reject,Point(bad),total is <100,remainder);
         }
 
-        internal static bool ExactDryRoute(PathResult path,Vector3 from,Vector3 to,Func<Vector3,bool> safe)
+        internal static bool ExactDryRoute(PathResult path,Vector3 from,Vector3 to,Func<Vector3,bool> safe,bool shortSecond=false)
         {
             if(!path.Found||path.Unreachable||path.IsProvisional||path.IsDeadEnd||path.Points.Count is <2 or >128)return false;
             if(!Finite(from)||!Finite(to)||Vector3.Distance(path.Points[0],from)>2||Vector3.Distance(path.Points[^1],to)>2)return false;
@@ -412,11 +418,14 @@ public sealed partial class ProductionSystem
                 for(int j=1;j<Math.Ceiling(leg/8);j++)
                     if(!safe(Vector3.Lerp(prev,point,(float)(j*8/leg))))return false;
             }
-            return length>=100;
+            return length>=(shortSecond?MathF.Max(95,Vector3.Distance(from,to)-4):100);
         }
-        internal static bool ValidWorkApproach(Vector3 origin,Vector3 marker,Vector3 goal,bool surface,bool contact)=>
+        internal static bool SecondLotSpacing(bool two,int baseline,CharacterId? prior,CharacterId who,CharacterId observed)=>
+            two&&baseline==1&&prior is {} expected&&expected==who&&who!=CharacterId.None&&observed==who;
+
+        internal static bool ValidWorkApproach(Vector3 origin,Vector3 marker,Vector3 goal,bool surface,bool contact,bool shortSecond=false)=>
             Finite(origin)&&Finite(marker)&&Finite(goal)&&surface&&contact&&
-            Vector3.Distance(marker,goal)<=8&&Vector3.Distance(origin,goal) is >=100 and <=280;
+            Vector3.Distance(marker,goal)<=8&&Vector3.Distance(origin,goal)>=(shortSecond?95:100)&&Vector3.Distance(origin,goal)<=280;
 
         private static bool ProspectiveContact(World w,int slot,AiSystem ai,TownBuilding target,Vector3 goal)
         {

@@ -189,7 +189,7 @@ function Run-Arm([string]$mode){
             }
             $loop=Invoke-DryTwo052ArmLoop -LogPath $script:log -Arm $mode -InitialTick $pre.tick `
                 -AbsoluteTickCap $pin.nativeTickCap -ControlHorizonTick $pin.controlHorizonTick `
-                -WallSeconds $pin.wallSeconds -Ask {param($cmd) Ask $cmd}
+                -WallSeconds $pin.wallSeconds -Ask {param($cmd) Ask $cmd} -PaceNativeStartup:$SpectatorStartup
             $final=$loop.final
             $finalActor=@($final.squad)
             if($finalActor.Count -ne 1 -or $final.squadCount -ne 1 -or $final.score.alive -ne 1 -or
